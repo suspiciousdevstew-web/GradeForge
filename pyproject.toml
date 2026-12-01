@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gradeforge"
+version = "5.2.0"
+description = "GradeForge AI paper marking workbench with local hybrid vision, SQLite persistence, Keychain secret storage, and accuracy benchmarking."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "GPL-3.0-or-later" }
+dependencies = [
+    "fastapi==0.165.0",
+    "uvicorn[standard]==0.55.0",
+    "python-multipart==0.0.34",
+    "pillow==10.4.0",
+    "pymupdf==1.28.2",
+    "pydantic==2.14.4",
+    "requests==2.34.2",
+    "numpy==2.5.5",
+    "opencv-python==5.1.0.95",
+    "rapidocr-onnxruntime==1.4.4",
+    "sympy==1.14.0",
+    "scipy==1.18.1",
+    "scikit-image==0.26.0",
+    "networkx==3.7",
+    "certifi==2026.11.20",
+]
+
+[project.optional-dependencies]
+dev = [
+    "ruff==0.14.0",
+]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 140
+extend-exclude = [
+    "dist",
+    "build",
+    ".venv",
+    "data",
+    "experiments",
+]
+
+[tool.ruff.lint]
+select = ["E9", "F", "B007", "B009", "PIE808", "PIE810", "RUF012", "RUF100"]

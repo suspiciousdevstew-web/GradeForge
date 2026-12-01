@@ -1,0 +1,16 @@
+# GradeForge v5.1.0 pinned runtime dependencies
+fastapi==0.165.0
+uvicorn[standard]==0.55.0
+python-multipart==0.0.34
+pillow==10.4.0
+pymupdf==1.28.2
+pydantic==2.14.4
+requests==2.34.2
+numpy==2.5.5
+opencv-python==5.1.0.95
+rapidocr-onnxruntime==1.4.4
+sympy==1.14.0
+scipy==1.18.1
+scikit-image==0.26.0
+networkx==3.7
+certifi==2026.11.20
