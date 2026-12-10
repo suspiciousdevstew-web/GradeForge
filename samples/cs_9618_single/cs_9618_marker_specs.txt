@@ -1,0 +1,2 @@
+Q1(b) allow equivalent operating system terminology if technical meaning is unambiguous.
+Q3 deduct 1 mark if required units (MB) are missing from the final numeric answer.

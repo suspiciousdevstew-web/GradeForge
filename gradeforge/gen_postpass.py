@@ -1,0 +1,576 @@
+# GradeForge - AI paper marking workbench.
+# Copyright (C) 2026 Kairui Su (苏恺瑞)
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+from __future__ import annotations
+
+import io
+import time
+from typing import Any, Callable, Optional
+
+from .api_config import resolve_provider_profile
+from .gen_json_repair import _invoke_json_with_repair, _payload_rows
+from .gen_prompts import (
+    _run_senior_moderator_pass,
+    _select_moderation_candidates,
+    build_local_vlm_lean_grading_prompt,
+    build_precision_grading_prompt,
+)
+from .gen_reorg_and_batches import prepare_high_dpi_roi_crop
+from .logging_utils import log
+from .math_units import extract_subpart_algebraic_bindings
+from .precision import (
+    finalize_question_breakdown_item,
+    normalize_question_key,
+    verifier_row,
+)
+from .schemas import BreakdownItem, MarkingResult, PrecisionOptions
+from .telemetry import extract_token_counts
+from .utils import emit_progress
+
+
+def _probe_image_max_side(img_bytes: bytes) -> int:
+    if not img_bytes:
+        return 0
+    try:
+        from PIL import Image
+
+        with Image.open(io.BytesIO(img_bytes)) as im:
+            w, h = im.size
+            return max(int(w), int(h))
+    except Exception:
+        return 0
+
+
+def _locate_high_res_roi_for_question(
+    ctx: dict[str, Any],
+    *,
+    pages_meta: list[dict[str, Any]],
+    routed_pages_by_q: Optional[dict[str, list[int]]] = None,
+    zone_crops_by_q: Optional[dict[str, dict[str, Any]]] = None,
+    min_source_side: int = 1300,
+) -> Optional[bytes]:
+    """Return an 1800px high-DPI ROI JPEG if the underlying script source is high resolution (>=1300px)."""
+    q_key = normalize_question_key(ctx.get("questionNumber"))
+    zc = (zone_crops_by_q or {}).get(q_key)
+    if zc:
+        raw_c = zc.get("rawCropPngBytes") or zc.get("cropBytes") or zc.get("cropPngBytes")
+        p_no = int(zc.get("page") or 1)
+        src_pg = next(
+            (m for m in pages_meta if int(m.get("globalIndex") or m.get("pageNumber") or 0) == p_no),
+            None,
+        )
+        pg_bytes = (src_pg.get("rawPngBytes") or src_pg.get("pngBytes")) if src_pg else b""
+        src_max = max(_probe_image_max_side(raw_c or b""), _probe_image_max_side(pg_bytes or b""))
+        if src_max >= min_source_side:
+            y_band = None
+            if zc.get("y_start") is not None and zc.get("y_end") is not None and pg_bytes:
+                y_band = (float(zc["y_start"]), float(zc["y_end"]))
+                return prepare_high_dpi_roi_crop(pg_bytes, y_band=y_band, max_side=1800, quality=84)
+            if raw_c:
+                return prepare_high_dpi_roi_crop(raw_c, max_side=1800, quality=84)
+
+    cand_pages: list[int] = []
+    if routed_pages_by_q:
+        routed_norm = {normalize_question_key(k): v for k, v in routed_pages_by_q.items()}
+        cand_pages.extend(routed_norm.get(q_key) or [])
+    by_num = {int(m.get("globalIndex") or m.get("pageNumber") or (i + 1)): m for i, m in enumerate(pages_meta)}
+    for p_id in cand_pages:
+        pm = by_num.get(p_id)
+        if not pm:
+            continue
+        raw_pg = pm.get("rawPngBytes") or pm.get("pngBytes") or b""
+        if _probe_image_max_side(raw_pg) >= min_source_side:
+            return prepare_high_dpi_roi_crop(raw_pg, max_side=1800, quality=84)
+
+    main_grp = str(ctx.get("mainQuestionGroup") or "").strip()
+    active_pages = [
+        pm for pm in pages_meta
+        if not pm.get("isBlankContinuation") and not pm.get("isCoverPage")
+    ]
+    for pm in active_pages:
+        p_lock = str(pm.get("continuedQuestion") or pm.get("explicitMainQuestion") or pm.get("inferredMainQuestion") or "")
+        if main_grp and p_lock == main_grp:
+            raw_pg = pm.get("rawPngBytes") or pm.get("pngBytes") or b""
+            if _probe_image_max_side(raw_pg) >= min_source_side:
+                return prepare_high_dpi_roi_crop(raw_pg, max_side=1800, quality=84)
+    if len(active_pages) == 1:
+        raw_pg = active_pages[0].get("rawPngBytes") or active_pages[0].get("pngBytes") or b""
+        if _probe_image_max_side(raw_pg) >= min_source_side:
+            return prepare_high_dpi_roi_crop(raw_pg, max_side=1800, quality=84)
+    return None
+
+
+def _recrop_priority(row: BreakdownItem, ctx: dict[str, Any]) -> float:
+    sigs = ctx.get("deterministicSignals") or {}
+    if sigs.get("answerIsBlank") or sigs.get("vectorZeroStudentInk"):
+        return 0.0
+    if row.marks >= row.maxQuestionMarks - 1e-6:
+        return 0.0
+    score = 0.0
+    if sigs.get("crossPartMathConsistency"):
+        score += 4.5
+    if row.confidence < 0.78:
+        score += 3.5
+    if any("unverified" in str(r).lower() for r in (row.reviewReasons or [])):
+        score += 2.5
+    if "diagnostic check:" in str(row.sympyNote or "").lower():
+        score += 2.0
+    return score
+
+
+def run_targeted_high_dpi_recrop_pass(
+    *,
+    breakdown: list[BreakdownItem],
+    question_contexts: list[dict[str, Any]],
+    pages_meta: list[dict[str, Any]],
+    routed_pages_by_q: Optional[dict[str, list[int]]],
+    zone_crops_by_q: Optional[dict[str, dict[str, Any]]],
+    subject: str,
+    max_marks: float,
+    question_paper_text: str,
+    marker_specs_text: str,
+    manual_context: str,
+    report_language: str,
+    precision: PrecisionOptions,
+    raw_student_text: str,
+    verifier_result: MarkingResult,
+    parent_show_that_penalized: set[str],
+    api_caller: Callable[..., tuple[str, dict[str, Any]]],
+    is_local_vlm: bool,
+    compact_mode: bool,
+    max_recrops: int = 2,
+    progress_callback: Optional[Callable[[str], None]] = None,
+    label: str = "Chief Examiner",
+) -> tuple[list[BreakdownItem], dict[str, Any], list[str], list[dict[str, Any]], float, int]:
+    """Pass 1.75 targeted 1800px ROI re-verification for uncertain or margin-digit near-miss sub-questions."""
+    summary: dict[str, Any] = {"enabled": bool(getattr(precision, "enableTargetedHighDpiRecrop", True)), "invoked": False, "recroppedQuestions": [], "acceptedQuestions": []}
+    if not summary["enabled"] or not pages_meta:
+        return breakdown, summary, [], [], 0.0, 0
+
+    ctx_by_q = {normalize_question_key(c.get("questionNumber")): c for c in question_contexts}
+    ranked: list[tuple[float, int, BreakdownItem, dict[str, Any], bytes]] = []
+    for idx_b, row in enumerate(breakdown):
+        ctx = ctx_by_q.get(normalize_question_key(row.questionNumber))
+        if not ctx:
+            continue
+        prio = _recrop_priority(row, ctx)
+        if prio < 2.5:
+            continue
+        roi_jpeg = _locate_high_res_roi_for_question(
+            ctx,
+            pages_meta=pages_meta,
+            routed_pages_by_q=routed_pages_by_q,
+            zone_crops_by_q=zone_crops_by_q,
+        )
+        if roi_jpeg:
+            ranked.append((prio, idx_b, row, ctx, roi_jpeg))
+
+    if not ranked:
+        return breakdown, summary, [], [], 0.0, 0
+
+    ranked.sort(key=lambda t: (-t[0], -t[2].maxQuestionMarks, t[1]))
+    chosen = ranked[:max_recrops]
+    out_breakdown = list(breakdown)
+    warnings: list[str] = []
+    calls: list[dict[str, Any]] = []
+    elapsed_total = 0.0
+    repairs = 0
+
+    for _prio, idx_b, old_row, ctx, roi_jpeg in chosen:
+        q_num = str(old_row.questionNumber)
+        emit_progress(progress_callback, f"{label}: High-DPI 1800px ROI re-verification on Q{q_num}...")
+        started = time.perf_counter()
+        try:
+            imgs = [roi_jpeg]
+            if is_local_vlm:
+                prompt = build_local_vlm_lean_grading_prompt(
+                    subject=subject,
+                    report_language=report_language,
+                    precision=precision,
+                    question_contexts=[ctx],
+                    prior_subparts=[],
+                    has_attached_images=True,
+                )
+            else:
+                prompt = build_precision_grading_prompt(
+                    subject=subject,
+                    max_marks=max_marks,
+                    question_paper_text=question_paper_text,
+                    marker_specs_text=marker_specs_text,
+                    manual_context=manual_context,
+                    report_language=report_language,
+                    precision=precision,
+                    question_contexts=[ctx],
+                    prior_subparts=[],
+                    has_attached_images=True,
+                    compact_mode=compact_mode,
+                )
+            payload, repaired, _chars, meta = _invoke_json_with_repair(
+                prompt=prompt,
+                system_prompt=(
+                    f"You are GradeForge's Chief Examiner reading an 1800px High-DPI close-up crop of Q{q_num}. "
+                    "Re-verify every handwritten digit, sign, subscript, and bracket carefully and return JSON only."
+                ),
+                question_count=1,
+                effort=precision.reasoningEffort,
+                images=imgs,
+                api_caller=api_caller,
+            )
+            elapsed = time.perf_counter() - started
+            elapsed_total += elapsed
+            if repaired:
+                repairs += 1
+            raw_rows = _payload_rows(payload)
+            matched_raw = next(
+                (r for r in raw_rows if isinstance(r, dict) and normalize_question_key(r.get("questionNumber")) == normalize_question_key(q_num)),
+                raw_rows[0] if raw_rows and isinstance(raw_rows[0], dict) else None,
+            )
+            usage = extract_token_counts((meta or {}).get("usage"))
+            summary["invoked"] = True
+            summary["recroppedQuestions"].append(q_num)
+            calls.append({"pass": "high_dpi_roi_recrop", "questions": [q_num], "status": "ok", "usage": usage, "elapsedSeconds": round(elapsed, 2)})
+            if not matched_raw:
+                continue
+            upd, item_warns = finalize_question_breakdown_item(
+                raw_row=matched_raw,
+                context=ctx,
+                full_student_text=raw_student_text,
+                precision=precision,
+                verifier_item=verifier_row(q_num, verifier_result),
+                parent_show_that_penalized=parent_show_that_penalized,
+            )
+            has_cross = bool((ctx.get("deterministicSignals") or {}).get("crossPartMathConsistency"))
+            accept_upd = (upd.confidence >= old_row.confidence + 0.02) or (
+                has_cross and upd.confidence >= old_row.confidence - 1e-6 and (upd.sympyVerified or upd.marks > old_row.marks)
+            )
+            if accept_upd:
+                if abs(upd.marks - old_row.marks) > 1e-6:
+                    upd.moderatorNote = f"High-DPI ROI 1800px re-crop updated {old_row.marks:g} -> {upd.marks:g}."
+                out_breakdown[idx_b] = upd
+                warnings.extend(item_warns)
+                summary["acceptedQuestions"].append(q_num)
+        except Exception as exc:
+            elapsed_total += time.perf_counter() - started
+            log(f"High-DPI ROI re-crop skipped for Q{q_num}: {exc}", "WARNING")
+    return out_breakdown, summary, warnings, calls, elapsed_total, repairs
+
+
+def run_postpass_senior_moderation(
+    *,
+    breakdown: list[BreakdownItem],
+    question_contexts: list[dict[str, Any]],
+    subject: str,
+    report_language: str,
+    precision: PrecisionOptions,
+    raw_student_text: str,
+    verifier_result: MarkingResult,
+    api_caller: Callable[..., tuple[str, dict[str, Any]]],
+    pages_meta: Optional[list[dict[str, Any]]],
+    routed_pages_by_q: Optional[dict[str, list[int]]],
+    zone_crops_by_q: Optional[dict[str, dict[str, Any]]],
+    is_local_vlm: bool,
+    frugal_mod: bool,
+    progress_callback: Optional[Callable[[str], None]] = None,
+    label: str = "Chief Examiner",
+    next_call_index: int = 1,
+) -> tuple[list[BreakdownItem], dict[str, Any], list[str], Optional[dict[str, Any]], float]:
+    """Run Pass 2 Senior Moderation or uncertainty-gated Micro-Moderation according to PrecisionOptions."""
+    micro_mode = str(getattr(precision, "microModerationMode", "off") or "off")
+    run_full = bool(precision.enableDoublePassModeration) or micro_mode == "full"
+    run_micro = (not run_full) and micro_mode == "auto_uncertain"
+
+    mod_summary: dict[str, Any] = {
+        "enabled": bool(run_full or run_micro),
+        "mode": "full" if run_full else ("auto_uncertain" if run_micro else "off"),
+        "invoked": False,
+        "adjustedQuestions": [],
+    }
+    if is_local_vlm or not (run_full or run_micro):
+        return breakdown, mod_summary, [], None, 0.0
+
+    candidates = _select_moderation_candidates(
+        breakdown,
+        question_contexts,
+        verifier_result=verifier_result,
+        frugal_mode=frugal_mod,
+        micro_only=run_micro,
+    )
+    if not candidates:
+        return breakdown, mod_summary, [], None, 0.0
+
+    emit_progress(
+        progress_callback,
+        f"{label} [{precision.reasoningEffort}]: Pass 2 {'Micro-Moderator' if run_micro else 'Senior Moderator'} auditing {len(candidates)} question(s)...",
+    )
+    started = time.perf_counter()
+    try:
+        updated_bd, mod_meta, mod_warns = _run_senior_moderator_pass(
+            breakdown=breakdown,
+            candidates=candidates,
+            subject=subject,
+            report_language=report_language,
+            precision=precision,
+            full_student_text=raw_student_text,
+            verifier_result=verifier_result,
+            api_caller=api_caller,
+            pages_meta=pages_meta,
+            routed_pages_by_q=routed_pages_by_q,
+            zone_crops_by_q=zone_crops_by_q,
+        )
+        elapsed = time.perf_counter() - started
+        if run_micro:
+            old_by_q = {normalize_question_key(r.questionNumber): r for r in breakdown}
+            safe_bd: list[BreakdownItem] = []
+            kept_adjusted: list[str] = []
+            for r_new in updated_bd:
+                r_old = old_by_q.get(normalize_question_key(r_new.questionNumber))
+                if r_old is not None and abs(r_new.marks - r_old.marks) > 1e-6 and r_new.confidence < r_old.confidence - 0.02:
+                    safe_bd.append(r_old)
+                else:
+                    safe_bd.append(r_new)
+                    if r_old is not None and abs(r_new.marks - r_old.marks) > 1e-6:
+                        kept_adjusted.append(r_new.questionNumber)
+            updated_bd = safe_bd
+            mod_meta = dict(mod_meta)
+            mod_meta["adjustedQuestions"] = kept_adjusted
+
+        usage = extract_token_counts(mod_meta.get("usage"))
+        raw_mod_usage = mod_meta.get("usage", {})
+        mod_summary = {
+            "enabled": True,
+            "mode": "auto_uncertain" if run_micro else "full",
+            "invoked": True,
+            "auditedQuestions": [c["questionNumber"] for c in candidates],
+            "adjustedQuestions": mod_meta.get("adjustedQuestions", []),
+            "elapsedSeconds": round(elapsed, 2),
+            "usage": raw_mod_usage,
+        }
+        api_call = {
+            "pass": "micro_moderator_pass_2" if run_micro else "moderator_pass_2",
+            "call": next_call_index,
+            "questions": [c["questionNumber"] for c in candidates],
+            "status": "ok",
+            "usage": usage or raw_mod_usage,
+            "elapsedSeconds": round(elapsed, 2),
+        }
+        return updated_bd, mod_summary, mod_warns, api_call, elapsed
+    except Exception as exc:
+        log(f"Senior Moderator pass skipped after non-fatal error: {exc}", "WARNING")
+        mod_summary["error"] = str(exc)
+        return breakdown, mod_summary, [], None, 0.0
+
+
+def run_deepseek_text_escalation_pass(
+    *,
+    breakdown: list[BreakdownItem],
+    question_contexts: list[dict[str, Any]],
+    precision: PrecisionOptions,
+    raw_student_text: str,
+    verifier_result: MarkingResult,
+    parent_show_that_penalized: set[str],
+    orig_api_caller: Callable[..., tuple[str, dict[str, Any]]],
+    is_local_vlm: bool,
+    next_call_index: int = 1,
+) -> tuple[list[BreakdownItem], dict[str, Any], list[str], Optional[dict[str, Any]], float]:
+    """Optional DeepSeek text escalation for low-confidence or >=5-mark local VLM proof items."""
+    import json
+    import re
+    from .gen_json_repair import parse_json_object
+
+    summary: dict[str, Any] = {
+        "mode": getattr(precision, "hybridEscalationMode", "offline_only"),
+        "invoked": False,
+        "escalatedQuestions": [],
+    }
+    if summary["mode"] != "deepseek_text_escalation" or not is_local_vlm:
+        return breakdown, summary, [], None, 0.0
+    ds_prof = resolve_provider_profile("deepseek")
+    if not ds_prof.get("apiKey"):
+        return breakdown, summary, [], None, 0.0
+
+    ctx_lookup = {normalize_question_key(c["questionNumber"]): c for c in question_contexts}
+    esc_targets: list[tuple[int, BreakdownItem, dict[str, Any]]] = []
+    for idx_b, row in enumerate(breakdown):
+        ctx_b = ctx_lookup.get(normalize_question_key(row.questionNumber))
+        if not ctx_b or not (row.scannedAnswer or row.marks > 0):
+            continue
+        is_heavy_proof = row.maxQuestionMarks >= 5.0 and bool(
+            re.search(r"(?i)\b(?:prove|show\s+that|induction|derive|differential)\b", f"{ctx_b.get('questionStem','')} {ctx_b.get('criteria','')}")
+        )
+        if row.confidence < 0.78 or is_heavy_proof:
+            esc_targets.append((idx_b, row, ctx_b))
+
+    if not esc_targets:
+        return breakdown, summary, [], None, 0.0
+
+    started = time.perf_counter()
+    try:
+        esc_items_payload = [
+            {
+                "questionNumber": r.questionNumber,
+                "maxQuestionMarks": r.maxQuestionMarks,
+                "localVlmTranscript": r.scannedAnswer,
+                "localVlmMarks": r.marks,
+                "localVlmConfidence": r.confidence,
+                "sympyNote": r.sympyNote,
+                "graphCvNote": r.graphCvNote,
+                "markSchemeCriteria": c.get("criteria", ""),
+            }
+            for _, r, c in esc_targets[:4]
+        ]
+        esc_prompt = (
+            "Review ONLY using the supplied local VLM transcript, SymPy/OpenCV diagnostics, and Mark Scheme (zero images). "
+            "Return JSON object with key 'breakdown' containing verified items.\n\n"
+            + json.dumps(esc_items_payload, ensure_ascii=False)
+        )
+        esc_raw, esc_meta = orig_api_caller(
+            esc_prompt,
+            system_prompt="You are a DeepSeek Mathematical Proof Escalation Auditor. Output valid JSON only.",
+            max_tokens=3000,
+            expect_json=True,
+            reasoning_effort_override="high",
+            images=None,
+            config_override={
+                "provider": "deepseek",
+                "model": ds_prof["model"],
+                "apiKey": ds_prof["apiKey"],
+                "baseUrl": ds_prof["baseUrl"],
+                "wireApi": ds_prof["wireApi"],
+                "disableFailover": True,
+            },
+        )
+        elapsed = time.perf_counter() - started
+        esc_usage = extract_token_counts((esc_meta or {}).get("usage"))
+        esc_rows = _payload_rows(parse_json_object(esc_raw))
+        out_bd = list(breakdown)
+        warns: list[str] = []
+        if esc_rows:
+            esc_by_q = {
+                normalize_question_key(er.get("questionNumber")): er
+                for er in esc_rows
+                if isinstance(er, dict) and er.get("questionNumber") is not None
+            }
+            for idx_b, old_row, ctx_b in esc_targets[:4]:
+                er = esc_by_q.get(normalize_question_key(old_row.questionNumber))
+                if not er:
+                    continue
+                upd, esc_warns = finalize_question_breakdown_item(
+                    raw_row=er,
+                    context=ctx_b,
+                    full_student_text=raw_student_text,
+                    precision=precision,
+                    verifier_item=verifier_row(old_row.questionNumber, verifier_result),
+                    parent_show_that_penalized=parent_show_that_penalized,
+                )
+                upd.moderatorNote = f"Escalated via DeepSeek text reasoning ({ds_prof['model']}): {old_row.marks:g} -> {upd.marks:g}."
+                out_bd[idx_b] = upd
+                warns.extend(esc_warns)
+                summary["escalatedQuestions"].append(old_row.questionNumber)
+            summary["invoked"] = bool(summary["escalatedQuestions"])
+            summary["model"] = f"deepseek:{ds_prof['model']}"
+        api_call = {
+            "pass": "deepseek_text_escalation",
+            "call": next_call_index,
+            "questions": [r.questionNumber for _, r, _ in esc_targets[:4]],
+            "status": "ok",
+            "usage": esc_usage,
+            "elapsedSeconds": round(elapsed, 2),
+        }
+        return out_bd, summary, warns, api_call, elapsed
+    except Exception as esc_exc:
+        log(f"DeepSeek text escalation skipped: {esc_exc}", "WARNING")
+        summary["error"] = str(esc_exc)
+        return breakdown, summary, [], None, 0.0
+
+
+def apply_sibling_symbolic_ft_reconciliation(
+    *,
+    breakdown: list[BreakdownItem],
+    question_contexts: list[dict[str, Any]],
+    precision: PrecisionOptions,
+    raw_student_text: str,
+    verifier_result: MarkingResult,
+    parent_show_that_penalized: Optional[set[str]] = None,
+) -> tuple[list[BreakdownItem], list[str], list[str]]:
+    """
+    Propagate deviant algebraic parameter bindings across sibling sub-parts of the same main question
+    and re-finalize any 0-mark FT-eligible points deterministically (0 API calls).
+    """
+    if not getattr(precision, "allowErrorCarriedForward", True) or not getattr(precision, "enableSympyVerification", True):
+        return breakdown, [], []
+
+    ctx_by_q = {normalize_question_key(c.get("questionNumber")): c for c in question_contexts}
+    by_group_idxs: dict[str, list[int]] = {}
+    for idx, row in enumerate(breakdown):
+        ctx = ctx_by_q.get(normalize_question_key(row.questionNumber))
+        if not ctx:
+            continue
+        grp = str(ctx.get("mainQuestionGroup") or "").strip()
+        if grp:
+            by_group_idxs.setdefault(grp, []).append(idx)
+
+    out_bd = list(breakdown)
+    promoted_qs: list[str] = []
+    warns: list[str] = []
+
+    for _grp, idxs in by_group_idxs.items():
+        if len(idxs) < 2:
+            continue
+        agg_student: dict[str, str] = {}
+        agg_scheme: dict[str, str] = {}
+        upstream_had_error = False
+        for pos, b_idx in enumerate(idxs):
+            row = out_bd[b_idx]
+            ctx = ctx_by_q.get(normalize_question_key(row.questionNumber))
+            if not ctx:
+                continue
+            if pos > 0 and agg_student and upstream_had_error:
+                has_ft_zero = any(
+                    float(pt.awardedMarks or 0.0) <= 0.0
+                    and (
+                        str(pt.markCode or "").upper().endswith("FT")
+                        or "follow through" in str(pt.requirement or "").lower()
+                        or bool(((ctx.get("scoringMeta") or {}).get("pointFlags") or {}).get(pt.pointId, {}).get("ft"))
+                    )
+                    for pt in (row.pointLedger or [])
+                )
+                if has_ft_zero:
+                    ctx_ft = dict(ctx)
+                    ctx_ft["upstreamAlgebraicBindings"] = {"student": dict(agg_student), "scheme": dict(agg_scheme)}
+                    raw_row = {
+                        "questionNumber": row.questionNumber,
+                        "marks": row.marks,
+                        "confidence": row.confidence,
+                        "studentTranscription": row.scannedAnswer,
+                        "pointLedger": [pt.model_dump() for pt in (row.pointLedger or [])],
+                        "reasoning": row.reasoning,
+                        "studentComment": row.studentComment,
+                        "ecfApplied": row.ecfApplied,
+                        "ecfNote": row.ecfNote,
+                    }
+                    re_row, re_warns = finalize_question_breakdown_item(
+                        raw_row=raw_row,
+                        context=ctx_ft,
+                        full_student_text=raw_student_text,
+                        precision=precision,
+                        verifier_item=verifier_row(row.questionNumber, verifier_result),
+                        parent_show_that_penalized=parent_show_that_penalized,
+                    )
+                    if re_row.marks > row.marks + 1e-6:
+                        re_row.ecfApplied = True
+                        if not re_row.ecfNote:
+                            re_row.ecfNote = f"Symbolic follow-through credited from sibling error in Q{_grp}."
+                        out_bd[b_idx] = re_row
+                        promoted_qs.append(row.questionNumber)
+                        warns.extend(re_warns)
+
+            # Accumulate this sub-part's final student & scheme bindings for downstream siblings
+            ans_src = str(row.scannedAnswer or ctx.get("studentAnswerEvidence") or "")
+            agg_student.update(extract_subpart_algebraic_bindings(ans_src))
+            agg_scheme.update(extract_subpart_algebraic_bindings(str(ctx.get("criteria") or "")))
+            if row.marks < row.maxQuestionMarks - 1e-6:
+                upstream_had_error = True
+
+    return out_bd, promoted_qs, warns
+

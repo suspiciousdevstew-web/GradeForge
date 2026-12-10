@@ -1,0 +1,6 @@
+1(a)(i) The MAR stores the memory address being read from or written to.
+1a(ii) The MDR holds the data or instruction fetched from memory.
+1(b) The operating system manages hardware resources and provides a user interface for the user.
+2(a) A primary key uniquely identifies each record in a table.
+2(b) A foreign key references the primary key in another table to maintain referential integrity and stop orphan records.
+3) 240 / 8 = 30 MB. Lossless compression reduces file size while keeping all original data intact.

@@ -1,0 +1,9 @@
+Cambridge International AS & A Level
+9618/12 Sample Mark Scheme
+Question | Answer | Marks | Guidance
+1(a)(i) | Memory Address Register (MAR) holds the address of the memory location currently being read from or written to | 1 | Accept MAR
+(ii) | Memory Data Register (MDR) holds the data or instruction fetched from or being written to memory | 1 | Accept MBR
+(b) | Award one mark each for: manages hardware resources, provides user interface, manages memory allocation, handles file storage | 2 | Do not accept: runs the CPU speed
+2(a) | Primary key uniquely identifies each record in a relational table | 1 | Ignore: cannot be null alone
+(b) | Foreign key links to a primary key in another table ; enforces referential integrity and prevents orphan records | 2 | Allow ECF
+3 | M1: 240 / 8 = 30 ; A1: 30 MB ; B1: lossless compression preserves all original data without quality loss | 3 | Deduct if missing MB unit

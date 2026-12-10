@@ -1,0 +1,1 @@
+Allow standard chemical formulas (CO2, H2O, O2) as equivalent to full English chemical names.
