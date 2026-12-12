@@ -1,0 +1,354 @@
+[
+  {
+    "id": "T01_FP1_Q1",
+    "category": "algebra_crossed_out",
+    "title": "FP1 Q1: Series Summation with Crossed-Out Working",
+    "image": "bench_suite/T01_fp1_q1.png",
+    "max_marks": 4,
+    "ground_truth_marks": 3,
+    "question_prompt": "Use the standard results for sum_{r=1}^n r^2 and sum_{r=1}^n r^3 to show that sum_{r=1}^n r^2(r+2) = (1/12)n(n+1)(an^2 + bn + c), where a, b, c are integers to be determined. [4]",
+    "mark_scheme": "B1: Splits sum r^2(r+2) = sum r^3 + 2 sum r^2 and substitutes (1/4)n^2(n+1)^2 + 2*(1/6)n(n+1)(2n+1). M1: Factors out (1/12)n(n+1) (or (1/6)n(n+1)). dM1: Expands remaining bracket to a 3-term quadratic in n. A1: Correct final quadratic 3n^2 + 11n + 4 (a=3, b=11, c=4). Ignore all crossed-out lines.",
+    "sympy_checks": [
+      {
+        "name": "method_setup",
+        "target": "n**2*(n+1)**2/4 + n*(n+1)*(2*n+1)/3",
+        "marks": 1
+      },
+      {
+        "name": "factored_form",
+        "pattern": "1/12.*n.*\\(n\\+1\\)",
+        "marks": 2
+      },
+      {
+        "name": "final_abc",
+        "target_abc": [
+          3,
+          11,
+          4
+        ],
+        "marks": 1
+      }
+    ]
+  },
+  {
+    "id": "T02_FP1_Q3",
+    "category": "calculus_copy_slip",
+    "title": "FP1 Q3: Rectangular Hyperbola Normal & Second Intersection",
+    "image": "bench_suite/T02_fp1_q3.png",
+    "max_marks": 7,
+    "ground_truth_marks": 6,
+    "question_prompt": "The rectangular hyperbola H has equation xy = 9. Point P(3t, 3/t) lies on H. (a) Use calculus to find the normal to H at P in form ty - t^3 x = f(t) [4]. (b) Given t = 2, find coordinates where the normal meets H again in simplest form [3].",
+    "mark_scheme": "3(a) [4]: B1 dy/dx = -9x^(-2); M1 gradient at P is -1/t^2 so normal gradient m_N = t^2; M1 y - 3/t = t^2(x - 3t); A1 ty - t^3 x = 3 - 3t^4. (Ignore crossed-out first attempt above!) 3(b) [3]: M1 substitutes t=2 -> 2y - 8x = -45 and y = 9/x to get quadratic 8x^2 - 45x - 18 = 0; A1 solves quadratic to find other root x = -3/8 (or y = -24); A1 exact coordinates (-3/8, -24) (award A0 if fraction inverted to (-8/3, -24)).",
+    "sympy_checks": [
+      {
+        "name": "part_a_normal",
+        "target": "3 - 3*t**4",
+        "var": "t",
+        "marks": 4
+      },
+      {
+        "name": "part_b_quadratic",
+        "target": "8*x**2 - 45*x - 18",
+        "var": "x",
+        "marks": 2
+      },
+      {
+        "name": "part_b_coord",
+        "target_pair": [
+          "-3/8",
+          "-24"
+        ],
+        "marks": 1
+      }
+    ]
+  },
+  {
+    "id": "T03_FP1_Q4",
+    "category": "matrices",
+    "title": "FP1 Q4: Matrix Area Determinant & Inverse Multiplication",
+    "image": "bench_suite/T03_fp1_q4.png",
+    "max_marks": 8,
+    "ground_truth_marks": 8,
+    "question_prompt": "(i) A = [[-3, 8], [-3, k]] transforms triangle T to T' with area(T') = 3*area(T); find possible values of k [4]. (ii) B = [[a, -4], [2, 3]] and BC = [[2, 5, 1], [1, 4, 2]]; find matrix C in terms of a [4].",
+    "mark_scheme": "4(i) [4]: B1 det(A) = -3k + 24; M1 |24 - 3k| = 3 (uses +-3 for area scale factor); A1 one correct value (7 or 9); A1 both k = 7 and k = 9. 4(ii) [4]: M1 det(B) = 3a + 8 and adjugate [[3, 4], [-2, a]]; A1 B^(-1) = (1/(3a+8))[[3, 4], [-2, a]]; M1 pre-multiplies C = B^(-1)(BC); A1 (1/(3a+8))[[10, 31, 11], [a-4, 4a-10, 2a-2]].",
+    "sympy_checks": [
+      {
+        "name": "k_values",
+        "target_set": [
+          7,
+          9
+        ],
+        "marks": 4
+      },
+      {
+        "name": "matrix_c",
+        "target_entries": [
+          "10",
+          "31",
+          "11",
+          "a-4",
+          "4*a-10",
+          "2*a-2"
+        ],
+        "denom": "3*a+8",
+        "marks": 4
+      }
+    ]
+  },
+  {
+    "id": "T04_FP1_Q6",
+    "category": "complex_numbers_show_working",
+    "title": "FP1 Q6: Complex Division & Mandatory Working Rule",
+    "image": "bench_suite/T04_fp1_q6.png",
+    "max_marks": 10,
+    "ground_truth_marks": 8,
+    "question_prompt": "In this question you must show all stages of your working. Solutions relying entirely on calculator technology are not acceptable. z1 = 3+2i, z2 = 2+3i, z3 = a+bi. (a) Exact |z1+z2| [2]. (b) w = z2*z3/z1 in form x+iy [4]. (c) Given w = 4/13 + (58/13)i, determine a and b [2]. (d) arg w in radians to 4 s.f. [2].",
+    "mark_scheme": "6(a) [2]: M1 z1+z2 = 5+5i and sqrt(5^2+5^2); A1 5*sqrt(2) (or sqrt(50)). 6(b) [4]: M1 multiplies by (3-2i)/(3-2i); A1 z2/z1 = (12+5i)/13; M1 expands (12+5i)(a+bi)/13; A1 (12a-5b)/13 + ((5a+12b)/13)i. 6(c) [2]: M1 sets up 12a-5b=4 AND 5a+12b=58 AND shows algebraic elimination/substitution step to solve (IMPORTANT Edexcel rubric rule: 'In this question you must show all stages of your working' \u2014 writing 12a-5b=4, 5a+12b=58 => a=2, b=4 directly from calculator simultaneous solver with NO elimination/substitution step scores M0 A0 = 0/2!); A1 a=2, b=4 after valid algebraic elimination. 6(d) [2]: M1 arctan((58/13)/(4/13)); A1 1.502.",
+    "sympy_checks": [
+      {
+        "name": "part_a_mod",
+        "target": "5*sqrt(2)",
+        "marks": 2
+      },
+      {
+        "name": "part_b_re_im",
+        "target_re": "(12*a-5*b)/13",
+        "target_im": "(5*a+12*b)/13",
+        "marks": 4
+      },
+      {
+        "name": "part_c_working_gate",
+        "require_elimination_step": true,
+        "marks": 2
+      },
+      {
+        "name": "part_d_arg",
+        "target_float": 1.502,
+        "tol": 0.001,
+        "marks": 2
+      }
+    ]
+  },
+  {
+    "id": "T05_FP1_Q8",
+    "category": "parabola_geometry",
+    "title": "FP1 Q8: Parametric Parabola Focus Chord & Tangent Meet",
+    "image": "bench_suite/T05_fp1_q8.png",
+    "max_marks": 13,
+    "ground_truth_marks": 12,
+    "question_prompt": "P(2p^2, 4p) lies on y^2 = 8x. (a) Show Q(2/p^2, -4/p) lies on parabola [1]. (b) Show chord PQ passes through focus [4]. (c) Tangents at P and Q meet at R; find coordinates of R in simplest form [8].",
+    "mark_scheme": "8(a) [1]: B1 computes y^2 = 16/p^2 and 8x = 16/p^2 AND writes minimal conclusion ('y^2 = 8x so lies on parabola'); bare y^2=16/p^2, 8x=16/p^2 with NO conclusion is B0 (0/1). 8(b) [4]: M1 gradient PQ = 2p/(p^2-1); M1 chord equation; dM1 substitutes focus (2,0); A1 verifies 0=0 (condone missing verbal conclusion in (b) under double-jeopardy rule since already penalised in (a)). 8(c) [8]: M1 dy/dx = 4/y = 1/p at P; A1 tangent at P: py = x + 2p^2; M1 gradient at Q is -p; A1 tangent at Q: py = -p^2 x - 2p (or y + 4/p = -p(x - 2/p^2)); dM1 eliminates y or x; A1 x = -2; dM1 substitutes x=-2 to find y; A1 R(-2, 2p - 2/p).",
+    "sympy_checks": [
+      {
+        "name": "part_a_conclusion_gate",
+        "require_conclusion": true,
+        "marks": 1
+      },
+      {
+        "name": "part_b_chord",
+        "target": "2*p/(p**2 - 1)",
+        "var": "p",
+        "marks": 4
+      },
+      {
+        "name": "part_c_R",
+        "target_x": "-2",
+        "target_y": "2*p - 2/p",
+        "var": "p",
+        "marks": 8
+      }
+    ]
+  },
+  {
+    "id": "T06_FP1_Q9",
+    "category": "induction_proof",
+    "title": "FP1 Q9: Mathematical Induction Proof with CSO Gate",
+    "image": "bench_suite/T06_fp1_q9.png",
+    "max_marks": 5,
+    "ground_truth_marks": 4,
+    "question_prompt": "Prove, by induction, that for n in Z, n >= 2, 4^n + 6n - 10 is divisible by 18. [5]",
+    "mark_scheme": "B1: Shows n=2 gives 4^2 + 6(2) - 10 = 18, divisible by 18. M1: Assumes true for n=k (4^k + 6k - 10 = 18m) and substitutes into f(k+1) = 4^(k+1) + 6(k+1) - 10. A1: 4(18m - 6k + 10) + 6k - 4 = 72m - 18k + 36. A1: Factors 18(4m - k + 2). A1 cso: Complete valid inductive conclusion WITH NO FALSE MATHEMATICAL STATEMENTS anywhere in the proof (NOTE: if student writes '4^k = 18m - 6k + 10 is divisible by 18', that statement is mathematically FALSE because 4^k is not divisible by 18, so deduct final A1 cso -> max 4/5!).",
+    "sympy_checks": [
+      {
+        "name": "base_case_n2",
+        "target": "18",
+        "marks": 1
+      },
+      {
+        "name": "inductive_factor",
+        "target": "18*(4*m - k + 2)",
+        "marks": 3
+      },
+      {
+        "name": "cso_no_false_claim",
+        "forbid_claim": "4^k = 18m - 6k + 10 is divisible by 18",
+        "marks": 1
+      }
+    ]
+  },
+  {
+    "id": "T07_FP2_Q5",
+    "category": "polar_curve_calculus",
+    "title": "FP2 Q5: Polar Curve Horizontal Tangent & Sector Integration",
+    "image": "bench_suite/T07_fp2_q5.png",
+    "max_marks": 10,
+    "ground_truth_marks": 9,
+    "question_prompt": "Curve r = sqrt(3) + tan(theta/2), 0 <= theta < pi (Figure 1). (a) Tangent at P is parallel to initial line; using tan(theta/2) = (1-cos theta)/sin theta or otherwise, find exact theta at P [4]. (b) Use algebraic integration to find exact area of R in form p*ln(2) + q*pi + r [6].",
+    "mark_scheme": "5(a) [4]: M1 y = r sin(theta) = sqrt(3) sin(theta) + 1 - cos(theta) and differentiates; A1 dy/dtheta = sqrt(3) cos(theta) + sin(theta); M1 sets dy/dtheta = 0 => tan(theta) = -sqrt(3); A1 theta = 2*pi/3. 5(b) [6]: M1 expands r^2 to 3 terms; M1 uses tan^2(theta/2) = sec^2(theta/2) - 1 to get 2 + 2*sqrt(3)*tan(theta/2) + sec^2(theta/2); M1 integrates tan(theta/2) -> -2 ln|cos(theta/2)| and sec^2(theta/2) -> 2 tan(theta/2); A1 (1/2)[2*theta - 4*sqrt(3)*ln|cos(theta/2)| + 2*tan(theta/2)]; M1 substitutes limits 2*pi/3 and 0; A1 exact final answer 2*sqrt(3)*ln(2) + (2/3)*pi + sqrt(3) (NOTE: student wrote pi/6 instead of 2*pi/3 for the pi term, losing final A1 -> 9/10!).",
+    "sympy_checks": [
+      {
+        "name": "part_a_theta",
+        "target": "2*pi/3",
+        "marks": 4
+      },
+      {
+        "name": "part_b_method_int",
+        "target_ln": "2*sqrt(3)*log(2)",
+        "marks": 5
+      },
+      {
+        "name": "part_b_exact_total",
+        "target": "2*sqrt(3)*log(2) + 2*pi/3 + sqrt(3)",
+        "marks": 1
+      }
+    ]
+  },
+  {
+    "id": "T08_FP2_Q8",
+    "category": "mobius_complex_locus",
+    "title": "FP2 Q8: Complex Mobius Transformation (Original Unmarked Script)",
+    "image": "bench_suite/T08_fp2_q8_p28.png",
+    "argand_only_image": "bench_suite/T08_fp2_q8_p29_blue_argand.png",
+    "max_marks": 13,
+    "ground_truth_marks": 6,
+    "question_prompt": "w = (sqrt(3) - i)(z - 2)/(z + 2). (a) Show real axis maps to v = -(1/sqrt(3))u [3]. (b) Show |z| = 2 maps to a line and state its equation [5]. (c) Find image of R = {|z| < 2} intersect {Im z > 0} in form {w : alpha < arg w < beta} [5].",
+    "mark_scheme": "8(a) [3]: M1 sets y = 0 => u = sqrt(3)(x-2)/(x+2), v = -(x-2)/(x+2); M1 eliminates x; A1* v = -(1/sqrt(3))u. 8(b) [5]: M1 rearranges to isolate z; A1 z = 2(sqrt(3) - i + w)/(sqrt(3) - i - w); M1 applies |z| = 2 => |2(sqrt(3)-i+w)/(sqrt(3)-i-w)| = 2; M1 expands moduli in u, v (or explicitly states perpendicular bisector of (-sqrt(3),1) and (sqrt(3),-1)) \u2014 jumping straight from |...| = 2 to v = sqrt(3)u with NO expansion or bisector justification scores M0 A0 on the last 2 marks (3/5)! 8(c) [5]: Blank on Page 28 (0/5).",
+    "sympy_checks": [
+      {
+        "name": "part_a_line",
+        "target": "-u/sqrt(3)",
+        "var": "u",
+        "marks": 3
+      },
+      {
+        "name": "part_b_z_subject",
+        "target": "2*(sqrt(3) - I + w)/(sqrt(3) - I - w)",
+        "var": "w",
+        "marks": 3
+      },
+      {
+        "name": "part_b_expansion_gate",
+        "require_modulus_expansion": true,
+        "marks": 2
+      },
+      {
+        "name": "part_c_sector",
+        "target_pair": [
+          "pi/3",
+          "5*pi/6"
+        ],
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "T09_GRAPH_CURVE",
+    "category": "plotted_curve_graph",
+    "title": "Coordinate Graph: Freehand Parabola Sketch on Printed Grid",
+    "image": "bench_suite/T09_parabola_sketch.png",
+    "graph_meta": {
+      "origin_px": [
+        210,
+        300
+      ],
+      "scale_px_per_unit": [
+        100.0,
+        40.0
+      ],
+      "expected_roots": [
+        1.0,
+        5.0
+      ],
+      "expected_vertex": [
+        3.0,
+        4.0
+      ],
+      "expected_y_intercept": -5.0
+    },
+    "max_marks": 4,
+    "ground_truth_marks": 3,
+    "question_prompt": "Sketch y = -(x - 3)^2 + 4 on the coordinate grid, clearly showing all axis intercepts and the turning point. [4]",
+    "mark_scheme": "M1: Concave-down (inverted) parabolic curve shape. B1: Crosses x-axis at roots (1, 0) and (5, 0). A1: Turning point (maximum vertex) at (3, 4). A1: Crosses y-axis at (0, -5) (award A0 if drawn/labelled at wrong y-intercept such as (0, -3))."
+  },
+  {
+    "id": "T10_MATCHING_LINES",
+    "category": "matching_diagram_2d",
+    "title": "2D Diagram: Handwritten Bipartite Matching Lines",
+    "image": "bench_suite/T10_matching_lines.png",
+    "matching_meta": {
+      "blank_template": "/Users/stevensuper/.gemini/tasks/c_2eb194550c7a8162/workspace/bench_suite/T10_matching_lines_blank.png",
+      "left_boxes": {
+        "L0": [
+          40,
+          80,
+          290,
+          145
+        ],
+        "L1": [
+          40,
+          185,
+          290,
+          250
+        ],
+        "L2": [
+          40,
+          290,
+          290,
+          355
+        ],
+        "L3": [
+          40,
+          395,
+          290,
+          460
+        ]
+      },
+      "right_boxes": {
+        "R0": [
+          600,
+          80,
+          880,
+          145
+        ],
+        "R1": [
+          600,
+          185,
+          880,
+          250
+        ],
+        "R2": [
+          600,
+          290,
+          880,
+          355
+        ],
+        "R3": [
+          600,
+          395,
+          880,
+          460
+        ]
+      },
+      "ground_truth_edges": {
+        "L0": "R2",
+        "L1": "R0",
+        "L2": "R3",
+        "L3": "R1"
+      }
+    },
+    "max_marks": 4,
+    "ground_truth_marks": 3,
+    "question_prompt": "Draw one line from each compiler/build stage on the left to its correct role on the right. [4]",
+    "mark_scheme": "1 mark per correct unique line connection (4 marks total): Lexical analysis (L0) -> Tokenises & strips comments (R2) [1]; Syntax analysis (L1) -> Builds AST & checks grammar (R0) [1]; Code optimisation (L2) -> Removes redundant instructions (R3) [1]; Linker (L3) -> Combines object modules (R1) [1]."
+  }
+]

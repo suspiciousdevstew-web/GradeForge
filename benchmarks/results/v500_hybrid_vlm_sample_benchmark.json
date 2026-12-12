@@ -1,0 +1,74 @@
+{
+  "suiteName": "GradeForge Human-Marked Ground Truth Suite v1",
+  "manifestPath": "/Users/stevensuper/Desktop/Grade-forge--ai-paper-marking-tool-main/benchmarks/ground_truth_suite.json",
+  "scriptCount": 4,
+  "setups": [
+    {
+      "setup_name": "qwen3-vl-2b (HybridVision)",
+      "model": "local_vlm:qwen3-vl-2b",
+      "ocr_mode": "hybrid_multimodal",
+      "scripts_evaluated": 4,
+      "questions_evaluated": 4,
+      "total_max_marks": 17.0,
+      "total_ground_truth": 13.0,
+      "total_predicted": 4.0,
+      "total_score_delta": -9.0,
+      "exact_question_match_rate": 0.0,
+      "within_one_mark_rate": 0.0,
+      "question_mae": 2.25,
+      "question_rmse": 2.2913,
+      "signed_bias_per_question": -2.25,
+      "mark_point_accuracy": 0.4706,
+      "wall_time_seconds": 228.68,
+      "avg_seconds_per_script": 57.17,
+      "estimated_cost_usd": 0.0,
+      "per_question": [
+        {
+          "script_id": "T01_FP1_Q1",
+          "question": "1",
+          "max_marks": 4.0,
+          "ground_truth": 3.0,
+          "predicted": 1.0,
+          "delta": -2.0,
+          "abs_error": 2.0,
+          "exact_match": false,
+          "within_one_mark": false
+        },
+        {
+          "script_id": "T06_FP1_Q9",
+          "question": "9",
+          "max_marks": 5.0,
+          "ground_truth": 4.0,
+          "predicted": 1.0,
+          "delta": -3.0,
+          "abs_error": 3.0,
+          "exact_match": false,
+          "within_one_mark": false
+        },
+        {
+          "script_id": "T09_GRAPH_CURVE",
+          "question": "1",
+          "max_marks": 4.0,
+          "ground_truth": 3.0,
+          "predicted": 1.0,
+          "delta": -2.0,
+          "abs_error": 2.0,
+          "exact_match": false,
+          "within_one_mark": false
+        },
+        {
+          "script_id": "T10_MATCHING_LINES",
+          "question": "1",
+          "max_marks": 4.0,
+          "ground_truth": 3.0,
+          "predicted": 1.0,
+          "delta": -2.0,
+          "abs_error": 2.0,
+          "exact_match": false,
+          "within_one_mark": false
+        }
+      ],
+      "errors": []
+    }
+  ]
+}

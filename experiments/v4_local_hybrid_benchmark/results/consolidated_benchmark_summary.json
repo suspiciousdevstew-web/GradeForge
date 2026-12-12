@@ -1,0 +1,290 @@
+{
+  "benchmark_name": "GradeForge v4.0.0 Local-First Hybrid vs VLM vs Algorithmic Benchmark",
+  "hardware": {
+    "device": "Apple M1 (arm64)",
+    "unified_memory_gb": 16,
+    "cpu_threads_cap": 4,
+    "llama_cpp_build": "9200 (3e12fbdea)"
+  },
+  "tasks": [
+    {
+      "id": "T01_FP1_Q1",
+      "max_marks": 4,
+      "ground_truth": 3,
+      "image": "bench_suite/T01_fp1_q1.png"
+    },
+    {
+      "id": "T02_FP1_Q3",
+      "max_marks": 7,
+      "ground_truth": 6,
+      "image": "bench_suite/T02_fp1_q3.png"
+    },
+    {
+      "id": "T03_FP1_Q4",
+      "max_marks": 8,
+      "ground_truth": 8,
+      "image": "bench_suite/T03_fp1_q4.png"
+    },
+    {
+      "id": "T04_FP1_Q6",
+      "max_marks": 10,
+      "ground_truth": 8,
+      "image": "bench_suite/T04_fp1_q6.png"
+    },
+    {
+      "id": "T05_FP1_Q8",
+      "max_marks": 13,
+      "ground_truth": 12,
+      "image": "bench_suite/T05_fp1_q8.png"
+    },
+    {
+      "id": "T06_FP1_Q9",
+      "max_marks": 5,
+      "ground_truth": 4,
+      "image": "bench_suite/T06_fp1_q9.png"
+    },
+    {
+      "id": "T07_FP2_Q5",
+      "max_marks": 10,
+      "ground_truth": 9,
+      "image": "bench_suite/T07_fp2_q5.png"
+    },
+    {
+      "id": "T08_FP2_Q8",
+      "max_marks": 13,
+      "ground_truth": 6,
+      "image": "bench_suite/T08_fp2_q8_combined.png"
+    },
+    {
+      "id": "T09_GRAPH_CURVE",
+      "max_marks": 4,
+      "ground_truth": 3,
+      "image": "bench_suite/T09_parabola_sketch.png"
+    },
+    {
+      "id": "T10_MATCHING_LINES",
+      "max_marks": 4,
+      "ground_truth": 3,
+      "image": "bench_suite/T10_matching_lines.png"
+    }
+  ],
+  "total_max_marks": 78,
+  "total_ground_truth": 62,
+  "pipelines": [
+    {
+      "name": "Gemini 4 Carbon VLM (Reference)",
+      "scores": [
+        3,
+        6,
+        8,
+        8,
+        12,
+        4,
+        9,
+        6,
+        3,
+        3
+      ],
+      "total": 62,
+      "exact_tasks": 10,
+      "mark_point_accuracy_pct": 100.0
+    },
+    {
+      "name": "Live GradeForge Gemini Flash Cascade",
+      "scores": [
+        3,
+        6,
+        8,
+        8,
+        13,
+        4,
+        9,
+        6,
+        3,
+        3
+      ],
+      "total": 63,
+      "exact_tasks": 9,
+      "mark_point_accuracy_pct": 98.72,
+      "wall_time_s": 682.7
+    },
+    {
+      "name": "Recommended v4 Offline Hybrid (Qwen3-VL-2B + CV-C + Post-VLM SymPy/Gates)",
+      "scores": [
+        3,
+        6,
+        8,
+        8,
+        12,
+        4,
+        9,
+        3,
+        3,
+        3
+      ],
+      "total": 59,
+      "exact_tasks": 9,
+      "mark_point_accuracy_pct": 96.15,
+      "wall_time_s": 206.4,
+      "peak_rss_mb": 3124.8
+    },
+    {
+      "name": "Exp_1B Pure Offline Qwen3-VL-2B (Q4_K_M)",
+      "scores": [
+        3,
+        7,
+        8,
+        10,
+        13,
+        4,
+        9,
+        3,
+        3,
+        4
+      ],
+      "total": 64,
+      "exact_tasks": 5,
+      "mark_point_accuracy_pct": 89.74,
+      "wall_time_s": 250.63,
+      "peak_rss_mb": 3124.8
+    },
+    {
+      "name": "Exp_1C Pure Offline Qwen3-VL-4B (Q4_K_M)",
+      "scores": [
+        4,
+        7,
+        6,
+        10,
+        13,
+        4,
+        9,
+        3,
+        3,
+        4
+      ],
+      "total": 63,
+      "exact_tasks": 3,
+      "mark_point_accuracy_pct": 85.9,
+      "wall_time_s": 410.33,
+      "peak_rss_mb": 5809.1
+    },
+    {
+      "name": "Algo_2C Pure Algorithmic (OpenCV CV-C + SymPy + RapidOCR/Tesseract)",
+      "scores": [
+        0,
+        4,
+        6,
+        8,
+        10,
+        3,
+        5,
+        5,
+        3,
+        3
+      ],
+      "total": 47,
+      "exact_tasks": 3,
+      "mark_point_accuracy_pct": 80.77,
+      "wall_time_s": 14.2,
+      "peak_rss_mb": 1556.2
+    },
+    {
+      "name": "Exp_3A Pre-Prompted Noisy-OCR + Qwen3-VL-4B (Ablation)",
+      "scores": [
+        3,
+        4,
+        6,
+        8,
+        10,
+        4,
+        9,
+        3,
+        3,
+        3
+      ],
+      "total": 53,
+      "exact_tasks": 5,
+      "mark_point_accuracy_pct": 80.77,
+      "wall_time_s": 455.27,
+      "peak_rss_mb": 5809.1
+    },
+    {
+      "name": "Exp_1A Offline GLM-OCR 0.9B + SymPy",
+      "scores": [
+        3,
+        2,
+        6,
+        6,
+        11,
+        4,
+        5,
+        2,
+        3,
+        3
+      ],
+      "total": 45,
+      "exact_tasks": 4,
+      "mark_point_accuracy_pct": 78.21,
+      "wall_time_s": 243.45,
+      "peak_rss_mb": 2072.2
+    },
+    {
+      "name": "Algo_2A RapidOCR/Tesseract + Regex + Naive Hough",
+      "scores": [
+        3,
+        2,
+        4,
+        8,
+        3,
+        1,
+        5,
+        4,
+        1,
+        0
+      ],
+      "total": 31,
+      "exact_tasks": 2,
+      "mark_point_accuracy_pct": 60.26,
+      "wall_time_s": 6.8
+    },
+    {
+      "name": "Algo_2B ONNX RapidLaTeX-OCR (Pix2Tex) + Ink Hough",
+      "scores": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        2,
+        3
+      ],
+      "total": 5,
+      "exact_tasks": 1,
+      "mark_point_accuracy_pct": 26.92
+    }
+  ],
+  "graph_cv_subbenchmark": {
+    "CV_A_naive_canny_hough": {
+      "T09_score": 1.0,
+      "T09_ms": 22.79,
+      "T10_score": 0.0,
+      "T10_ms": 7.71
+    },
+    "CV_B_hsv_ink_extrapolated_hough": {
+      "T09_score": 2.0,
+      "T09_ms": 9.53,
+      "T10_score": 3.0,
+      "T10_ms": 6.24,
+      "T08_argand_ms": 24.36
+    },
+    "CV_C_template_diff_zhang_suen_savgol": {
+      "T09_score": 3.0,
+      "T09_ms": 19.2,
+      "T10_score": 3.0,
+      "T10_ms": 18.46
+    }
+  }
+}

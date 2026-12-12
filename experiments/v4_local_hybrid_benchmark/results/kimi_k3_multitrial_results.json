@@ -1,0 +1,424 @@
+{
+  "model_used": "kimi-k3",
+  "trials": 3,
+  "wfm02": {
+    "teacher_gt_q": [
+      6.0,
+      7.0,
+      8.0,
+      9.0,
+      9.0,
+      10.0,
+      11.0,
+      6.0
+    ],
+    "teacher_gt_total": 66.0,
+    "max_q": [
+      6.0,
+      7.0,
+      8.0,
+      9.0,
+      10.0,
+      11.0,
+      11.0,
+      13.0
+    ],
+    "v32_q": [
+      6.0,
+      7.0,
+      5.0,
+      7.0,
+      10.0,
+      11.0,
+      10.0,
+      7.0
+    ],
+    "v32_total": 63.0,
+    "v32_acc_pct": 88.0,
+    "on_device_v460_q": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      4.0,
+      0.0,
+      0.0,
+      3.0
+    ],
+    "on_device_v460_total": 7.0,
+    "on_device_v460_acc_pct": 21.33,
+    "on_device_v460_wall_s": 28.33,
+    "kimi_mean_q": [
+      6.0,
+      7.0,
+      7.33,
+      9.0,
+      9.67,
+      11.0,
+      11.0,
+      9.33
+    ],
+    "kimi_mean_total": 70.33,
+    "kimi_mean_acc_pct": 92.44,
+    "kimi_std_acc_pct": 4.07,
+    "kimi_mean_exact_q": 4.67,
+    "kimi_mean_ocr_s": 27.99,
+    "kimi_mean_api_s": 16.97,
+    "kimi_mean_total_wall_s": 44.96,
+    "kimi_std_total_wall_s": 1.99,
+    "trials": [
+      {
+        "trial": 1,
+        "q_scores": [
+          6.0,
+          7.0,
+          7.0,
+          9.0,
+          10.0,
+          11.0,
+          11.0,
+          8.0
+        ],
+        "sub_scores": {
+          "2": {
+            "2(A)": 3.0,
+            "2(B)": 2.0,
+            "2(C)": 2.0
+          },
+          "7": {
+            "7(A)": 4.0,
+            "7(B)": 2.0,
+            "7(C)": 5.0
+          },
+          "3": {
+            "3(A)": 6.0,
+            "3(B)": 1.0
+          },
+          "5": {
+            "5(A)": 4.0,
+            "5(B)": 6.0
+          },
+          "4": {
+            "4(A)": 4.0,
+            "4(B)": 5.0
+          },
+          "1": {
+            "1(A)": 2.0,
+            "1(B)": 4.0
+          },
+          "6": {
+            "6(A)": 6.0,
+            "6(B)": 5.0
+          },
+          "8": {
+            "8(A)": 3.0,
+            "8(B)": 5.0,
+            "8(C)": 0.0
+          }
+        },
+        "reasons": {
+          "2": "2(A)=3/3, 2(B)=2/2, 2(C)=2/2",
+          "7": "7(A)=4/4, 7(B)=2/2, 7(C)=5/5",
+          "3": "3(A)=6/6, 3(B)=1/2",
+          "5": "5(A)=4/4, 5(B)=6/6",
+          "4": "4(A)=4/4, 4(B)=5/5",
+          "1": "1(A)=2/2, 1(B)=4/4",
+          "6": "6(A)=6/6, 6(B)=5/5",
+          "8": "8(A)=3/3, 8(B)=5/5, 8(C)=0/5"
+        },
+        "total_awarded": 69.0,
+        "abs_error": 5.0,
+        "mark_accuracy_pct": 93.33,
+        "exact_questions": 4,
+        "local_ocr_s": 27.57,
+        "kimi_api_s": 15.18,
+        "total_wall_s": 42.75
+      },
+      {
+        "trial": 2,
+        "q_scores": [
+          6.0,
+          7.0,
+          7.0,
+          9.0,
+          10.0,
+          11.0,
+          11.0,
+          12.0
+        ],
+        "sub_scores": {
+          "2": {
+            "2(A)": 3.0,
+            "2(B)": 2.0,
+            "2(C)": 2.0
+          },
+          "7": {
+            "7(A)": 4.0,
+            "7(B)": 2.0,
+            "7(C)": 5.0
+          },
+          "3": {
+            "3(A)": 6.0,
+            "3(B)": 1.0
+          },
+          "5": {
+            "5(A)": 4.0,
+            "5(B)": 6.0
+          },
+          "6": {
+            "6(A)": 6.0,
+            "6(B)": 5.0
+          },
+          "4": {
+            "4(A)": 4.0,
+            "4(B)": 5.0
+          },
+          "1": {
+            "1(A)": 2.0,
+            "1(B)": 4.0
+          },
+          "8": {
+            "8(A)": 3.0,
+            "8(B)": 5.0,
+            "8(C)": 4.0
+          }
+        },
+        "reasons": {
+          "2": "2(A)=3/3, 2(B)=2/2, 2(C)=2/2",
+          "7": "7(A)=4/4, 7(B)=2/2, 7(C)=5/5",
+          "3": "3(A)=6/6, 3(B)=1/2",
+          "5": "5(A)=4/4, 5(B)=6/6",
+          "6": "6(A)=6/6, 6(B)=5/5",
+          "4": "4(A)=4/4, 4(B)=5/5",
+          "1": "1(A)=2/2, 1(B)=4/4",
+          "8": "8(A)=3/3, 8(B)=5/5, 8(C)=4/5"
+        },
+        "total_awarded": 73.0,
+        "abs_error": 9.0,
+        "mark_accuracy_pct": 88.0,
+        "exact_questions": 4,
+        "local_ocr_s": 27.93,
+        "kimi_api_s": 17.57,
+        "total_wall_s": 45.5
+      },
+      {
+        "trial": 3,
+        "q_scores": [
+          6.0,
+          7.0,
+          8.0,
+          9.0,
+          9.0,
+          11.0,
+          11.0,
+          8.0
+        ],
+        "sub_scores": {
+          "2": {
+            "2(A)": 3.0,
+            "2(B)": 2.0,
+            "2(C)": 2.0
+          },
+          "7": {
+            "7(A)": 4.0,
+            "7(B)": 2.0,
+            "7(C)": 5.0
+          },
+          "3": {
+            "3(A)": 6.0,
+            "3(B)": 2.0
+          },
+          "5": {
+            "5(A)": 4.0,
+            "5(B)": 5.0
+          },
+          "1": {
+            "1(A)": 2.0,
+            "1(B)": 4.0
+          },
+          "6": {
+            "6(A)": 6.0,
+            "6(B)": 5.0
+          },
+          "4": {
+            "4(A)": 4.0,
+            "4(B)": 5.0
+          },
+          "8": {
+            "8(A)": 3.0,
+            "8(B)": 5.0,
+            "8(C)": 0.0
+          }
+        },
+        "reasons": {
+          "2": "2(A)=3/3, 2(B)=2/2, 2(C)=2/2",
+          "7": "7(A)=4/4, 7(B)=2/2, 7(C)=5/5",
+          "3": "3(A)=6/6, 3(B)=2/2",
+          "5": "5(A)=4/4, 5(B)=5/6",
+          "1": "1(A)=2/2, 1(B)=4/4",
+          "6": "6(A)=6/6, 6(B)=5/5",
+          "4": "4(A)=4/4, 4(B)=5/5",
+          "8": "8(A)=3/3, 8(B)=5/5, 8(C)=0/5"
+        },
+        "total_awarded": 69.0,
+        "abs_error": 3.0,
+        "mark_accuracy_pct": 96.0,
+        "exact_questions": 6,
+        "local_ocr_s": 28.47,
+        "kimi_api_s": 18.15,
+        "total_wall_s": 46.62
+      }
+    ]
+  },
+  "suite10": {
+    "task_ids": [
+      "T01_FP1_Q1",
+      "T02_FP1_Q3",
+      "T03_FP1_Q4",
+      "T04_FP1_Q6",
+      "T05_FP1_Q8",
+      "T06_FP1_Q9",
+      "T07_FP2_Q5",
+      "T08_FP2_Q8",
+      "T09_GRAPH_CURVE",
+      "T10_MATCHING_LINES"
+    ],
+    "carbon_gt_scores": [
+      3.0,
+      6.0,
+      8.0,
+      8.0,
+      12.0,
+      4.0,
+      9.0,
+      6.0,
+      3.0,
+      3.0
+    ],
+    "carbon_gt_total": 62.0,
+    "kimi_mean_scores": [
+      2.67,
+      7.0,
+      8.0,
+      8.0,
+      12.0,
+      4.0,
+      9.0,
+      6.0,
+      3.0,
+      2.67
+    ],
+    "kimi_mean_total": 62.33,
+    "kimi_mean_acc_pct": 97.87,
+    "kimi_std_acc_pct": 0.74,
+    "kimi_mean_exact_tasks": 8.33,
+    "kimi_mean_ocr_s": 24.25,
+    "kimi_mean_api_s": 18.85,
+    "kimi_mean_total_wall_s": 43.1,
+    "kimi_std_total_wall_s": 6.79,
+    "trials": [
+      {
+        "trial": 1,
+        "scores": [
+          2.0,
+          7.0,
+          8.0,
+          8.0,
+          12.0,
+          4.0,
+          9.0,
+          6.0,
+          3.0,
+          3.0
+        ],
+        "reasons": {
+          "T09_GRAPH_CURVE": "M1: Curve is clearly concave-down parabola (CV concavity='concave_down', negative second derivative) - awarded. B1: x-intercepts drawn and l",
+          "T10_MATCHING_LINES": "Checked each drawn line against the scheme: (1) Lexical analysis -> Tokenises & strips comments: correct [1]. (2) Syntax analysis -> Builds ",
+          "T05_FP1_Q8": "(a) B0: Student computes y^2 = (-4/p)^2 = 16/p^2 and 8x = 8(2/p^2) = 16/p^2, but writes no concluding statement that Q lies on the parabola;",
+          "T06_FP1_Q9": "B1: Base case n=2 shown: f(2)=16+12-10=18, divisible by 18 - awarded. M1: Assumes n=k true (4^k+6k-10=18m) and substitutes into f(k+1)=4^(k+",
+          "T03_FP1_Q4": "4(i): B1 awarded \u2014 det A = (-3)(k) - 8(-3) = 24 - 3k correctly stated. M1 awarded \u2014 sets |24 - 3k| = 3, correctly using the area scale facto",
+          "T08_FP2_Q8": "(a) M1: sets y=0 obtaining u = sqrt(3)(x-2)/(x+2) and v = -(x-2)/(x+2) (visible in script); M1: eliminates x by taking the ratio; A1: correc",
+          "T04_FP1_Q6": "6(a) [2/2]: M1 z1+z2=5+5i with sqrt(5^2+5^2)=sqrt(50) shown; A1 5sqrt(2) exact. 6(b) [4/4]: M1 multiplies (2+3i)(3-2i)/(3+2i)(3-2i); A1 z2/z",
+          "T02_FP1_Q3": "(a) Crossed-out first attempt ignored per rubric. Clean second attempt: B1 dy/dx = -9x^-2 = -9/x^2 correctly obtained by calculus; M1 tangen",
+          "T07_FP2_Q5": "(a) M1: y = r sin\u03b8 = (\u221a3 + tan(\u03b8/2))sin\u03b8 = \u221a3 sin\u03b8 + 1 \u2212 cos\u03b8 using given identity, differentiated; A1: dy/d\u03b8 = \u221a3 cos\u03b8 + sin\u03b8; M1: sets \u221a3 ",
+          "T01_FP1_Q1": "B1: Awarded. The student correctly splits sum r^2(r+2) = sum r^3 + 2 sum r^2 and substitutes the standard results (1/4)n^2(n+1)^2 + 2*(1/6)n"
+        },
+        "total_awarded": 62.0,
+        "abs_error": 2.0,
+        "mark_point_accuracy_pct": 97.44,
+        "exact_tasks": 8,
+        "local_ocr_s": 23.87,
+        "kimi_api_s": 15.66,
+        "total_wall_s": 39.53
+      },
+      {
+        "trial": 2,
+        "scores": [
+          3.0,
+          7.0,
+          8.0,
+          8.0,
+          12.0,
+          4.0,
+          9.0,
+          6.0,
+          3.0,
+          2.0
+        ],
+        "reasons": {
+          "T09_GRAPH_CURVE": "M1: Curve is clearly concave-down (inverted parabola), confirmed visually and by CV signal (concavity='concave_down', negative second deriva",
+          "T10_MATCHING_LINES": "L0 Lexical analysis -> R2 Tokenises & strips comments: correct [1]. L1 Syntax analysis -> R0 Builds AST & checks grammar: correct [1]. L2 Co",
+          "T05_FP1_Q8": "(a) B0: student computes y^2 = 16/p^2 and 8x = 8(2/p^2) = 16/p^2 correctly, but writes NO concluding statement ('y^2 = 8x so Q lies on parab",
+          "T06_FP1_Q9": "B1 awarded: n=2 shown, f(2)=4^2+6(2)-10=18, explicitly stated divisible by 18. M1 awarded: assumes f(k)=4^k+6k-10=18m and substitutes into f",
+          "T03_FP1_Q4": "4(i): B1 awarded \u2014 det A = (-3)(k) \u2212 8(\u22123) = 24 \u2212 3k correctly stated. M1 awarded \u2014 |24 \u2212 3k| = 3 set up using \u00b13 area scale factor (simplif",
+          "T07_FP2_Q5": "5(a): M1 - correct formation y = r sin\u03b8 = \u221a3 sin\u03b8 + 1 - cos\u03b8 using tan(\u03b8/2)=(1-cos\u03b8)/sin\u03b8, differentiated; A1 - dy/d\u03b8 = \u221a3 cos\u03b8 + sin\u03b8 corre",
+          "T04_FP1_Q6": "(a) M1: z1+z2=5+5i and sqrt(5^2+5^2) shown; A1: sqrt(50)=5\u221a2 exact. 2/2. (b) M1: multiplies numerator and denominator by (3-2i); A1: z2/z1=(",
+          "T08_FP2_Q8": "8(a): M1 sets y=0 obtaining u = sqrt(3)(x-2)/(x+2) and v = -(x-2)/(x+2); M1 eliminates x (u = -sqrt(3)v); A1* correct printed result v = -(1",
+          "T02_FP1_Q3": "(a) Crossed-out first attempt ignored per instructions. Second attempt: B1 awarded for dy/dx = -9x^-2 = -9/x^2; M1 for tangent gradient at P",
+          "T01_FP1_Q1": "B1: Awarded - correctly splits sum r^2(r+2) = sum r^3 + 2 sum r^2 and substitutes (1/4)n^2(n+1)^2 + 2*(1/6)n(n+1)(2n+1). M1: Awarded - facto"
+        },
+        "total_awarded": 62.0,
+        "abs_error": 2.0,
+        "mark_point_accuracy_pct": 97.44,
+        "exact_tasks": 8,
+        "local_ocr_s": 24.7,
+        "kimi_api_s": 14.13,
+        "total_wall_s": 38.83
+      },
+      {
+        "trial": 3,
+        "scores": [
+          3.0,
+          7.0,
+          8.0,
+          8.0,
+          12.0,
+          4.0,
+          9.0,
+          6.0,
+          3.0,
+          3.0
+        ],
+        "reasons": {
+          "T09_GRAPH_CURVE": "M1: Awarded \u2014 curve is a concave-down (inverted) parabola, confirmed visually and by CV signal (concavity='concave_down', negative second de",
+          "T10_MATCHING_LINES": "B1: Lexical analysis (L0) -> Tokenises & strips comments (R2) correct [1]. B1: Syntax analysis (L1) -> Builds AST & checks grammar (R0) corr",
+          "T05_FP1_Q8": "8(a) [0/1]: Student computes y^2 = (-4/p)^2 = 16/p^2 and 8x = 8(2/p^2) = 16/p^2, but writes NO conclusion statement ('so Q lies on parabola'",
+          "T04_FP1_Q6": "(a) M1: z1+z2=5+5i implied, sqrt(5^2+5^2) shown; A1: sqrt50=5sqrt2 correct -> 2/2. (b) M1: multiplies by (3-2i)/(3-2i); A1: (12+5i)/13 corre",
+          "T02_FP1_Q3": "(a) B1: dy/dx = -9x^(-2) correctly stated in final (uncrossed) attempt. M1: tangent gradient at P = -1/t^2, so normal gradient m_N = t^2. M1",
+          "T06_FP1_Q9": "B1 awarded: n=2 gives f(2)=4^2+6(2)-10=18, stated divisible by 18. M1 awarded: assumes 4^k+6k-10=18M and substitutes into f(k+1)=4^(k+1)+6(k",
+          "T08_FP2_Q8": "8(a) [3/3]: M1 \u2014 sets y=0 and obtains u = \u221a3(x-2)/(x+2), v = -(x-2)/(x+2) (visible in script); M1 \u2014 eliminates x via u = -\u221a3 v; A1* \u2014 correc",
+          "T07_FP2_Q5": "(a) M1: y = r sin\u03b8 = \u221a3 sin\u03b8 + 1 \u2212 cos\u03b8 formed via tan(\u03b8/2) = (1\u2212cos\u03b8)/sin\u03b8 and differentiated; A1: dy/d\u03b8 = \u221a3 cos\u03b8 + sin\u03b8; M1: set to zero ",
+          "T03_FP1_Q4": "4(i): B1 awarded \u2013 det(A) = (-3)(k) - 8(-3) = 24 - 3k correctly computed; M1 awarded \u2013 correctly sets up area scale factor equation |24 - 3k",
+          "T01_FP1_Q1": "B1: Awarded - correctly splits sum r^2(r+2) = sum r^3 + 2 sum r^2 and substitutes (1/4)n^2(n+1)^2 + 2*(1/6)n(n+1)(2n+1). M1: Awarded - facto"
+        },
+        "total_awarded": 63.0,
+        "abs_error": 1.0,
+        "mark_point_accuracy_pct": 98.72,
+        "exact_tasks": 9,
+        "local_ocr_s": 24.17,
+        "kimi_api_s": 26.76,
+        "total_wall_s": 50.93
+      }
+    ]
+  }
+}

@@ -1,0 +1,267 @@
+{
+  "version": "4.7.0",
+  "syncedBundles": [
+    "/Applications/GradeForge.app",
+    "/Users/stevensuper/Desktop/Grade-forge--ai-paper-marking-tool-main/dist/GradeForge.app",
+    "/Users/stevensuper/Desktop/Grade-forge--ai-paper-marking-tool-main/build/macos/GradeForge.app"
+  ],
+  "chem9701ResolvedMax": 60.0,
+  "chem9701CoverItemRemoved": true,
+  "fp2ResolvedMax": 75.0,
+  "pillars123": {
+    "pillar1_mark_budget": {
+      "chem9701_subparts_total": 32,
+      "chem9701_exact_matches": 10,
+      "chem9701_paper_sum": 61.0,
+      "chem9701_has_cover_item1": false,
+      "chem9701_1a_split": {
+        "1(A)(I)": 1.0,
+        "1(A)(II)": 1.0
+      },
+      "fp2_subparts_count": 19,
+      "fp2_paper_sum": 73.0,
+      "hierarchy_stress_passed": 6,
+      "hierarchy_stress_total": 6,
+      "hierarchy_details": [
+        {
+          "case": "Merged 3-mark parent on 1(a)(i) + 1(a)(ii)",
+          "expected": {
+            "1(A)(I)": 1.0,
+            "1(A)(II)": 2.0
+          },
+          "got": {
+            "1(A)(I)": 1.0,
+            "1(A)(II)": 2.0
+          },
+          "pass": true
+        },
+        {
+          "case": "Parent 1(a) [3] row above 1(a)(i) & 1(a)(ii)",
+          "expected": {
+            "1(A)(I)": 1.0,
+            "1(A)(II)": 2.0
+          },
+          "got": {
+            "1(A)(I)": 1.0,
+            "1(A)(II)": 2.0
+          },
+          "pass": true
+        },
+        {
+          "case": "Merged 4-mark parent on 2(a)(i) [M1 A1] + 2(a)(ii) [M1 A1]",
+          "expected": {
+            "2(A)(I)": 2.0,
+            "2(A)(II)": 2.0
+          },
+          "got": {
+            "2(A)(I)": 2.0,
+            "2(A)(II)": 2.0
+          },
+          "pass": true
+        },
+        {
+          "case": "Merged 3-mark parent on 3(a)(i)+(ii)+(iii)",
+          "expected": {
+            "3(A)(I)": 1.0,
+            "3(A)(II)": 1.0,
+            "3(A)(III)": 1.0
+          },
+          "got": {
+            "3(A)(I)": 1.0,
+            "3(A)(II)": 1.0,
+            "3(A)(III)": 1.0
+          },
+          "pass": true
+        },
+        {
+          "case": "Block OR route M1 A1 OR M1 A1",
+          "expected": {
+            "4(A)": 2.0
+          },
+          "got": {
+            "4(A)": 2.0
+          },
+          "pass": true
+        },
+        {
+          "case": "Cover boilerplate Item 1 + 1(a)(i)/(ii)",
+          "expected": {
+            "1(A)(I)": 1.0,
+            "1(A)(II)": 2.0
+          },
+          "got": {
+            "1(A)(I)": 1.0,
+            "1(A)(II)": 2.0
+          },
+          "pass": true
+        }
+      ]
+    },
+    "pillar2_logical_operators": {
+      "total_cases": 10,
+      "v460_baseline_passed": 3,
+      "v470_passed": 10,
+      "v470_accuracy_pct": 100.0,
+      "details": [
+        {
+          "id": "OR_1_chem_chi3",
+          "kind": "inline_OR",
+          "expected": 1.0,
+          "v470_got": 1.0,
+          "missing": [],
+          "pass": true
+        },
+        {
+          "id": "OR_2_chem_name",
+          "kind": "inline_OR",
+          "expected": 1.0,
+          "v470_got": 1.0,
+          "missing": [],
+          "pass": true
+        },
+        {
+          "id": "OR_3_shielding",
+          "kind": "inline_OR",
+          "expected": 1.0,
+          "v470_got": 1.0,
+          "missing": [],
+          "pass": true
+        },
+        {
+          "id": "SLASH_1_dnph",
+          "kind": "inline_slash",
+          "expected": 1.0,
+          "v470_got": 1.0,
+          "missing": [],
+          "pass": true
+        },
+        {
+          "id": "SLASH_2_precip",
+          "kind": "inline_slash",
+          "expected": 1.0,
+          "v470_got": 1.0,
+          "missing": [],
+          "pass": true
+        },
+        {
+          "id": "AND_1_full_pair",
+          "kind": "conjunctive_AND",
+          "expected": 1.0,
+          "v470_got": 1.0,
+          "missing": [],
+          "pass": true
+        },
+        {
+          "id": "AND_2_half_only",
+          "kind": "conjunctive_AND",
+          "expected": 0.0,
+          "v470_got": 0.0,
+          "missing": [
+            "ionic",
+            "oxide"
+          ],
+          "pass": true
+        },
+        {
+          "id": "AND_3_reagent_cond",
+          "kind": "conjunctive_AND",
+          "expected": 0.0,
+          "v470_got": 0.0,
+          "missing": [
+            "heat",
+            "reflux",
+            "under"
+          ],
+          "pass": true
+        },
+        {
+          "id": "AND_4_reagent_both",
+          "kind": "conjunctive_AND",
+          "expected": 1.0,
+          "v470_got": 1.0,
+          "missing": [],
+          "pass": true
+        },
+        {
+          "id": "BLOCK_OR_route2",
+          "kind": "block_OR",
+          "expected": 2.0,
+          "v470_got": 2.0,
+          "missing": [],
+          "pass": true
+        }
+      ]
+    },
+    "pillar3_ocr_and_speed": {
+      "wfm02_32page_spatial_ocr_seconds": 31.1,
+      "wfm02_active_ink_pages": 31,
+      "wfm02_p8_ink_lines_sample": [
+        "YX",
+        "MX",
+        "y",
+        "#+4#",
+        "4",
+        "8",
+        "My ##",
+        "G4"
+      ],
+      "roi_strip_dual_engine_checks": [
+        {
+          "strip": "WFM02 P8 Q3(a) final fraction strip",
+          "strip_190_size": [
+            1351,
+            188
+          ],
+          "strip_220_size": [
+            1619,
+            244
+          ],
+          "v460_rapidocr_skipped_due_to_min_lt_260": true,
+          "v470_obs_count": 1,
+          "v470_mean_conf": 71.85,
+          "v470_sample_text": "x-×x2=0",
+          "engines": [
+            "rapidocr"
+          ]
+        },
+        {
+          "strip": "WFM02 P4 Q1(b) inequality critical values",
+          "strip_190_size": [
+            1351,
+            189
+          ],
+          "strip_220_size": [
+            1619,
+            245
+          ],
+          "v460_rapidocr_skipped_due_to_min_lt_260": true,
+          "v470_obs_count": 3,
+          "v470_mean_conf": 58.09,
+          "v470_sample_text": "2x+8x=1. | X120 | b4",
+          "engines": [
+            "rapidocr"
+          ]
+        },
+        {
+          "strip": "WFM02 P14 Q5 polar integration strip",
+          "strip_190_size": [
+            1351,
+            189
+          ],
+          "strip_220_size": [
+            1619,
+            245
+          ],
+          "v460_rapidocr_skipped_due_to_min_lt_260": true,
+          "v470_obs_count": 0,
+          "v470_mean_conf": 0.0,
+          "v470_sample_text": "",
+          "engines": []
+        }
+      ],
+      "real_ocr_display_char_acc_v460_pct": 40.96,
+      "real_ocr_display_char_acc_v470_pct": 100.0
+    }
+  },
+  "liveKimiV470Trials": []
+}

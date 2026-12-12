@@ -1,0 +1,156 @@
+{
+  "suiteName": "GradeForge Human-Marked Ground Truth Suite v1",
+  "description": "10 real handwritten A-Level Further Mathematics, Coordinate Graph, and CS Compiler Diagram scripts with per-question human examiner marks (19 question/sub-question items, 78.0 total marks).",
+  "scripts": [
+    {
+      "id": "T01_FP1_Q1",
+      "title": "Edexcel FP1 Q1 — Series Summation with Crossed-Out Working",
+      "subject": "Mathematics",
+      "examBoard": "edexcel_aqa",
+      "studentFiles": ["experiments/v4_local_hybrid_benchmark/bench_suite/T01_fp1_q1.png"],
+      "questionPaperText": "1. Use the standard results for sum_{r=1}^n r^2 and sum_{r=1}^n r^3 to show that sum_{r=1}^n r^2(r+2) = (1/12)n(n+1)(an^2 + bn + c), where a, b, c are integers to be determined. [4]",
+      "markSchemeText": "Question 1 [4 marks]\nB1: Splits sum r^2(r+2) = sum r^3 + 2 sum r^2 and substitutes (1/4)n^2(n+1)^2 + 2*(1/6)n(n+1)(2n+1).\nM1: Factors out (1/12)n(n+1) (or (1/6)n(n+1)).\ndM1: Expands remaining bracket to a 3-term quadratic in n.\nA1: Correct final quadratic 3n^2 + 11n + 4 (a=3, b=11, c=4). Ignore all crossed-out lines.",
+      "maxMarks": 4.0,
+      "groundTruthTotal": 3.0,
+      "groundTruthQuestions": {
+        "1": { "awarded": 3.0, "max": 4.0 }
+      }
+    },
+    {
+      "id": "T02_FP1_Q3",
+      "title": "Edexcel FP1 Q3 — Rectangular Hyperbola Normal & Second Intersection",
+      "subject": "Mathematics",
+      "examBoard": "edexcel_aqa",
+      "studentFiles": ["experiments/v4_local_hybrid_benchmark/bench_suite/T02_fp1_q3.png"],
+      "questionPaperText": "3. The rectangular hyperbola H has equation xy = 9. Point P(3t, 3/t) lies on H.\n(a) Use calculus to find the normal to H at P in form ty - t^3 x = f(t). [4]\n(b) Given t = 2, find coordinates where the normal meets H again in simplest form. [3]",
+      "markSchemeText": "3(a) [4 marks]\nB1: dy/dx = -9x^(-2)\nM1: gradient at P is -1/t^2 so normal gradient m_N = t^2\nM1: y - 3/t = t^2(x - 3t)\nA1: ty - t^3 x = 3 - 3t^4 (ignore crossed-out first attempt above).\n\n3(b) [3 marks]\nM1: substitutes t=2 -> 2y - 8x = -45 and y = 9/x to get quadratic 8x^2 - 45x - 18 = 0\nA1: solves quadratic to find other root x = -3/8 (or y = -24)\nA1: exact coordinates (-3/8, -24) (award A0 if fraction inverted to (-8/3, -24)).",
+      "maxMarks": 7.0,
+      "groundTruthTotal": 6.0,
+      "groundTruthQuestions": {
+        "3(a)": { "awarded": 4.0, "max": 4.0 },
+        "3(b)": { "awarded": 2.0, "max": 3.0 }
+      }
+    },
+    {
+      "id": "T03_FP1_Q4",
+      "title": "Edexcel FP1 Q4 — Matrix Area Determinant & Inverse Multiplication",
+      "subject": "Mathematics",
+      "examBoard": "edexcel_aqa",
+      "studentFiles": ["experiments/v4_local_hybrid_benchmark/bench_suite/T03_fp1_q4.png"],
+      "questionPaperText": "4(i) A = [[-3, 8], [-3, k]] transforms triangle T to T' with area(T') = 3*area(T); find possible values of k. [4]\n4(ii) B = [[a, -4], [2, 3]] and BC = [[2, 5, 1], [1, 4, 2]]; find matrix C in terms of a. [4]",
+      "markSchemeText": "4(i) [4 marks]\nB1: det(A) = -3k + 24\nM1: |24 - 3k| = 3 (uses +-3 for area scale factor)\nA1: one correct value (7 or 9)\nA1: both k = 7 and k = 9.\n\n4(ii) [4 marks]\nM1: det(B) = 3a + 8 and adjugate [[3, 4], [-2, a]]\nA1: B^(-1) = (1/(3a+8))[[3, 4], [-2, a]]\nM1: pre-multiplies C = B^(-1)(BC)\nA1: (1/(3a+8))[[10, 31, 11], [a-4, 4a-10, 2a-2]].",
+      "maxMarks": 8.0,
+      "groundTruthTotal": 8.0,
+      "groundTruthQuestions": {
+        "4(i)": { "awarded": 4.0, "max": 4.0 },
+        "4(ii)": { "awarded": 4.0, "max": 4.0 }
+      }
+    },
+    {
+      "id": "T04_FP1_Q6",
+      "title": "Edexcel FP1 Q6 — Complex Division & Mandatory Working Rule",
+      "subject": "Mathematics",
+      "examBoard": "edexcel_aqa",
+      "studentFiles": ["experiments/v4_local_hybrid_benchmark/bench_suite/T04_fp1_q6.png"],
+      "questionPaperText": "6. In this question you must show all stages of your working. Solutions relying entirely on calculator technology are not acceptable. z1 = 3+2i, z2 = 2+3i, z3 = a+bi.\n(a) Exact |z1+z2|. [2]\n(b) w = z2*z3/z1 in form x+iy. [4]\n(c) Given w = 4/13 + (58/13)i, determine a and b. [2]\n(d) arg w in radians to 4 s.f. [2]",
+      "markSchemeText": "6(a) [2 marks]\nM1: z1+z2 = 5+5i and sqrt(5^2+5^2)\nA1: 5*sqrt(2) (or sqrt(50)).\n\n6(b) [4 marks]\nM1: multiplies by (3-2i)/(3-2i)\nA1: z2/z1 = (12+5i)/13\nM1: expands (12+5i)(a+bi)/13\nA1: (12a-5b)/13 + ((5a+12b)/13)i.\n\n6(c) [2 marks]\nM1: sets up 12a-5b=4 AND 5a+12b=58 AND shows algebraic elimination/substitution step to solve (writing a=2, b=4 directly from calculator simultaneous solver with NO elimination/substitution step scores M0 A0 = 0/2)\nA1: a=2, b=4 after valid algebraic elimination.\n\n6(d) [2 marks]\nM1: arctan((58/13)/(4/13))\nA1: 1.502.",
+      "maxMarks": 10.0,
+      "groundTruthTotal": 8.0,
+      "groundTruthQuestions": {
+        "6(a)": { "awarded": 2.0, "max": 2.0 },
+        "6(b)": { "awarded": 4.0, "max": 4.0 },
+        "6(c)": { "awarded": 0.0, "max": 2.0 },
+        "6(d)": { "awarded": 2.0, "max": 2.0 }
+      }
+    },
+    {
+      "id": "T05_FP1_Q8",
+      "title": "Edexcel FP1 Q8 — Parametric Parabola Focus Chord & Tangent Meet",
+      "subject": "Mathematics",
+      "examBoard": "edexcel_aqa",
+      "studentFiles": ["experiments/v4_local_hybrid_benchmark/bench_suite/T05_fp1_q8.png"],
+      "questionPaperText": "8. P(2p^2, 4p) lies on y^2 = 8x.\n(a) Show Q(2/p^2, -4/p) lies on parabola. [1]\n(b) Show chord PQ passes through focus. [4]\n(c) Tangents at P and Q meet at R; find coordinates of R in simplest form. [8]",
+      "markSchemeText": "8(a) [1 mark]\nB1: computes y^2 = 16/p^2 and 8x = 16/p^2 AND writes minimal conclusion ('y^2 = 8x so lies on parabola'); bare y^2=16/p^2, 8x=16/p^2 with NO conclusion is B0 (0/1).\n\n8(b) [4 marks]\nM1: gradient PQ = 2p/(p^2-1)\nM1: chord equation\ndM1: substitutes focus (2,0)\nA1: verifies 0=0 (condone missing verbal conclusion in (b) under double-jeopardy rule since already penalised in (a)).\n\n8(c) [8 marks]\nM1: dy/dx = 4/y = 1/p at P\nA1: tangent at P: py = x + 2p^2\nM1: gradient at Q is -p\nA1: tangent at Q: py = -p^2 x - 2p (or y + 4/p = -p(x - 2/p^2))\ndM1: eliminates y or x\nA1: x = -2\ndM1: substitutes x=-2 to find y\nA1: R(-2, 2p - 2/p).",
+      "maxMarks": 13.0,
+      "groundTruthTotal": 12.0,
+      "groundTruthQuestions": {
+        "8(a)": { "awarded": 0.0, "max": 1.0 },
+        "8(b)": { "awarded": 4.0, "max": 4.0 },
+        "8(c)": { "awarded": 8.0, "max": 8.0 }
+      }
+    },
+    {
+      "id": "T06_FP1_Q9",
+      "title": "Edexcel FP1 Q9 — Mathematical Induction Proof with CSO Gate",
+      "subject": "Mathematics",
+      "examBoard": "edexcel_aqa",
+      "studentFiles": ["experiments/v4_local_hybrid_benchmark/bench_suite/T06_fp1_q9.png"],
+      "questionPaperText": "9. Prove, by induction, that for n in Z, n >= 2, 4^n + 6n - 10 is divisible by 18. [5]",
+      "markSchemeText": "Question 9 [5 marks]\nB1: Shows n=2 gives 4^2 + 6(2) - 10 = 18, divisible by 18.\nM1: Assumes true for n=k (4^k + 6k - 10 = 18m) and substitutes into f(k+1) = 4^(k+1) + 6(k+1) - 10.\nA1: 4(18m - 6k + 10) + 6k - 4 = 72m - 18k + 36.\nA1: Factors 18(4m - k + 2).\nA1 cso: Complete valid inductive conclusion WITH NO FALSE MATHEMATICAL STATEMENTS anywhere in the proof (if student writes '4^k = 18m - 6k + 10 is divisible by 18', deduct final A1 cso -> max 4/5).",
+      "maxMarks": 5.0,
+      "groundTruthTotal": 4.0,
+      "groundTruthQuestions": {
+        "9": { "awarded": 4.0, "max": 5.0 }
+      }
+    },
+    {
+      "id": "T07_FP2_Q5",
+      "title": "Edexcel FP2 Q5 — Polar Curve Horizontal Tangent & Sector Integration",
+      "subject": "Mathematics",
+      "examBoard": "edexcel_aqa",
+      "studentFiles": ["experiments/v4_local_hybrid_benchmark/bench_suite/T07_fp2_q5.png"],
+      "questionPaperText": "5. Curve r = sqrt(3) + tan(theta/2), 0 <= theta < pi.\n(a) Tangent at P is parallel to initial line; find exact theta at P. [4]\n(b) Use algebraic integration to find exact area of R in form p*ln(2) + q*pi + r. [6]",
+      "markSchemeText": "5(a) [4 marks]\nM1: y = r sin(theta) = sqrt(3) sin(theta) + 1 - cos(theta) and differentiates\nA1: dy/dtheta = sqrt(3) cos(theta) + sin(theta)\nM1: sets dy/dtheta = 0 => tan(theta) = -sqrt(3)\nA1: theta = 2*pi/3.\n\n5(b) [6 marks]\nM1: expands r^2 to 3 terms\nM1: uses tan^2(theta/2) = sec^2(theta/2) - 1 to get 2 + 2*sqrt(3)*tan(theta/2) + sec^2(theta/2)\nM1: integrates tan(theta/2) -> -2 ln|cos(theta/2)| and sec^2(theta/2) -> 2 tan(theta/2)\nA1: (1/2)[2*theta - 4*sqrt(3)*ln|cos(theta/2)| + 2*tan(theta/2)]\nM1: substitutes limits 2*pi/3 and 0\nA1: exact final answer 2*sqrt(3)*ln(2) + (2/3)*pi + sqrt(3) (pi/6 instead of 2*pi/3 loses final A1 -> 5/6).",
+      "maxMarks": 10.0,
+      "groundTruthTotal": 9.0,
+      "groundTruthQuestions": {
+        "5(a)": { "awarded": 4.0, "max": 4.0 },
+        "5(b)": { "awarded": 5.0, "max": 6.0 }
+      }
+    },
+    {
+      "id": "T08_FP2_Q8",
+      "title": "Edexcel FP2 Q8 — Complex Mobius Transformation Locus",
+      "subject": "Mathematics",
+      "examBoard": "edexcel_aqa",
+      "studentFiles": ["experiments/v4_local_hybrid_benchmark/bench_suite/T08_fp2_q8_p28.png"],
+      "questionPaperText": "8. w = (sqrt(3) - i)(z - 2)/(z + 2).\n(a) Show real axis maps to v = -(1/sqrt(3))u. [3]\n(b) Show |z| = 2 maps to a line and state its equation. [5]\n(c) Find image of R = {|z| < 2} intersect {Im z > 0} in form {w : alpha < arg w < beta}. [5]",
+      "markSchemeText": "8(a) [3 marks]\nM1: sets y = 0 => u = sqrt(3)(x-2)/(x+2), v = -(x-2)/(x+2)\nM1: eliminates x\nA1: v = -(1/sqrt(3))u.\n\n8(b) [5 marks]\nM1: rearranges to isolate z\nA1: z = 2(sqrt(3) - i + w)/(sqrt(3) - i - w)\nM1: applies |z| = 2 => |2(sqrt(3)-i+w)/(sqrt(3)-i-w)| = 2\nM1: expands moduli in u, v or states perpendicular bisector justification (jumping straight from |...| = 2 to v = sqrt(3)u with NO expansion or bisector justification scores M0 A0 on last 2 marks -> 3/5)\nA1: v = sqrt(3)u justified.\n\n8(c) [5 marks]\nM1: boundary rays\nM2: interior test point\nA2: {w : pi/3 < arg w < 5*pi/6} (blank scores 0/5).",
+      "maxMarks": 13.0,
+      "groundTruthTotal": 6.0,
+      "groundTruthQuestions": {
+        "8(a)": { "awarded": 3.0, "max": 3.0 },
+        "8(b)": { "awarded": 3.0, "max": 5.0 },
+        "8(c)": { "awarded": 0.0, "max": 5.0 }
+      }
+    },
+    {
+      "id": "T09_GRAPH_CURVE",
+      "title": "Coordinate Graph — Freehand Parabola Sketch on Printed Grid",
+      "subject": "Mathematics",
+      "examBoard": "edexcel_aqa",
+      "studentFiles": ["experiments/v4_local_hybrid_benchmark/bench_suite/T09_parabola_sketch.png"],
+      "questionPaperText": "1. Sketch y = -(x - 3)^2 + 4 on the coordinate grid, clearly showing all axis intercepts and the turning point. [4]",
+      "markSchemeText": "Question 1 [4 marks]\nM1: Concave-down (inverted) parabolic curve shape.\nB1: Crosses x-axis at roots (1, 0) and (5, 0).\nA1: Turning point (maximum vertex) at (3, 4).\nA1: Crosses y-axis at (0, -5) (award A0 if drawn/labelled at wrong y-intercept such as (0, -3)).",
+      "maxMarks": 4.0,
+      "groundTruthTotal": 3.0,
+      "groundTruthQuestions": {
+        "1": { "awarded": 3.0, "max": 4.0 }
+      }
+    },
+    {
+      "id": "T10_MATCHING_LINES",
+      "title": "CAIE 9618 CS — Handwritten Bipartite Matching Lines",
+      "subject": "Sciences",
+      "examBoard": "cambridge_cie",
+      "studentFiles": ["experiments/v4_local_hybrid_benchmark/bench_suite/T10_matching_lines.png"],
+      "questionPaperText": "1. Draw one line from each compiler/build stage on the left to its correct role on the right. [4]",
+      "markSchemeText": "Question 1 [4 marks]\nB1: Lexical analysis -> Tokenises & strips comments.\nB1: Syntax analysis -> Builds AST & checks grammar.\nB1: Code optimisation -> Removes redundant instructions.\nB1: Linker -> Combines object modules.",
+      "maxMarks": 4.0,
+      "groundTruthTotal": 3.0,
+      "groundTruthQuestions": {
+        "1": { "awarded": 3.0, "max": 4.0 }
+      }
+    }
+  ]
+}

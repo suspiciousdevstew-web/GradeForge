@@ -1,0 +1,126 @@
+{
+  "Exp_1A_GLM_OCR_0.9B_Plus_SymPy": {
+    "scores": {
+      "T01_FP1_Q1": 3.0,
+      "T02_FP1_Q3": 2.0,
+      "T03_FP1_Q4": 6.0,
+      "T04_FP1_Q6": 6.0,
+      "T05_FP1_Q8": 11.0,
+      "T06_FP1_Q9": 4.0,
+      "T07_FP2_Q5": 5.0,
+      "T08_FP2_Q8": 2.0,
+      "T09_GRAPH_CURVE": 3.0,
+      "T10_MATCHING_LINES": 3.0
+    },
+    "total_time_s": 243.45,
+    "peak_rss_mb": 2072.2,
+    "transcripts": {
+      "T01_FP1_Q1": "1. Use the standard results for $\\sum_{r=1}^{n} r^2$ and $\\sum_{r=1}^{n} r^3$ to show that, for all positive integers $n$\n\n$$\\sum_{r=1}^{n} r^2(r+2) = \\frac{1}{12} n(n+1)(an^2+bn+c)$$\n\nwhere $a, b$ and $c$ are integers to be determined.\n\n$$\\frac{n}{v=1} y^2(r+2)$$\n\n$$= \\frac{n}{v=1} y^3 + 2\\frac{n}{v=1} y^2 = \\frac{1}{4} n^2(n+1)^3 + 2\\frac{1}{6} n(n+1)(2n+1)$$\n\n$$= \\frac{3}{12} n(n+1)(2n+1) + 2n(n+1)(n+1)$$\n\n$$= \\frac{1}{12} n(n+1)(3n^2+2n+4)$$\n\n$$= \\frac{1}{12} n(n+1)(7n^2+5n)$$\n\n$$= \\frac{1}{12} n(n+1)(3n^2+3n+4+n+2)$$\n\n$$= \\frac{1}{12} n(n+1)(3n^2+7n+2)$$\n\n$$a = 3,$$\n\n$$b = 7,$$\n\n$$c = 2$$",
+      "T02_FP1_Q3": "3. The rectangular hyperbola $H$ has Cartesian equation $xy = 9$\nThe point $P$ with coordinates $\\left(3x, \\frac{3}{x}\\right)$ where $t \\neq 0$, lies on $H$\n\n(a) Use calculus to determine an equation for the normal to $H$ at the point $P$\nGive your answer in the form $ty - t'x = f(t)$ (4)\n\nGiven that $t = 2$\n(b) determine the coordinates of the point where the normal meets $H$ again.\nGive your answer in simplest form. (3)\n\n$$\\begin{array}{l}\nxy = 9 \\\\\n\\frac{dy}{dx} = -\\frac{9}{x^2} \\\\\n\\therefore \\frac{dy}{dx} = -\\frac{9}{x^2} = \\frac{1}{9} x^2 \\\\\n\\therefore \\frac{1}{9} x^2 (x - 3t) = y - \\frac{3}{t} \\\\\ny = -\\frac{1}{9} x^2 - \\frac{1}{3} x^2 t + \\frac{3}{t} \\\\\nf(x) = \\frac{1}{9} x^2 - \\frac{1}{3} x^2 t + \\frac{3}{t} \\\\\n\\therefore f(x) = \\frac{1}{9} x^2 (x - 3t) \\\\\na) \\frac{dy}{dx} = -\\frac{9}{x^2} = \\frac{9}{x",
+      "T03_FP1_Q4": "4. (i) $A = \\begin{pmatrix} -3 & 8 \\\\ -3 & k \\end{pmatrix}$ where $k$ is a constant\n\nThe transformation represented by $A$ transforms triangle $T$ to triangle $T'$\n\nThe area of triangle $T'$ is three times the area of triangle $T$\n\nDetermine the possible values of $k$\n\n(4)\n\n(ii) $B = \\begin{pmatrix} a & -4 \\\\ 2 & 3 \\end{pmatrix}$ and $BC = \\begin{pmatrix} 2 & 5 & 1 \\\\ 1 & 4 & 2 \\end{pmatrix}$ where $a$ is a constant\n\nDetermine, in terms of $a$, the matrix $C$\n\n(4)\n\ni) $\\det A = (-3)(k) - 8 \\times (-3) = 24 - 3k$\n\n$\\therefore |24 - 3k| = 3$\n$\\downarrow$\n$|8 - k| = 1$\n$k = 7$\n$k = 9$\n\nii) $B^{-1} = \\frac{1}{3a - (-9) + 2} \\begin{pmatrix} 3 & 4 \\\\ 2 & a \\end{pmatrix}$\n\n$= \\frac{1}{3a + 6} \\begin{pmatrix} 3 & 9 \\\\ 2 & a \\end{pmatrix}$\n\n$\\therefore = \\frac{1}{3a + 6} \\begin{pmatrix} 3 & 4 \\\\ 2 &",
+      "T04_FP1_Q6": "In this question you must show all stages of your working.\nSolutions relying entirely on calculator technology are not acceptable.\n\n$z_1 = 3 + 2i \\quad z_2 = 2 + 3i \\quad z_3 = a + bi \\quad a, b \\in \\mathbb{R}$\n\n(a) Determine the exact value of $|z_1 + z_2|$\n\nGiven that $w = \\frac{z_2 z_1}{z_1}$\n\n(b) determine $w$ in terms of $a$ and $b$, giving your answer in the form $x + iy$, where $x, y \\in \\mathbb{R}$\n\nGiven also that $w = \\frac{4}{13} + \\frac{58}{13}$\n\n(c) determine the value of $a$ and the value of $b$\n\n(d) determine $\\arg w$, giving your answer in radians to 4 significant figures.\n\n(a) $3 + 2i = \\sqrt{5^2 + 5^2} = \\sqrt{50} = 5\\sqrt{2}$\n\n(b) $\\frac{z_2}{2} = \\frac{(2 + 3i)(3 - 2i)}{(3 + 2i)(3 - 2i)} = \\frac{6 - 9i - 6i^2}{9 + 4} = \\frac{12 + 5i}{13}$\n\n$\\frac{12 + 5i}{13} \\times z_3 = \\frac{12a + 12b + 5ci + 5",
+      "T05_FP1_Q8": "8. The point $P(2p^2, 4p)$ lies on the parabola with equation $y^2 = 8x$\n\n(a) Show that the point $Q\\left(\\frac{2}{p^2}, -\\frac{4}{p}\\right)$, where $p \\neq 0$, lies on the parabola.\n\n(1)\n\n(b) Show that the chord $PQ$ passes through the focus of the parabola.\n\n(4)\n\nThe tangent to the parabola at $P$ and the tangent to the parabola at $Q$ meet at the point $R$\n\n(c) Determine, in simplest form, the coordinates of $R$\n\n(8)\n\n(a) $y^2 = \\left(-\\frac{4}{p}\\right)^2 = \\frac{16}{p^2}$\n$\\frac{dx}{2p^2} = \\frac{1}{p^2}$\n\n(b) $\\frac{4p - \\left(\\frac{4}{p}\\right)}{2p^2 - \\frac{2}{p^2}} = \\frac{4(p + \\frac{1}{p})}{2(p - \\frac{1}{p})}(p + \\frac{1}{p}) = \\frac{2}{p} = \\frac{2p}{p - 1}$\n$\\therefore y - 4p = \\frac{2p}{p - 1}(x - 2p^2)$\n$(p^2 + 1)y - 4p^2 + 4p = 2px - 4p^2",
+      "T06_FP1_Q9": "9. Prove, by induction, that for $n \\in \\mathbb{Z}$, $n \\geq 2$\n$4^n + 6n - 10$\n\nis divisible by 18\n\n$n = 2$\n$f(n) = 97 + 6n + 10 = 18$\nas 18 is divisible by 18, it is true for $n = 2$\n\nAssume when $n = k$\n$4^k + 6k - 10 = 18k$\n$4^k = 18k - 6k + 6$\n$18$ is divisible by 18\n\nwhen $n = k + 1$\n$f(n + 1) = 4^{k+1} + 6(k + 1) - 10 = 4(4^k) + 6k - 4$\n$= 4(18k - 10k + 10) + 6k - 4$\n$= 72k - 29k + 40 + 6k - 4$\n$= 72k - 18k + 36$\n$= 18(6k + 2)$\n\nSo thus the result is true for $n = 2$,\nand it is true for $n + 1$, it is true for $k + 1$.\nThus $4^{k+1} + 6k - 10$ is divisible by 18 for $n \\in \\mathbb{Z}$, $n \\geq",
+      "T07_FP2_Q5": "Figure 1\n\nIn this question you must show all stages of your working.\nSolutions relying entirely on calculator technology are not acceptable.\n\nFigure 1 shows a sketch of part of the curve with polar equation\n\n$$r = \\sqrt{3} + \\tan \\frac{\\theta}{2} \\quad 0 \\leqslant \\theta < \\pi$$\n\nThe tangent to the curve at the point $P$ is parallel to the initial line.\n\n(a) Using the identity $\\tan \\frac{\\theta}{2} = \\frac{1 - \\cos \\theta}{\\sin \\theta}$ or otherwise, determine the exact value of $\\theta$ at $P$.\n\n(4)\n\nThe region $R$, shown shaded in Figure 1, is bounded by the initial line, the curve and the line $OP$, where $O$ is the pole.\n\n(b) Use algebraic integration to determine the exact area of $R$, giving your answer in the form $p \\ln 2 + q \\pi + r$ where $p, q$ and $r$ are constants.",
+      "T08_FP2_Q8": "8. A transformation $T$ from the $z$-plane, where $z = x + iv$ to the $w$-plane, where $w = u + iv$, is given by\n\n$$w = \\frac{\\sqrt{3} - i}{z + 2} \\quad z \\neq -2$$\n\n(a) Show that the real axis in the $z$-plane is mapped by $T$ onto the line with equation $v = \\frac{1}{\\sqrt{3}} u$ in the $w$-plane.\n\n(3)\n\n(b) Show that the circle in the $z$-plane with equation $|z| = 2$ is mapped by $T$ onto a line in the $w$-plane, stating clearly an equation for this line.\n\n(5)\n\nThe region $R$ in the $z$-plane is defined by\n\n$$\\{z \\in \\mathbb{C} : |z| < 2\\} \\cap \\{z \\in \\mathbb{C} : \\operatorname{Im} z > 0\\}$$\n\n(c) Determine the image of $R$ under $T$, giving your answer in the form\n\n$$\\{w \\in \\mathbb{C} : \\alpha < \\operatorname{arg} w < \\beta\\}$$\n\nwhere $\\alpha$ and $\\beta$ are rational multiples of $\\pi$.\n\n(5)\n\n$$\\begin{array}{l}\nu + iv = \\sqrt{3} - i",
+      "T09_GRAPH_CURVE": "Sketch $y = -(x - 3)^2 + 4$ showing all axis intercepts and the turning point [4]",
+      "T10_MATCHING_LINES": "Draw one line from each compiler/build stage on the left to its correct role on the right. [4]\n\nLexical analysis\nSyntax analysis\nCode optimisation\nLinker\nBuilds AST & checks grammar\nCombines object modules\nTokenises 6 strips comments\nRemoves redundant instructions"
+    }
+  },
+  "Exp_1B_Qwen3_VL_2B_Pure_Local": {
+    "scores": {
+      "T01_FP1_Q1": 3.0,
+      "T02_FP1_Q3": 7.0,
+      "T03_FP1_Q4": 8.0,
+      "T04_FP1_Q6": 10.0,
+      "T05_FP1_Q8": 13.0,
+      "T06_FP1_Q9": 4.0,
+      "T07_FP2_Q5": 9.0,
+      "T08_FP2_Q8": 3.0,
+      "T09_GRAPH_CURVE": 3.0,
+      "T10_MATCHING_LINES": 4.0
+    },
+    "reasons": {
+      "T01_FP1_Q1": "The student correctly splits the sum and applies the standard results for sum r^2 and sum r^3. They factor out (1/12)n(n+1) and expand to get a quadratic in n, but they incorrectly identify the coefficients as a=3, b=7, ",
+      "T02_FP1_Q3": "e hyperbola equation to form a quadratic, solving it to find the other intersection point. The final coordinates are correctly found as (-3/8, -24), which is the correct answer. All steps are accurate and follow the mark",
+      "T03_FP1_Q4": "All 8 marks are awarded. For part (i), the student correctly calculates det(A) and uses the area scale factor condition to find k = 7 or 9, with full credit for both values. For part (ii), the student correctly computes ",
+      "T04_FP1_Q6": "All stages of working are shown for each part, including algebraic manipulation, correct application of modulus and argument, and solving equations. The student correctly applies the rules for modulus and argument, and u",
+      "T05_FP1_Q8": "The student has correctly shown that Q lies on the parabola, demonstrated that the chord PQ passes through the focus, and found the coordinates of R in the required form. All steps are correctly executed, and the student",
+      "T06_FP1_Q9": "The student correctly establishes the base case for n=2 and shows the inductive step. However, the final step incorrectly states that 4^k is divisible by 18, which is mathematically false. This invalidates the conclusion",
+      "T07_FP2_Q5": "The student correctly identifies the tangent condition and uses the identity for tan(theta/2) to find theta at P. The algebraic integration is performed correctly using the given form of r, and the limits are substituted",
+      "T08_FP2_Q8": "The student correctly shows that the real axis maps to v = -(1/sqrt(3))u, but fails to fully address the required justification for the line equation in part (b) and the image of R in part (c). The student's work is inco",
+      "T09_GRAPH_CURVE": "The graph is correctly drawn as a concave-down parabola. The x-intercepts are correctly identified as (1, 0) and (5, 0). The turning point is correctly located at (3, 4). However, the y-intercept is incorrectly labeled a",
+      "T10_MATCHING_LINES": "All four lines are correctly drawn from the compiler/build stages to their respective roles, matching the mark scheme exactly. Each of the four connections is a unique and correct match, with no errors or omissions."
+    },
+    "total_time_s": 250.63,
+    "peak_rss_mb": 3124.8
+  },
+  "Exp_1C_Qwen3_VL_4B_Pure_Local": {
+    "scores": {
+      "T01_FP1_Q1": 4.0,
+      "T02_FP1_Q3": 7.0,
+      "T03_FP1_Q4": 6.0,
+      "T04_FP1_Q6": 10.0,
+      "T05_FP1_Q8": 13.0,
+      "T06_FP1_Q9": 4.0,
+      "T07_FP2_Q5": 9.0,
+      "T08_FP2_Q8": 3.0,
+      "T09_GRAPH_CURVE": 3.0,
+      "T10_MATCHING_LINES": 4.0
+    },
+    "reasons": {
+      "T01_FP1_Q1": "The student correctly splits the sum, substitutes standard results, factors out common terms, expands to a quadratic, and identifies integer coefficients a=3, b=11, c=4 \u2014 all steps fully align with mark scheme criteria.",
+      "T02_FP1_Q3": "Student correctly found dy/dx, gradient of normal, and derived the normal equation in required form. For part (b), substituted t=2 correctly, formed correct quadratic, and solved for exact coordinates without inversion e",
+      "T03_FP1_Q4": "nd adjugate, then applies B^(-1) = (1/det(B)) * adjugate, and correctly multiplies B^(-1) by BC to find C, but the final matrix has a typo in the (2,3) entry (should be 2a-2, but written as 2a-2 is correct, so no error).",
+      "T04_FP1_Q6": "All parts are correctly solved with full working shown, including algebraic elimination for (c) as required, and accurate use of arctan for (d).",
+      "T05_FP1_Q8": "Full marks awarded as student correctly shows Q lies on parabola (a), derives chord equation and verifies focus lies on it (b), and finds R(-2, 2p-2/p) via correct tangent equations and elimination (c). All method marks ",
+      "T06_FP1_Q9": "Student correctly verifies base case and assumes induction hypothesis, then algebraically manipulates to show divisibility by 18 for n=k+1. However, the step where they write '4^k = 18m - 6k + 10' is mathematically incor",
+      "T07_FP2_Q5": "Student correctly found theta = 2\u03c0/3 (M1A1) and set up the area integral correctly (M1M1M1), but substituted limits incorrectly (used \u03c0/6 instead of 2\u03c0/3) leading to loss of final A1 mark.",
+      "T08_FP2_Q8": "Student correctly identifies y=0 and derives u and v expressions, but fails to eliminate x to reach the required form v = -(1/sqrt(3))u, indicating incomplete algebraic manipulation.",
+      "T09_GRAPH_CURVE": "The sketch correctly shows the concave-down parabola, identifies both x-intercepts (1,0) and (5,0), and the turning point (3,4). However, the y-intercept is incorrectly labeled as (0,-3) instead of the correct (0,-5), so",
+      "T10_MATCHING_LINES": "All four correct connections are present: Lexical analysis to Tokenises & strips comments, Syntax analysis to Builds AST & checks grammar, Code optimisation to Removes redundant instructions, and Linker to Combines objec"
+    },
+    "raw_outputs": {
+      "T01_FP1_Q1": "{\"awarded_marks\": 4, \"reasoning\": \"The student correctly splits the sum, substitutes standard results, factors out common terms, expands to a quadratic, and identifies integer coefficients a=3, b=11, c=4 \u2014 all steps fully align with mark scheme criteria.\"}",
+      "T02_FP1_Q3": "{\"awarded_marks\": 7, \"reasoning\": \"Student correctly found dy/dx, gradient of normal, and derived the normal equation in required form. For part (b), substituted t=2 correctly, formed correct quadratic, and solved for exact coordinates without inversion error.\"}",
+      "T03_FP1_Q4": "{\"awarded_marks\": 6, \"reasoning\": \"Part (i) correctly finds det(A) = -3k + 24 and sets |24 - 3k| = 3, but incorrectly writes '24 - 3k = 3' without the absolute value, and then gives both k=7 and k=9 without showing working for the absolute value equation. Part (ii) correctly finds det(B) and adjugate, then applies B^(-1) = (1/det(B)) * adjugate, and correctly multiplies B^(-1) by BC to find C, but the final matrix has a typo in the (2,3) entry (should be 2a-2, but written as 2a-2 is correct, so no error).",
+      "T04_FP1_Q6": "{\"awarded_marks\": 10, \"reasoning\": \"All parts are correctly solved with full working shown, including algebraic elimination for (c) as required, and accurate use of arctan for (d).\"}",
+      "T05_FP1_Q8": "{\"awarded_marks\": 13, \"reasoning\": \"Full marks awarded as student correctly shows Q lies on parabola (a), derives chord equation and verifies focus lies on it (b), and finds R(-2, 2p-2/p) via correct tangent equations and elimination (c). All method marks are earned and final answer is simplified as required.\"}",
+      "T06_FP1_Q9": "{\"awarded_marks\": 4, \"reasoning\": \"Student correctly verifies base case and assumes induction hypothesis, then algebraically manipulates to show divisibility by 18 for n=k+1. However, the step where they write '4^k = 18m - 6k + 10' is mathematically incorrect, which invalidates the final conclusion mark (A1 cso).\" }",
+      "T07_FP2_Q5": "{\"awarded_marks\": 9, \"reasoning\": \"Student correctly found theta = 2\u03c0/3 (M1A1) and set up the area integral correctly (M1M1M1), but substituted limits incorrectly (used \u03c0/6 instead of 2\u03c0/3) leading to loss of final A1 mark.\"}",
+      "T08_FP2_Q8": "{\"awarded_marks\": 3, \"reasoning\": \"Student correctly identifies y=0 and derives u and v expressions, but fails to eliminate x to reach the required form v = -(1/sqrt(3))u, indicating incomplete algebraic manipulation.\"}",
+      "T09_GRAPH_CURVE": "{\"awarded_marks\": 3, \"reasoning\": \"The sketch correctly shows the concave-down parabola, identifies both x-intercepts (1,0) and (5,0), and the turning point (3,4). However, the y-intercept is incorrectly labeled as (0,-3) instead of the correct (0,-5), so this loses one mark.\"}",
+      "T10_MATCHING_LINES": "{\"awarded_marks\": 4, \"reasoning\": \"All four correct connections are present: Lexical analysis to Tokenises & strips comments, Syntax analysis to Builds AST & checks grammar, Code optimisation to Removes redundant instructions, and Linker to Combines object modules.\"}"
+    },
+    "total_time_s": 410.33,
+    "peak_rss_mb": 5809.1
+  },
+  "Exp_3A_Offline_Hybrid_OpenCV_SymPy_GLM_Qwen4B": {
+    "scores": {
+      "T01_FP1_Q1": 3.0,
+      "T02_FP1_Q3": 4.0,
+      "T03_FP1_Q4": 6.0,
+      "T04_FP1_Q6": 8.0,
+      "T05_FP1_Q8": 10.0,
+      "T06_FP1_Q9": 4.0,
+      "T07_FP2_Q5": 9.0,
+      "T08_FP2_Q8": 3.0,
+      "T09_GRAPH_CURVE": 3.0,
+      "T10_MATCHING_LINES": 3.0
+    },
+    "reasons": {
+      "T01_FP1_Q1": "Student correctly splits the sum and substitutes standard results, factors out 1/12n(n+1), and expands to a quadratic. Error occurs in final simplification where 3n\u00b2+7n+2 is incorrectly written as 3n\u00b2+11n+2 (b=11 instead",
+      "T02_FP1_Q3": "Student correctly found dy/dx = -9/x\u00b2 and gradient of normal = t\u00b2, then derived the normal equation. However, the final form 'ty - t\u00b3x = 3 - 3t\u2074' is algebraically correct but not in the required form 'ty - t\u00b3x = f(t)' as",
+      "T03_FP1_Q4": "Part (i) correctly finds det(A) = 24 - 3k and sets |24 - 3k| = 3, then solves to k=7,9 (both accepted). Part (ii) correctly finds det(B) and adjugate, then applies B^(-1) = (1/det(B)) * adjugate, but the final multiplica",
+      "T04_FP1_Q6": "Student correctly solved parts (a), (b), and (d). For (c), student used calculator to solve simultaneous equations without showing elimination/substitution steps, violating the 'show all stages' rule, hence 0/2 for (c).",
+      "T05_FP1_Q8": "Student correctly computed y\u00b2 and 8x for Q, but failed to conclude it lies on the parabola (B0 for (a)). For (b), gradient and equation are correct, focus substitution leads to 0=0, but no explicit conclusion is given. F",
+      "T06_FP1_Q9": "The student correctly verifies the base case and uses induction, but incorrectly states '4^k = 18k - 6k + 6' which is mathematically false, leading to loss of the final A1 cso mark.",
+      "T07_FP2_Q5": "Student correctly found dy/dtheta and set to zero, obtaining theta = 2\u03c0/3 (M1A1). Area integration was correctly set up with expanded r^2 and integrated terms (M1M1). Final substitution gave correct expression except for",
+      "T08_FP2_Q8": "Student correctly identifies the mapping of the real axis (y=0) and eliminates x to obtain v = -(1/\u221a3)u, fulfilling the M1, M1, A1* criteria for part (a). No marks awarded for parts (b) and (c) due to incomplete or incor",
+      "T09_GRAPH_CURVE": "Deterministic OpenCV CV-C: Spline calculus: concave_down=True (y''=-2.33), roots=[1.0, 5.01] (B1=True), vertex=(3.05,3.97) (A1=True), y_int=-3.00 vs exp=-5.0 (A1=False)",
+      "T10_MATCHING_LINES": "Deterministic OpenCV CV-C: Template-diff + Zhang-Suen skeleton + tangent tracker: traced={'L0': 'R2', 'L1': 'R0', 'L2': 'R1', 'L3': 'R1'} vs gt={'L0': 'R2', 'L1': 'R0', 'L2': 'R3', 'L3': 'R1'}"
+    },
+    "total_time_s": 455.27,
+    "peak_rss_mb": 5809.1
+  }
+}

@@ -1,0 +1,146 @@
+Failed to create PreventUserIdleSystemSleep assertion
+[deepseek-flash (OnDeviceHybridVLM+Mod2)] (1/10) Marking T01_FP1_Q1 (deepseek:deepseek-flash, on_device_hybrid_vlm)...
+[2026-12-11T10:45:52+00:00] [INFO] Metal init unavailable for qwen3-vl-2b (llama-server exited with code -11); retrying with AMX CPU fallback...
+[2026-12-11T10:45:55+00:00] [INFO] Started local VLM qwen3-vl-2b on 127.0.0.1:64293 (AMX CPU fallback)
+[2026-12-11T10:46:24+00:00] [INFO] On-Device Hybrid OCR completed in 34.71s (1 local VLM call(s), 0 OpenCV signal(s), 1 sub-question(s), 0 cloud images).
+[2026-12-11T10:46:24+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) [high]: Pass 1 Examiner grading Q1 (1/1, ~4487 tokens)...
+[2026-12-11T10:46:49+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) finished Pass 1 Q1 in 24.8s (1778 chars).
+[deepseek-flash (OnDeviceHybridVLM+Mod2)] (2/10) Marking T02_FP1_Q3 (deepseek:deepseek-flash, on_device_hybrid_vlm)...
+[2026-12-11T10:47:41+00:00] [INFO] On-Device Hybrid OCR completed in 36.48s (1 local VLM call(s), 0 OpenCV signal(s), 2 sub-question(s), 0 cloud images).
+[2026-12-11T10:47:41+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) [high]: Pass 1 Examiner grading Q3(A), 3(B) (1/1, ~5889 tokens)...
+[2026-12-11T10:48:29+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) finished Pass 1 Q3(A), 3(B) in 48.2s (3989 chars).
+[deepseek-flash (OnDeviceHybridVLM+Mod2)] (3/10) Marking T03_FP1_Q4 (deepseek:deepseek-flash, on_device_hybrid_vlm)...
+[2026-12-11T10:49:48+00:00] [INFO] On-Device Hybrid OCR completed in 29.06s (1 local VLM call(s), 0 OpenCV signal(s), 2 sub-question(s), 0 cloud images).
+[2026-12-11T10:49:48+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) [high]: Pass 1 Examiner grading Q4(I), 4(II) (1/1, ~5989 tokens)...
+[2026-12-11T10:49:55+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) finished Pass 1 Q4(I), 4(II) in 6.9s (3167 chars).
+[deepseek-flash (OnDeviceHybridVLM+Mod2)] (4/10) Marking T04_FP1_Q6 (deepseek:deepseek-flash, on_device_hybrid_vlm)...
+[2026-12-11T10:50:58+00:00] [INFO] On-Device Hybrid OCR completed in 44.06s (2 local VLM call(s), 0 OpenCV signal(s), 4 sub-question(s), 0 cloud images).
+[2026-12-11T10:50:58+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) [high]: Pass 1 Examiner grading Q6(A), 6(B), 6(C), 6(D) (1/1, ~8812 tokens)...
+[2026-12-11T10:51:53+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) finished Pass 1 Q6(A), 6(B), 6(C), 6(D) in 55.3s (4344 chars).
+[deepseek-flash (OnDeviceHybridVLM+Mod2)] (5/10) Marking T05_FP1_Q8 (deepseek:deepseek-flash, on_device_hybrid_vlm)...
+<string>:1: SyntaxWarning: 'tuple' object is not callable; perhaps you missed a comma?
+<string>:1: SyntaxWarning: 'tuple' object is not callable; perhaps you missed a comma?
+[2026-12-11T10:53:31+00:00] [INFO] On-Device Hybrid OCR completed in 44.25s (1 local VLM call(s), 0 OpenCV signal(s), 3 sub-question(s), 0 cloud images).
+[2026-12-11T10:53:31+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) [high]: Pass 1 Examiner grading Q8(A), 8(B), 8(C) (1/1, ~7569 tokens)...
+[2026-12-11T10:54:58+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) finished Pass 1 Q8(A), 8(B), 8(C) in 86.5s (6443 chars).
+[deepseek-flash (OnDeviceHybridVLM+Mod2)] (6/10) Marking T06_FP1_Q9 (deepseek:deepseek-flash, on_device_hybrid_vlm)...
+[2026-12-11T10:56:37+00:00] [INFO] On-Device Hybrid OCR completed in 26.42s (1 local VLM call(s), 0 OpenCV signal(s), 1 sub-question(s), 0 cloud images).
+[2026-12-11T10:56:37+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) [high]: Pass 1 Examiner grading Q9 (1/1, ~5090 tokens)...
+[2026-12-11T10:56:54+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) finished Pass 1 Q9 in 17.0s (3140 chars).
+[deepseek-flash (OnDeviceHybridVLM+Mod2)] (7/10) Marking T07_FP2_Q5 (deepseek:deepseek-flash, on_device_hybrid_vlm)...
+[2026-12-11T10:58:14+00:00] [INFO] On-Device Hybrid OCR completed in 27.46s (1 local VLM call(s), 0 OpenCV signal(s), 2 sub-question(s), 0 cloud images).
+[2026-12-11T10:58:14+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) [high]: Pass 1 Examiner grading Q5(A), 5(B) (1/1, ~6850 tokens)...
+[2026-12-11T10:58:51+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) finished Pass 1 Q5(A), 5(B) in 18.6s (5631 chars).
+[deepseek-flash (OnDeviceHybridVLM+Mod2)] (8/10) Marking T08_FP2_Q8 (deepseek:deepseek-flash, on_device_hybrid_vlm)...
+[2026-12-11T11:00:13+00:00] [INFO] On-Device Hybrid OCR completed in 25.78s (1 local VLM call(s), 0 OpenCV signal(s), 3 sub-question(s), 0 cloud images).
+[2026-12-11T11:00:13+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) [high]: Pass 1 Examiner grading Q8(A), 8(B), 8(C) (1/1, ~7050 tokens)...
+[2026-12-11T11:00:23+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) finished Pass 1 Q8(A), 8(B), 8(C) in 9.9s (4112 chars).
+[deepseek-flash (OnDeviceHybridVLM+Mod2)] (9/10) Marking T09_GRAPH_CURVE (deepseek:deepseek-flash, on_device_hybrid_vlm)...
+[2026-12-11T11:01:30+00:00] [INFO] On-Device Hybrid OCR completed in 26.76s (1 local VLM call(s), 1 OpenCV signal(s), 1 sub-question(s), 0 cloud images).
+[2026-12-11T11:01:30+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) [high]: Pass 1 Examiner grading Q1 (1/1, ~4878 tokens)...
+[2026-12-11T11:02:01+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) finished Pass 1 Q1 in 30.8s (1825 chars).
+[deepseek-flash (OnDeviceHybridVLM+Mod2)] (10/10) Marking T10_MATCHING_LINES (deepseek:deepseek-flash, on_device_hybrid_vlm)...
+[2026-12-11T11:02:43+00:00] [INFO] On-Device Hybrid OCR completed in 13.63s (1 local VLM call(s), 1 OpenCV signal(s), 1 sub-question(s), 0 cloud images).
+[2026-12-11T11:02:44+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) [high]: Pass 1 Examiner grading Q1 (1/1, ~4753 tokens)...
+[2026-12-11T11:03:00+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) finished Pass 1 Q1 in 16.0s (2104 chars).
+[deepseek-flash (OnDeviceMultiOCR+CV+Mod2)] (1/10) Marking T01_FP1_Q1 (deepseek:deepseek-flash, on_device_ensemble_cv)...
+[2026-12-11T11:03:14+00:00] [INFO] On-Device Hybrid OCR completed in 0.86s (0 local VLM call(s), 0 OpenCV signal(s), 1 sub-question(s), 0 cloud images).
+[2026-12-11T11:03:14+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) [high]: Pass 1 Examiner grading Q1 (1/1, ~4298 tokens)...
+[2026-12-11T11:04:21+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) finished Pass 1 Q1 in 67.2s (3594 chars).
+[deepseek-flash (OnDeviceMultiOCR+CV+Mod2)] (2/10) Marking T02_FP1_Q3 (deepseek:deepseek-flash, on_device_ensemble_cv)...
+[2026-12-11T11:05:26+00:00] [INFO] On-Device Hybrid OCR completed in 1.24s (0 local VLM call(s), 0 OpenCV signal(s), 2 sub-question(s), 0 cloud images).
+[2026-12-11T11:05:26+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) [high]: Pass 1 Examiner grading Q3(A), 3(B) (1/1, ~5591 tokens)...
+[2026-12-11T11:06:13+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) finished Pass 1 Q3(A), 3(B) in 47.7s (2719 chars).
+[deepseek-flash (OnDeviceMultiOCR+CV+Mod2)] (3/10) Marking T03_FP1_Q4 (deepseek:deepseek-flash, on_device_ensemble_cv)...
+[2026-12-11T11:07:35+00:00] [INFO] On-Device Hybrid OCR completed in 1.33s (0 local VLM call(s), 0 OpenCV signal(s), 2 sub-question(s), 0 cloud images).
+[2026-12-11T11:07:35+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) [high]: Pass 1 Examiner grading Q4(I), 4(II) (1/1, ~5721 tokens)...
+[2026-12-11T11:07:47+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) finished Pass 1 Q4(I), 4(II) in 11.8s (3007 chars).
+[deepseek-flash (OnDeviceMultiOCR+CV+Mod2)] (4/10) Marking T04_FP1_Q6 (deepseek:deepseek-flash, on_device_ensemble_cv)...
+[2026-12-11T11:08:21+00:00] [INFO] On-Device Hybrid OCR completed in 1.54s (0 local VLM call(s), 0 OpenCV signal(s), 4 sub-question(s), 0 cloud images).
+[2026-12-11T11:08:21+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) [high]: Pass 1 Examiner grading Q6(A), 6(B), 6(C), 6(D) (1/1, ~6800 tokens)...
+[2026-12-11T11:08:51+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) finished Pass 1 Q6(A), 6(B), 6(C), 6(D) in 29.4s (4320 chars).
+[deepseek-flash (OnDeviceMultiOCR+CV+Mod2)] (5/10) Marking T05_FP1_Q8 (deepseek:deepseek-flash, on_device_ensemble_cv)...
+[2026-12-11T11:09:13+00:00] [INFO] On-Device Hybrid OCR completed in 1.36s (0 local VLM call(s), 0 OpenCV signal(s), 3 sub-question(s), 0 cloud images).
+[2026-12-11T11:09:13+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) [high]: Pass 1 Examiner grading Q8(A), 8(B), 8(C) (1/1, ~6566 tokens)...
+[2026-12-11T11:10:12+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) finished Pass 1 Q8(A), 8(B), 8(C) in 59.5s (4475 chars).
+[deepseek-flash (OnDeviceMultiOCR+CV+Mod2)] (6/10) Marking T06_FP1_Q9 (deepseek:deepseek-flash, on_device_ensemble_cv)...
+[2026-12-11T11:11:31+00:00] [INFO] On-Device Hybrid OCR completed in 0.95s (0 local VLM call(s), 0 OpenCV signal(s), 1 sub-question(s), 0 cloud images).
+[2026-12-11T11:11:31+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) [high]: Pass 1 Examiner grading Q9 (1/1, ~4929 tokens)...
+[2026-12-11T11:11:46+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) finished Pass 1 Q9 in 14.7s (3143 chars).
+[deepseek-flash (OnDeviceMultiOCR+CV+Mod2)] (7/10) Marking T07_FP2_Q5 (deepseek:deepseek-flash, on_device_ensemble_cv)...
+[2026-12-11T11:12:14+00:00] [INFO] On-Device Hybrid OCR completed in 1.61s (0 local VLM call(s), 0 OpenCV signal(s), 2 sub-question(s), 0 cloud images).
+[2026-12-11T11:12:14+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) [high]: Pass 1 Examiner grading Q5(A), 5(B) (1/1, ~6016 tokens)...
+[2026-12-11T11:12:30+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) finished Pass 1 Q5(A), 5(B) in 16.6s (4005 chars).
+[2026-12-11T11:12:43+00:00] [INFO] Unloading idle local VLM (qwen3-vl-2b) after 600s to free RAM.
+[deepseek-flash (OnDeviceMultiOCR+CV+Mod2)] (8/10) Marking T08_FP2_Q8 (deepseek:deepseek-flash, on_device_ensemble_cv)...
+[2026-12-11T11:12:57+00:00] [INFO] On-Device Hybrid OCR completed in 1.70s (0 local VLM call(s), 0 OpenCV signal(s), 3 sub-question(s), 0 cloud images).
+[2026-12-11T11:12:57+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) [high]: Pass 1 Examiner grading Q8(A), 8(B), 8(C) (1/1, ~6590 tokens)...
+[2026-12-11T11:13:31+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) finished Pass 1 Q8(A), 8(B), 8(C) in 33.8s (3860 chars).
+[deepseek-flash (OnDeviceMultiOCR+CV+Mod2)] (9/10) Marking T09_GRAPH_CURVE (deepseek:deepseek-flash, on_device_ensemble_cv)...
+[2026-12-11T11:13:52+00:00] [INFO] On-Device Hybrid OCR completed in 0.58s (0 local VLM call(s), 1 OpenCV signal(s), 1 sub-question(s), 0 cloud images).
+[2026-12-11T11:13:52+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) [high]: Pass 1 Examiner grading Q1 (1/1, ~4370 tokens)...
+[2026-12-11T11:13:58+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) finished Pass 1 Q1 in 6.5s (1791 chars).
+[deepseek-flash (OnDeviceMultiOCR+CV+Mod2)] (10/10) Marking T10_MATCHING_LINES (deepseek:deepseek-flash, on_device_ensemble_cv)...
+[2026-12-11T11:14:10+00:00] [INFO] On-Device Hybrid OCR completed in 1.13s (0 local VLM call(s), 1 OpenCV signal(s), 1 sub-question(s), 0 cloud images).
+[2026-12-11T11:14:11+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) [high]: Pass 1 Examiner grading Q1 (1/1, ~4672 tokens)...
+[2026-12-11T11:14:15+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) finished Pass 1 Q1 in 4.3s (2048 chars).
+
+# Accuracy & Token-Savings Benchmark: GradeForge Human-Marked Ground Truth Suite v1
+
+| Setup | Model | OCR Mode | Q Exact % | Within ±1m | Q MAE | Mark-Pt Acc | Total (Pred / GT / Max) | Cloud In Tok | Cloud Imgs | Time (s) | Cost (USD) |
+| :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| deepseek-flash (OnDeviceHybridVLM+Mod2) | `deepseek:deepseek-flash` | `on_device_hybrid_vlm` | 50.0% | 65.0% | 1.70 | 56.4% | 30 / 62 / 78 | 163,002 | 0 | 1044.5s | $0.1597 |
+| deepseek-flash (OnDeviceMultiOCR+CV+Mod2) | `deepseek:deepseek-flash` | `on_device_ensemble_cv` | 65.0% | 70.0% | 1.25 | 68.0% | 39 / 62 / 78 | 128,963 | 0 | 676.0s | $0.1347 |
+
+## Per-Question Breakdown — deepseek-flash (OnDeviceHybridVLM+Mod2) (`deepseek:deepseek-flash` · `on_device_hybrid_vlm`)
+
+| Script | Question | Ground Truth | Predicted | Delta | Exact |
+| :--- | :--- | ---: | ---: | ---: | :---: |
+| `T01_FP1_Q1` | `Q1` | 3/4 | 2/4 | -1 | NO |
+| `T02_FP1_Q3` | `Q3(a)` | 4/4 | 3/4 | -1 | NO |
+| `T02_FP1_Q3` | `Q3(b)` | 2/3 | 2/3 | 0 | YES |
+| `T03_FP1_Q4` | `Q4(i)` | 4/4 | 0/4 | -4 | NO |
+| `T03_FP1_Q4` | `Q4(ii)` | 4/4 | 0/4 | -4 | NO |
+| `T04_FP1_Q6` | `Q6(a)` | 2/2 | 2/2 | 0 | YES |
+| `T04_FP1_Q6` | `Q6(b)` | 4/4 | 4/4 | 0 | YES |
+| `T04_FP1_Q6` | `Q6(c)` | 0/2 | 0/2 | 0 | YES |
+| `T04_FP1_Q6` | `Q6(d)` | 2/2 | 2/2 | 0 | YES |
+| `T05_FP1_Q8` | `Q8(a)` | 0/1 | 0/1 | 0 | YES |
+| `T05_FP1_Q8` | `Q8(b)` | 4/4 | 4/4 | 0 | YES |
+| `T05_FP1_Q8` | `Q8(c)` | 8/8 | 0/8 | -8 | NO |
+| `T06_FP1_Q9` | `Q9` | 4/5 | 4/5 | 0 | YES |
+| `T07_FP2_Q5` | `Q5(a)` | 4/4 | 0/4 | -4 | NO |
+| `T07_FP2_Q5` | `Q5(b)` | 5/6 | 0/6 | -5 | NO |
+| `T08_FP2_Q8` | `Q8(a)` | 3/3 | 0/3 | -3 | NO |
+| `T08_FP2_Q8` | `Q8(b)` | 3/5 | 0/5 | -3 | NO |
+| `T08_FP2_Q8` | `Q8(c)` | 0/5 | 0/5 | 0 | YES |
+| `T09_GRAPH_CURVE` | `Q1` | 3/4 | 4/4 | +1 | NO |
+| `T10_MATCHING_LINES` | `Q1` | 3/4 | 3/4 | 0 | YES |
+
+## Per-Question Breakdown — deepseek-flash (OnDeviceMultiOCR+CV+Mod2) (`deepseek:deepseek-flash` · `on_device_ensemble_cv`)
+
+| Script | Question | Ground Truth | Predicted | Delta | Exact |
+| :--- | :--- | ---: | ---: | ---: | :---: |
+| `T01_FP1_Q1` | `Q1` | 3/4 | 3/4 | 0 | YES |
+| `T02_FP1_Q3` | `Q3(a)` | 4/4 | 4/4 | 0 | YES |
+| `T02_FP1_Q3` | `Q3(b)` | 2/3 | 0/3 | -2 | NO |
+| `T03_FP1_Q4` | `Q4(i)` | 4/4 | 4/4 | 0 | YES |
+| `T03_FP1_Q4` | `Q4(ii)` | 4/4 | 4/4 | 0 | YES |
+| `T04_FP1_Q6` | `Q6(a)` | 2/2 | 2/2 | 0 | YES |
+| `T04_FP1_Q6` | `Q6(b)` | 4/4 | 4/4 | 0 | YES |
+| `T04_FP1_Q6` | `Q6(c)` | 0/2 | 0/2 | 0 | YES |
+| `T04_FP1_Q6` | `Q6(d)` | 2/2 | 2/2 | 0 | YES |
+| `T05_FP1_Q8` | `Q8(a)` | 0/1 | 0/1 | 0 | YES |
+| `T05_FP1_Q8` | `Q8(b)` | 4/4 | 4/4 | 0 | YES |
+| `T05_FP1_Q8` | `Q8(c)` | 8/8 | 0/8 | -8 | NO |
+| `T06_FP1_Q9` | `Q9` | 4/5 | 5/5 | +1 | NO |
+| `T07_FP2_Q5` | `Q5(a)` | 4/4 | 0/4 | -4 | NO |
+| `T07_FP2_Q5` | `Q5(b)` | 5/6 | 0/6 | -5 | NO |
+| `T08_FP2_Q8` | `Q8(a)` | 3/3 | 1/3 | -2 | NO |
+| `T08_FP2_Q8` | `Q8(b)` | 3/5 | 0/5 | -3 | NO |
+| `T08_FP2_Q8` | `Q8(c)` | 0/5 | 0/5 | 0 | YES |
+| `T09_GRAPH_CURVE` | `Q1` | 3/4 | 3/4 | 0 | YES |
+| `T10_MATCHING_LINES` | `Q1` | 3/4 | 3/4 | 0 | YES |
+
+Saved JSON benchmark report -> /Users/stevensuper/Desktop/Grade-forge--ai-paper-marking-tool-main/benchmarks/results/v5_1_final_benchmark.json
+Saved Markdown benchmark table -> /Users/stevensuper/Desktop/Grade-forge--ai-paper-marking-tool-main/benchmarks/results/v5_1_final_benchmark.md

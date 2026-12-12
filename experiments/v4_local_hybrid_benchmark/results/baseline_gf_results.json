@@ -1,0 +1,27 @@
+{
+  "scores": {
+    "T01_FP1_Q1": 3.0,
+    "T02_FP1_Q3": 6.0,
+    "T03_FP1_Q4": 8.0,
+    "T04_FP1_Q6": 8.0,
+    "T05_FP1_Q8": 13.0,
+    "T06_FP1_Q9": 4.0,
+    "T07_FP2_Q5": 9.0,
+    "T08_FP2_Q8": 6.0,
+    "T09_GRAPH_CURVE": 3.0,
+    "T10_MATCHING_LINES": 3.0
+  },
+  "reasons": {
+    "T01_FP1_Q1": "B1 earned for correct expansion and substitution of standard formulae. M1 earned for factoring out correctly or method of taking out common factors. dM1 earned for attempting to simplify the remaining bracket into a 3-term quadratic. A0 los",
+    "T02_FP1_Q3": "Part (a): 4/4 marks awarded. Correct derivative dy/dx = -9x^-2 (B1), tangent gradient -1/t^2 and normal gradient t^2 (M1), line equation y - 3/t = t^2(x - 3t) (M1), and correctly rearranged to ty - t^3 x = 3 - 3t^4 (A1).\nPart (b): 2/3 marks",
+    "T03_FP1_Q4": "Part (i):\n- B1: Correctly found det A = 24 - 3k.\n- M1: Used |24 - 3k| = 3 (equivalently |8 - k| = 1).\n- A1: Found k = 7 correctly.\n- A1: Found k = 9 correctly.\n\nPart (ii):\n- M1: Correctly identified det(B) = 3a + 8 and adjugate matrix [[3, ",
+    "T04_FP1_Q6": "(a) M1 for z1+z2=5+5i and modulus formula, A1 for 5*sqrt(2). (2/2)\n(b) M1 for multiplying z2/z1 by conjugate (3-2i), A1 for (12+5i)/13, M1 for multiplying by z3, A1 for final form (12a-5b)/13 + ((5a+12b)/13)i. (4/4)\n(c) M0 A0 because studen",
+    "T05_FP1_Q8": "Part (a): B1 for correct computation of y^2 = 16/p^2 and 8x = 16/p^2 with conclusion. Part (b): M1 for gradient PQ = 2p/(p^2-1), M1 for chord equation, dM1 for substituting focus (2,0), A1 for verifying 0=0. Part (c): M1 for dy/dx = 1/p, A1",
+    "T06_FP1_Q9": "1. B1: Awarded for showing base case n=2 correctly (f(2) = 18 which is divisible by 18).\n2. M1: Awarded for assuming true for n=k and attempting f(k+1).\n3. A1: Awarded for correctly expanding f(k+1) to 72M - 18k + 36.\n4. A1: Awarded for cor",
+    "T07_FP2_Q5": "Part (a): 4/4 marks. Correct setup of y, derivative, condition dy/dtheta=0, and correct value of theta = 2*pi/3.\nPart (b): 5/6 marks. Correct expansion, integration, and substitution of limits. The student made a arithmetic error on the the",
+    "T08_FP2_Q8": "8(a) Fully correct derivation showing real axis maps to v = -1/sqrt(3) u (3/3 marks: M1, M1, A1).\n8(b) Correctly rearranges for z and sets up |z|=2 (3 marks: M1, A1, M1). However, the candidate jumps straight from |2(sqrt(3)-i+w)/(sqrt(3)-i",
+    "T09_GRAPH_CURVE": "M1: Correct concave-down inverted parabola shape.\nB1: Correct x-axis intercepts at (1, 0) and (5, 0).\nA1: Correct maximum turning point at (3, 4).\nA0: Incorrect y-intercept labelled and drawn at (0, -3) instead of (0, -5).",
+    "T10_MATCHING_LINES": "1. Lexical analysis is correctly connected to 'Tokenises & strips comments' (1 mark).\n2. Syntax analysis is correctly connected to 'Builds AST & checks grammar' (1 mark).\n3. Linker is correctly connected to 'Combines object modules' (1 mark"
+  },
+  "total_time_s": 682.66
+}

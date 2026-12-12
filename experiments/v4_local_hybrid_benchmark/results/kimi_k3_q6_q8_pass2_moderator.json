@@ -1,0 +1,274 @@
+{
+  "model": "kimi:kimi-k3",
+  "trials": 3,
+  "single_pass_baseline": {
+    "q6_trials": [
+      11.0,
+      11.0,
+      11.0
+    ],
+    "q6_mean": 11.0,
+    "q6_std": 0.0,
+    "q8_trials": [
+      8.0,
+      12.0,
+      8.0
+    ],
+    "q8_mean": 9.33,
+    "q8_std": 2.31,
+    "wfm02_mean_acc_pct": 92.44,
+    "wfm02_std_acc_pct": 4.07
+  },
+  "double_pass_moderated": {
+    "q6_pass1_trials": [
+      11.0,
+      10.0,
+      11.0
+    ],
+    "q6_pass2_trials": [
+      11.0,
+      10.0,
+      11.0
+    ],
+    "q6_pass2_mean": 10.67,
+    "q6_pass2_std": 0.58,
+    "q8_pass1_trials": [
+      6.0,
+      6.0,
+      8.0
+    ],
+    "q8_pass2_trials": [
+      6.0,
+      6.0,
+      8.0
+    ],
+    "q8_pass2_mean": 6.67,
+    "q8_pass2_std": 1.15,
+    "q6_q8_combined_abs_err_before": 4.33,
+    "q6_q8_combined_abs_err_after": 1.33,
+    "wfm02_mean_q_with_mod": [
+      6.0,
+      7.0,
+      7.33,
+      9.0,
+      9.67,
+      10.67,
+      11.0,
+      6.67
+    ],
+    "wfm02_mean_total_with_mod": 67.33,
+    "wfm02_mean_acc_pct_with_mod": 96.44,
+    "wfm02_std_acc_pct_with_mod": 0.77,
+    "mean_mod_pair_wall_s": 138.82,
+    "std_mod_pair_wall_s": 53.82
+  },
+  "trials_detail": [
+    {
+      "trial": 1,
+      "wall_s": 200.71,
+      "Q6": {
+        "question": "Q6",
+        "teacher_gt": 10.0,
+        "max_marks": 11.0,
+        "pass1_total": 11.0,
+        "pass1_subparts": {
+          "6(A)": 6.0,
+          "6(B)": 5.0
+        },
+        "pass1_s": 65.49,
+        "pass2_total": 11.0,
+        "pass2_subparts": {
+          "6(A)": 6.0,
+          "6(B)": 5.0
+        },
+        "pass2_s": 135.01,
+        "total_s": 200.5,
+        "adjusted_questions": [],
+        "moderator_details": {
+          "6(A)": "6/6 (Confirmed Pass 1: all six stages visibly grounded in page image and verified transcription. | Auxiliary roots, CF, PI trial, substitution, k=2/39, and full general solution all explicitly present on page image. No double-counting or ungrounded awards.)",
+          "6(B)": "5/5 (Confirmed Pass 1: both conditions applied, correct derivative, constants and particular solution grounded. | Both initial conditions applied, derivative correct via product rule, A=\u22122/39 and B=\u22121/13 found, final particular solution matches scheme exactly.)"
+        }
+      },
+      "Q8": {
+        "question": "Q8",
+        "teacher_gt": 6.0,
+        "max_marks": 13.0,
+        "pass1_total": 6.0,
+        "pass1_subparts": {
+          "8(A)": 3.0,
+          "8(B)": 3.0,
+          "8(C)": 0.0
+        },
+        "pass1_s": 88.81,
+        "pass2_total": 6.0,
+        "pass2_subparts": {
+          "8(A)": 3.0,
+          "8(B)": 3.0,
+          "8(C)": 0.0
+        },
+        "pass2_s": 74.61,
+        "total_s": 163.42,
+        "adjusted_questions": [],
+        "moderator_details": {
+          "8(A)": "3/3 (Confirmed Pass 1: full derivation grounded on page 28 active work, no crossed-out material credited. | Complete show-that chain: y=0 substitution, separation of u and v, elimination to v=\u2212(1/\u221a3)u, all visible in clean working.)",
+          "8(B)": "3/5 (Confirmed Pass 1: M1A1M1 earned; expansion/perp-bisector step omitted, so final M1A1 correctly withheld. | Rearrangement, correct z, and circle condition earn 3. Jump from modulus equation straight to v=\u221a3u omits the required expansion, losing M1A1.)",
+          "8(C)": "0/5 (Confirmed Pass 1: only a sketch and an unused image point; no arguments computed, no region stated. | No argument calculations, no angles, no region; the sketch and computed T(i) earn nothing without being used to select arguments. [ECF: No ECF possible: no arguments derived from\u2026])"
+        }
+      },
+      "full_wfm02_with_moderated_q6_q8": {
+        "q_scores": [
+          6.0,
+          7.0,
+          7.0,
+          9.0,
+          10.0,
+          11.0,
+          11.0,
+          6.0
+        ],
+        "total": 67.0,
+        "abs_error": 3.0,
+        "mark_accuracy_pct": 96.0,
+        "exact_questions": 5
+      }
+    },
+    {
+      "trial": 2,
+      "wall_s": 102.97,
+      "Q6": {
+        "question": "Q6",
+        "teacher_gt": 10.0,
+        "max_marks": 11.0,
+        "pass1_total": 10.0,
+        "pass1_subparts": {
+          "6(A)": 5.0,
+          "6(B)": 5.0
+        },
+        "pass1_s": 35.71,
+        "pass2_total": 10.0,
+        "pass2_subparts": {
+          "6(A)": 5.0,
+          "6(B)": 5.0
+        },
+        "pass2_s": 59.65,
+        "total_s": 95.36,
+        "adjusted_questions": [],
+        "moderator_details": {
+          "6(A)": "5/6 (Confirmed Pass 1: five marks grounded; A1FT correctly withheld as final PI omits e^(5x) factor. | All method and accuracy marks through k=2/39 are grounded in verified transcription. Final general solution omits e^(5x) on the PI, so A1FT correctly withheld.)",
+          "6(B)": "5/5 (Confirmed Pass 1: all five marks grounded; M1+A1FT on same derivative line is legitimate M/A pairing, not double-counting. | Both conditions applied correctly: A=\u22122/39, B=\u22121/13, with correct product-rule derivative and final particular solution. No contradictions or crossed-out work credited.)"
+        }
+      },
+      "Q8": {
+        "question": "Q8",
+        "teacher_gt": 6.0,
+        "max_marks": 13.0,
+        "pass1_total": 6.0,
+        "pass1_subparts": {
+          "8(A)": 3.0,
+          "8(B)": 3.0,
+          "8(C)": 0.0
+        },
+        "pass1_s": 45.85,
+        "pass2_total": 6.0,
+        "pass2_subparts": {
+          "8(A)": 3.0,
+          "8(B)": 3.0,
+          "8(C)": 0.0
+        },
+        "pass2_s": 56.54,
+        "total_s": 102.39,
+        "adjusted_questions": [],
+        "moderator_details": {
+          "8(A)": "3/3 (Confirmed Pass 1: y=0 substitution, ratio, and printed result all grounded in verified transcription and image. | All three stages explicitly written: u = \u221a3(x\u22122)/(x+2), v = \u2212(x\u22122)/(x+2), then v = \u2212u/\u221a3. Full derivation present.)",
+          "8(B)": "3/5 (Confirmed Pass 1: M1A1M1 for rearrangement and modulus setup; expansion and justified v=\u221a3u absent. | 3/5: Credited [M1], [A1], [M1]; missed [M1] No expansion or bisector argument shown; [A1] Stated without derivation.)",
+          "8(C)": "0/5 (Confirmed Pass 1: only a sketch; no arctan arguments, test point, or final inequality present. | Page 29 shows only a rough sketch labelled |z|=2 and Im(z)=0; no arctan work, test point, or \u03c0/3<arg w<5\u03c0/6 conclusion. Zero credit stands.)"
+        }
+      },
+      "full_wfm02_with_moderated_q6_q8": {
+        "q_scores": [
+          6.0,
+          7.0,
+          7.0,
+          9.0,
+          10.0,
+          10.0,
+          11.0,
+          6.0
+        ],
+        "total": 66.0,
+        "abs_error": 2.0,
+        "mark_accuracy_pct": 97.33,
+        "exact_questions": 6
+      }
+    },
+    {
+      "trial": 3,
+      "wall_s": 112.79,
+      "Q6": {
+        "question": "Q6",
+        "teacher_gt": 10.0,
+        "max_marks": 11.0,
+        "pass1_total": 11.0,
+        "pass1_subparts": {
+          "6(A)": 6.0,
+          "6(B)": 5.0
+        },
+        "pass1_s": 35.08,
+        "pass2_total": 11.0,
+        "pass2_subparts": {
+          "6(A)": 6.0,
+          "6(B)": 5.0
+        },
+        "pass2_s": 77.53,
+        "total_s": 112.61,
+        "adjusted_questions": [],
+        "moderator_details": {
+          "6(A)": "6/6 (Confirmed Pass 1: all grounded method, accuracy and final-solution marks are present. | Image and verified transcription contain the auxiliary roots, CF, PI trial, correct substitution, \u03bb=2/39 and complete general solution. No implied or crossed-out credit found.)",
+          "6(B)": "5/5 (Confirmed Pass 1: conditions, differentiation and particular solution are explicitly grounded. | Both initial conditions are applied, the product-rule derivative is shown, A=-2/39 and B=-1/13 follow, and the final particular solution matches. No contradiction or ECF needed.)"
+        }
+      },
+      "Q8": {
+        "question": "Q8",
+        "teacher_gt": 6.0,
+        "max_marks": 13.0,
+        "pass1_total": 8.0,
+        "pass1_subparts": {
+          "8(A)": 3.0,
+          "8(B)": 5.0,
+          "8(C)": 0.0
+        },
+        "pass1_s": 49.04,
+        "pass2_total": 8.0,
+        "pass2_subparts": {
+          "8(A)": 3.0,
+          "8(B)": 5.0,
+          "8(C)": 0.0
+        },
+        "pass2_s": 32.82,
+        "total_s": 81.86,
+        "adjusted_questions": [],
+        "moderator_details": {
+          "8(A)": "3/3 (Confirmed Pass 1: y=0 substitution, u/v relation, and target line v=\u2212u/\u221a3 all grounded. | Substitution, separation of u and v, and final line v=\u2212u/\u221a3 all present in verified transcription and image. Sign relation u=\u2212\u221a3v is consistent.)",
+          "8(B)": "5/5 (Confirmed Pass 1: rearrangement, |z|=2 substitution, equal-moduli bisector, v=\u221a3u all present. | All five steps present and correct via alternative perpendicular-bisector route; final line v=\u221a3u matches scheme o.e.)",
+          "8(C)": "0/5 (Confirmed Pass 1: only unlabelled sketch; no arctan arguments, \u03b1/\u03b2 values, or final region stated. | Page 29 shows only a rough sketch labelled |z|=2 and Im(z)=0; the circled image-point values are never connected to arguments. Zero credit correct.)"
+        }
+      },
+      "full_wfm02_with_moderated_q6_q8": {
+        "q_scores": [
+          6.0,
+          7.0,
+          8.0,
+          9.0,
+          9.0,
+          11.0,
+          11.0,
+          8.0
+        ],
+        "total": 69.0,
+        "abs_error": 3.0,
+        "mark_accuracy_pct": 96.0,
+        "exact_questions": 6
+      }
+    }
+  ]
+}

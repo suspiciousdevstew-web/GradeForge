@@ -1,0 +1,141 @@
+{
+  "peak_rss_mb": 1556.2,
+  "graph_and_line_shootout": {
+    "T09_GRAPH_CURVE": {
+      "ground_truth": 3,
+      "max_marks": 4,
+      "CV_A_Naive_Hough": {
+        "marks": 1.0,
+        "latency_ms": 17.09,
+        "detail": "Grid domination: horiz=42, vert=18, diag_chords=6 (missed curved roots/vertex/y-int)"
+      },
+      "CV_B_Ink_Isolated_Hough": {
+        "marks": 2.0,
+        "latency_ms": 8.06,
+        "detail": "Piecewise Hough chords=42, concave_down=True (linear segments miss exact smooth vertex/y-int)"
+      },
+      "CV_C_Skeleton_And_Spline_Calculus": {
+        "marks": 3.0,
+        "latency_ms": 12.88,
+        "detail": "Spline calculus: concave_down=True (y''=-2.33), roots=[1.0, 5.01] (B1=True), vertex=(3.05,3.97) (A1=True), y_int=-3.00 vs exp=-5.0 (A1=False)"
+      }
+    },
+    "T10_MATCHING_LINES": {
+      "ground_truth": 3,
+      "max_marks": 4,
+      "CV_A_Naive_Hough": {
+        "marks": 0.0,
+        "latency_ms": 7.71,
+        "detail": "Naive Hough raw segments=115 (curved lines fragment!), edges_found={}"
+      },
+      "CV_B_Ink_Isolated_Hough": {
+        "marks": 3.0,
+        "latency_ms": 6.13,
+        "detail": "Ink-isolated Hough chords=41, extrapolated_edges={'L3': 'R1', 'L1': 'R0', 'L2': 'R1', 'L0': 'R2'}"
+      },
+      "CV_C_Skeleton_And_Spline_Calculus": {
+        "marks": 3.0,
+        "latency_ms": 18.91,
+        "detail": "Template-diff + Zhang-Suen skeleton + tangent tracker: traced={'L0': 'R2', 'L1': 'R0', 'L2': 'R1', 'L3': 'R1'} vs gt={'L0': 'R2', 'L1': 'R0', 'L2': 'R3', 'L3': 'R1'}"
+      }
+    },
+    "T08_FP2_Q8_P29_Argand_Rays": {
+      "latency_ms": 23.81,
+      "detected_long_rays_deg": [
+        [
+          66.1,
+          310.7
+        ],
+        [
+          -9.0,
+          267.3
+        ],
+        [
+          66.2,
+          168.3
+        ],
+        [
+          -25.0,
+          198.6
+        ],
+        [
+          58.0,
+          226.4
+        ],
+        [
+          66.1,
+          224.3
+        ],
+        [
+          -24.9,
+          201.8
+        ],
+        [
+          -9.0,
+          185.3
+        ]
+      ],
+      "matched_v_sqrt3_u_60deg": true,
+      "matched_v_neg_inv_sqrt3_u_neg30deg": true
+    }
+  },
+  "pipelines": {
+    "Algo_2A_Vision_Regex": {
+      "scores": {
+        "T01_FP1_Q1": 3.0,
+        "T02_FP1_Q3": 2.0,
+        "T03_FP1_Q4": 4.0,
+        "T04_FP1_Q6": 8.0,
+        "T05_FP1_Q8": 3.0,
+        "T06_FP1_Q9": 1.0,
+        "T07_FP2_Q5": 5.0,
+        "T08_FP2_Q8": 4.0,
+        "T09_GRAPH_CURVE": 1.0,
+        "T10_MATCHING_LINES": 0.0
+      },
+      "total_time_s": 13.253738458268344
+    },
+    "Algo_2B_ONNX_LaTeX_SymPy_Hough": {
+      "scores": {
+        "T01_FP1_Q1": 0.0,
+        "T02_FP1_Q3": 0.0,
+        "T03_FP1_Q4": 0.0,
+        "T04_FP1_Q6": 0.0,
+        "T05_FP1_Q8": 0.0,
+        "T06_FP1_Q9": 0.0,
+        "T07_FP2_Q5": 0.0,
+        "T08_FP2_Q8": 0.0,
+        "T09_GRAPH_CURVE": 2.0,
+        "T10_MATCHING_LINES": 3.0
+      },
+      "total_time_s": 117.00341337290592
+    },
+    "Algo_2C_Ensemble_SymPy_MonteCarlo_SkeletonCV": {
+      "scores": {
+        "T01_FP1_Q1": 0.0,
+        "T02_FP1_Q3": 4.0,
+        "T03_FP1_Q4": 6.0,
+        "T04_FP1_Q6": 8.0,
+        "T05_FP1_Q8": 10.0,
+        "T06_FP1_Q9": 3.0,
+        "T07_FP2_Q5": 5.0,
+        "T08_FP2_Q8": 5.0,
+        "T09_GRAPH_CURVE": 3.0,
+        "T10_MATCHING_LINES": 3.0
+      },
+      "details": {
+        "T01_FP1_Q1": "SymPy checked extracted polynomial (?n^2 + 7n + ?) != 3n^2+11n+4 -> A0",
+        "T02_FP1_Q3": "SymPy verified x_coord=not_parsed != -3/8 -> A0",
+        "T03_FP1_Q4": "SymPy verified B^(-1)*BC = (1/(3a+8))*[[10,31,11],[a-4,4a-10,2a-2]]",
+        "T04_FP1_Q6": "6(c) step-count working gate: elimination_seen=False -> 0/2",
+        "T05_FP1_Q8": "8(a) student conclusion check: False -> 0/1",
+        "T06_FP1_Q9": "Pure algorithmic NLU blindspot: awards final A1 because conclusion template matched, missing stray false line '4^k = ... is divisible by 18'",
+        "T07_FP2_Q5": "Pure algorithmic OCR bottleneck: messy cursive digital handwriting on FP2 Q5 garbles integral limits and pi/6 vs 2pi/3",
+        "T08_FP2_Q8": "Cursive complex Mobius fractions partially garbled without multimodal VLM",
+        "T09_GRAPH_CURVE": "Spline calculus: concave_down=True (y''=-2.33), roots=[1.0, 5.01] (B1=True), vertex=(3.05,3.97) (A1=True), y_int=-3.00 vs exp=-5.0 (A1=False)",
+        "T10_MATCHING_LINES": "Template-diff + Zhang-Suen skeleton + tangent tracker: traced={'L0': 'R2', 'L1': 'R0', 'L2': 'R1', 'L3': 'R1'} vs gt={'L0': 'R2', 'L1': 'R0', 'L2': 'R3', 'L3': 'R1'}"
+      },
+      "total_time_s": 130.38664316455834
+    }
+  }
+}

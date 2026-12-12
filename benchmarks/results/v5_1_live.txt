@@ -1,0 +1,276 @@
+[deepseek-flash (OnDeviceHybridVLM+Mod2)] (1/10) Marking T01_FP1_Q1 (deepseek:deepseek-flash, on_device_hybrid_vlm)...
+[2026-12-11T07:36:46+00:00] [INFO] Metal init unavailable for qwen3-vl-2b (llama-server exited with code -11); retrying with AMX CPU fallback...
+[2026-12-11T07:36:50+00:00] [INFO] Started local VLM qwen3-vl-2b on 127.0.0.1:52934 (AMX CPU fallback)
+[2026-12-11T07:38:02+00:00] [INFO] On-Device Hybrid OCR completed in 79.89s (2 local VLM call(s), 0 OpenCV signal(s), 1 sub-question(s), 0 cloud images).
+[2026-12-11T07:38:02+00:00] [INFO] DeepSeek (deepseek:deepseek-flash): Separating printed questions from student answers (1 page(s))...
+[2026-12-11T07:38:03+00:00] [INFO] Layered OCR+LLM Line Classifier analyzed 1 page(s): locked 4 printed line(s), routed 1 student answer group(s).
+[2026-12-11T07:38:03+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) [high]: Pass 1 Examiner grading Q1 (1/1, ~4421 tokens)...
+[2026-12-11T07:38:11+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) finished Pass 1 Q1 in 8.0s (1958 chars).
+[deepseek-flash (OnDeviceHybridVLM+Mod2)] (2/10) Marking T02_FP1_Q3 (deepseek:deepseek-flash, on_device_hybrid_vlm)...
+[2026-12-11T07:40:12+00:00] [WARNING] On-device Offline VLM OCR (qwen3-vl-2b) fallback to Ensemble OCR: timed out
+[2026-12-11T07:42:15+00:00] [WARNING] On-device Offline VLM OCR (qwen3-vl-2b) fallback to Ensemble OCR: timed out
+[2026-12-11T07:52:10+00:00] [INFO] On-Device Hybrid OCR completed in 225.99s (2 local VLM call(s), 0 OpenCV signal(s), 2 sub-question(s), 0 cloud images).
+[2026-12-11T07:52:10+00:00] [INFO] DeepSeek (deepseek:deepseek-flash): Verifying answer belonging across all questions (2 segments)...
+[2026-12-11T07:52:10+00:00] [WARNING] Holistic answer-belonging router skipped after non-fatal error: API request failed (https://api.deepseek.com/v1/chat/completions): ConnectionError
+[2026-12-11T07:52:10+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) [high]: Pass 1 Examiner grading Q3(A), 3(B) (1/1, ~5518 tokens)...
+[2026-12-11T07:52:10+00:00] [WARNING] DeepSeek (deepseek:deepseek-flash) batch Q3(A), 3(B) hit error (API request failed (https://api.deepseek.com/v1/chat/completions): ConnectionError); retrying one question at a time...
+[2026-12-11T07:52:10+00:00] [WARNING] Split recovery fallback for Q3(A): API request failed (https://api.deepseek.com/v1/chat/completions): ConnectionError
+[2026-12-11T07:52:10+00:00] [WARNING] Split recovery fallback for Q3(B): API request failed (https://api.deepseek.com/v1/chat/completions): ConnectionError
+[2026-12-11T07:52:10+00:00] [ERROR] DeepSeek (deepseek:deepseek-flash) error on Q3(A), 3(B): API request failed (https://api.deepseek.com/v1/chat/completions): ConnectionError
+[deepseek-flash (OnDeviceHybridVLM+Mod2)] (3/10) Marking T03_FP1_Q4 (deepseek:deepseek-flash, on_device_hybrid_vlm)...
+[2026-12-11T08:34:46+00:00] [INFO] On-Device Hybrid OCR completed in 144.32s (2 local VLM call(s), 2 OpenCV signal(s), 2 sub-question(s), 0 cloud images).
+[2026-12-11T08:34:46+00:00] [INFO] DeepSeek (deepseek:deepseek-flash): Verifying answer belonging across all questions (2 segments)...
+[2026-12-11T08:34:50+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) [high]: Pass 1 Examiner grading Q4(I), 4(II) (1/1, ~6130 tokens)...
+<string>:1: SyntaxWarning: 'ellipsis' object is not subscriptable; perhaps you missed a comma?
+[2026-12-11T08:35:25+00:00] [WARNING] DeepSeek (deepseek:deepseek-flash) batch Q4(I), 4(II) hit error ('list' object has no attribute 'has'); retrying one question at a time...
+[2026-12-11T08:36:30+00:00] [WARNING] Senior Moderator pass skipped after non-fatal error: 'list' object has no attribute 'has'
+[deepseek-flash (OnDeviceHybridVLM+Mod2)] (4/10) Marking T04_FP1_Q6 (deepseek:deepseek-flash, on_device_hybrid_vlm)...
+[2026-12-11T08:41:01+00:00] [INFO] On-Device Hybrid OCR completed in 252.27s (5 local VLM call(s), 1 OpenCV signal(s), 3 sub-question(s), 0 cloud images).
+[2026-12-11T08:41:01+00:00] [INFO] DeepSeek (deepseek:deepseek-flash): Verifying answer belonging across all questions (3 segments)...
+[2026-12-11T08:41:16+00:00] [INFO] Holistic Answer Router verified 3 segments: rerouted 2 misplaced/shared segment(s), evicted 0 prompt-only segment(s).
+[2026-12-11T08:41:16+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) [high]: Pass 1 Examiner grading Q6(A), 6(B), 6(C), 6(D) (1/1, ~8526 tokens)...
+[2026-12-11T08:41:24+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) finished Pass 1 Q6(A), 6(B), 6(C), 6(D) in 8.4s (4485 chars).
+[deepseek-flash (OnDeviceHybridVLM+Mod2)] (5/10) Marking T05_FP1_Q8 (deepseek:deepseek-flash, on_device_hybrid_vlm)...
+[2026-12-11T08:43:55+00:00] [INFO] On-Device Hybrid OCR completed in 116.71s (3 local VLM call(s), 0 OpenCV signal(s), 3 sub-question(s), 0 cloud images).
+[2026-12-11T08:43:55+00:00] [INFO] DeepSeek (deepseek:deepseek-flash): Verifying answer belonging across all questions (3 segments)...
+[2026-12-11T08:44:02+00:00] [INFO] Holistic Answer Router verified 3 segments: rerouted 3 misplaced/shared segment(s), evicted 0 prompt-only segment(s).
+[2026-12-11T08:44:03+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) [high]: Pass 1 Examiner grading Q8(A), 8(B), 8(C) (1/1, ~7098 tokens)...
+[2026-12-11T08:44:40+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) finished Pass 1 Q8(A), 8(B), 8(C) in 36.9s (4481 chars).
+[deepseek-flash (OnDeviceHybridVLM+Mod2)] (6/10) Marking T06_FP1_Q9 (deepseek:deepseek-flash, on_device_hybrid_vlm)...
+[2026-12-11T08:46:19+00:00] [INFO] On-Device Hybrid OCR completed in 49.41s (2 local VLM call(s), 0 OpenCV signal(s), 1 sub-question(s), 0 cloud images).
+[2026-12-11T08:46:19+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) [high]: Pass 1 Examiner grading Q9 (1/1, ~5220 tokens)...
+[2026-12-11T08:46:44+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) finished Pass 1 Q9 in 24.4s (2351 chars).
+[2026-12-11T08:46:56+00:00] [WARNING] Senior Moderator pass skipped after non-fatal error: 'function' object has no attribute 'has'
+[deepseek-flash (OnDeviceHybridVLM+Mod2)] (7/10) Marking T07_FP2_Q5 (deepseek:deepseek-flash, on_device_hybrid_vlm)...
+[2026-12-11T08:47:46+00:00] [INFO] On-Device Hybrid OCR completed in 44.51s (2 local VLM call(s), 2 OpenCV signal(s), 2 sub-question(s), 0 cloud images).
+[2026-12-11T08:47:46+00:00] [INFO] DeepSeek (deepseek:deepseek-flash): Verifying answer belonging across all questions (2 segments)...
+[2026-12-11T08:47:58+00:00] [INFO] Holistic Answer Router verified 2 segments: rerouted 1 misplaced/shared segment(s), evicted 0 prompt-only segment(s).
+[2026-12-11T08:47:58+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) [high]: Pass 1 Examiner grading Q5(A), 5(B) (1/1, ~6707 tokens)...
+[2026-12-11T08:48:07+00:00] [WARNING] DeepSeek (deepseek:deepseek-flash) batch Q5(A), 5(B) hit error ('str' object has no attribute 'has'); retrying one question at a time...
+[2026-12-11T08:48:50+00:00] [WARNING] Senior Moderator pass skipped after non-fatal error: 'list' object has no attribute 'has'
+[deepseek-flash (OnDeviceHybridVLM+Mod2)] (8/10) Marking T08_FP2_Q8 (deepseek:deepseek-flash, on_device_hybrid_vlm)...
+[2026-12-11T08:50:25+00:00] [INFO] On-Device Hybrid OCR completed in 90.06s (3 local VLM call(s), 1 OpenCV signal(s), 2 sub-question(s), 0 cloud images).
+[2026-12-11T08:50:25+00:00] [INFO] DeepSeek (deepseek:deepseek-flash): Verifying answer belonging across all questions (2 segments)...
+[2026-12-11T08:50:28+00:00] [INFO] Holistic Answer Router verified 2 segments: rerouted 2 misplaced/shared segment(s), evicted 0 prompt-only segment(s).
+[2026-12-11T08:50:28+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) [high]: Pass 1 Examiner grading Q8(A), 8(B), 8(C) (1/1, ~7310 tokens)...
+[2026-12-11T08:50:42+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) finished Pass 1 Q8(A), 8(B), 8(C) in 14.1s (3876 chars).
+[2026-12-11T08:50:55+00:00] [WARNING] Senior Moderator pass skipped after non-fatal error: SympifyError: "cannot sympify object of type <class 'gradeforge.symbolic_verifier.CanonicalInequalitySet'>"
+[deepseek-flash (OnDeviceHybridVLM+Mod2)] (9/10) Marking T09_GRAPH_CURVE (deepseek:deepseek-flash, on_device_hybrid_vlm)...
+[2026-12-11T08:51:28+00:00] [INFO] On-Device Hybrid OCR completed in 27.70s (2 local VLM call(s), 2 OpenCV signal(s), 1 sub-question(s), 0 cloud images).
+[2026-12-11T08:51:28+00:00] [INFO] DeepSeek (deepseek:deepseek-flash): Separating printed questions from student answers (1 page(s))...
+[2026-12-11T08:51:29+00:00] [INFO] Layered OCR+LLM Line Classifier analyzed 1 page(s): locked 1 printed line(s), routed 1 student answer group(s).
+[2026-12-11T08:51:29+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) [high]: Pass 1 Examiner grading Q1 (1/1, ~4319 tokens)...
+<string>:1: SyntaxWarning: 'list' object is not callable; perhaps you missed a comma?
+<string>:1: SyntaxWarning: 'list' object is not callable; perhaps you missed a comma?
+<string>:1: SyntaxWarning: 'list' object is not callable; perhaps you missed a comma?
+[2026-12-11T08:51:34+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) finished Pass 1 Q1 in 5.4s (2062 chars).
+<string>:1: SyntaxWarning: 'list' object is not callable; perhaps you missed a comma?
+<string>:1: SyntaxWarning: 'list' object is not callable; perhaps you missed a comma?
+<string>:1: SyntaxWarning: 'list' object is not callable; perhaps you missed a comma?
+[deepseek-flash (OnDeviceHybridVLM+Mod2)] (10/10) Marking T10_MATCHING_LINES (deepseek:deepseek-flash, on_device_hybrid_vlm)...
+[2026-12-11T08:52:14+00:00] [INFO] On-Device Hybrid OCR completed in 24.35s (2 local VLM call(s), 0 OpenCV signal(s), 1 sub-question(s), 0 cloud images).
+[2026-12-11T08:52:14+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) [high]: Pass 1 Examiner grading Q1 (1/1, ~4464 tokens)...
+[2026-12-11T08:52:19+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) finished Pass 1 Q1 in 5.2s (2368 chars).
+[deepseek-flash (OnDeviceMultiOCR+CV+Mod2)] (1/10) Marking T01_FP1_Q1 (deepseek:deepseek-flash, on_device_ensemble_cv)...
+[2026-12-11T08:52:29+00:00] [INFO] On-Device Hybrid OCR completed in 1.13s (0 local VLM call(s), 0 OpenCV signal(s), 1 sub-question(s), 0 cloud images).
+[2026-12-11T08:52:29+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) [high]: Pass 1 Examiner grading Q1 (1/1, ~4338 tokens)...
+[2026-12-11T08:53:15+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) finished Pass 1 Q1 in 46.6s (2397 chars).
+[deepseek-flash (OnDeviceMultiOCR+CV+Mod2)] (2/10) Marking T02_FP1_Q3 (deepseek:deepseek-flash, on_device_ensemble_cv)...
+[2026-12-11T08:53:36+00:00] [INFO] On-Device Hybrid OCR completed in 1.98s (0 local VLM call(s), 0 OpenCV signal(s), 2 sub-question(s), 0 cloud images).
+[2026-12-11T08:53:36+00:00] [INFO] DeepSeek (deepseek:deepseek-flash): Verifying answer belonging across all questions (2 segments)...
+[2026-12-11T08:53:38+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) [high]: Pass 1 Examiner grading Q3(A), 3(B) (1/1, ~5697 tokens)...
+[2026-12-11T08:53:42+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) finished Pass 1 Q3(A), 3(B) in 4.0s (4016 chars).
+[deepseek-flash (OnDeviceMultiOCR+CV+Mod2)] (3/10) Marking T03_FP1_Q4 (deepseek:deepseek-flash, on_device_ensemble_cv)...
+[2026-12-11T08:53:54+00:00] [INFO] On-Device Hybrid OCR completed in 1.27s (0 local VLM call(s), 2 OpenCV signal(s), 2 sub-question(s), 0 cloud images).
+[2026-12-11T08:53:54+00:00] [INFO] DeepSeek (deepseek:deepseek-flash): Verifying answer belonging across all questions (2 segments)...
+[2026-12-11T08:53:57+00:00] [INFO] Holistic Answer Router verified 2 segments: rerouted 1 misplaced/shared segment(s), evicted 0 prompt-only segment(s).
+[2026-12-11T08:53:57+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) [high]: Pass 1 Examiner grading Q4(I), 4(II) (1/1, ~6049 tokens)...
+[2026-12-11T08:54:08+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) finished Pass 1 Q4(I), 4(II) in 10.4s (2859 chars).
+[2026-12-11T08:54:19+00:00] [WARNING] Senior Moderator pass skipped after non-fatal error: 'list' object has no attribute 'has'
+[deepseek-flash (OnDeviceMultiOCR+CV+Mod2)] (4/10) Marking T04_FP1_Q6 (deepseek:deepseek-flash, on_device_ensemble_cv)...
+[2026-12-11T08:54:32+00:00] [INFO] On-Device Hybrid OCR completed in 3.28s (0 local VLM call(s), 1 OpenCV signal(s), 4 sub-question(s), 0 cloud images).
+[2026-12-11T08:54:32+00:00] [INFO] DeepSeek (deepseek:deepseek-flash): Verifying answer belonging across all questions (4 segments)...
+[2026-12-11T08:54:36+00:00] [INFO] Holistic Answer Router verified 4 segments: rerouted 3 misplaced/shared segment(s), evicted 0 prompt-only segment(s).
+[2026-12-11T08:54:36+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) [high]: Pass 1 Examiner grading Q6(A), 6(B), 6(C), 6(D) (1/1, ~7089 tokens)...
+[2026-12-11T08:55:15+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) finished Pass 1 Q6(A), 6(B), 6(C), 6(D) in 38.8s (4206 chars).
+[2026-12-11T08:56:10+00:00] [WARNING] Senior Moderator pass skipped after non-fatal error: 'list' object has no attribute 'has'
+[deepseek-flash (OnDeviceMultiOCR+CV+Mod2)] (5/10) Marking T05_FP1_Q8 (deepseek:deepseek-flash, on_device_ensemble_cv)...
+[2026-12-11T08:56:21+00:00] [INFO] On-Device Hybrid OCR completed in 2.39s (0 local VLM call(s), 0 OpenCV signal(s), 3 sub-question(s), 0 cloud images).
+[2026-12-11T08:56:21+00:00] [INFO] DeepSeek (deepseek:deepseek-flash): Verifying answer belonging across all questions (3 segments)...
+[2026-12-11T08:56:28+00:00] [INFO] Holistic Answer Router verified 3 segments: rerouted 2 misplaced/shared segment(s), evicted 0 prompt-only segment(s).
+[2026-12-11T08:56:29+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) [high]: Pass 1 Examiner grading Q8(A), 8(B), 8(C) (1/1, ~6355 tokens)...
+[2026-12-11T08:56:40+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) finished Pass 1 Q8(A), 8(B), 8(C) in 10.9s (4616 chars).
+[deepseek-flash (OnDeviceMultiOCR+CV+Mod2)] (6/10) Marking T06_FP1_Q9 (deepseek:deepseek-flash, on_device_ensemble_cv)...
+[2026-12-11T08:57:29+00:00] [INFO] On-Device Hybrid OCR completed in 0.62s (0 local VLM call(s), 0 OpenCV signal(s), 1 sub-question(s), 0 cloud images).
+[2026-12-11T08:57:29+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) [high]: Pass 1 Examiner grading Q9 (1/1, ~4897 tokens)...
+[2026-12-11T08:57:38+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) finished Pass 1 Q9 in 8.0s (3381 chars).
+[deepseek-flash (OnDeviceMultiOCR+CV+Mod2)] (7/10) Marking T07_FP2_Q5 (deepseek:deepseek-flash, on_device_ensemble_cv)...
+[2026-12-11T08:57:57+00:00] [INFO] On-Device Hybrid OCR completed in 5.39s (0 local VLM call(s), 2 OpenCV signal(s), 2 sub-question(s), 0 cloud images).
+[2026-12-11T08:57:57+00:00] [INFO] DeepSeek (deepseek:deepseek-flash): Verifying answer belonging across all questions (2 segments)...
+[2026-12-11T08:58:00+00:00] [INFO] Holistic Answer Router verified 2 segments: rerouted 1 misplaced/shared segment(s), evicted 0 prompt-only segment(s).
+[2026-12-11T08:58:00+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) [high]: Pass 1 Examiner grading Q5(A), 5(B) (1/1, ~6333 tokens)...
+[2026-12-11T08:58:17+00:00] [WARNING] DeepSeek (deepseek:deepseek-flash) batch Q5(A), 5(B) hit error ('list' object has no attribute 'has'); retrying one question at a time...
+[2026-12-11T08:58:24+00:00] [WARNING] Split recovery fallback for Q5(A): 'str' object has no attribute 'has'
+[2026-12-11T08:58:47+00:00] [WARNING] Senior Moderator pass skipped after non-fatal error: 'list' object has no attribute 'has'
+[deepseek-flash (OnDeviceMultiOCR+CV+Mod2)] (8/10) Marking T08_FP2_Q8 (deepseek:deepseek-flash, on_device_ensemble_cv)...
+[2026-12-11T08:58:54+00:00] [INFO] On-Device Hybrid OCR completed in 2.62s (0 local VLM call(s), 1 OpenCV signal(s), 3 sub-question(s), 0 cloud images).
+[2026-12-11T08:58:54+00:00] [INFO] DeepSeek (deepseek:deepseek-flash): Verifying answer belonging across all questions (3 segments)...
+[2026-12-11T08:59:12+00:00] [INFO] Holistic Answer Router verified 3 segments: rerouted 1 misplaced/shared segment(s), evicted 0 prompt-only segment(s).
+[2026-12-11T08:59:12+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) [high]: Pass 1 Examiner grading Q8(A), 8(B), 8(C) (1/1, ~6744 tokens)...
+[2026-12-11T08:59:22+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) finished Pass 1 Q8(A), 8(B), 8(C) in 10.2s (3743 chars).
+[2026-12-11T08:59:45+00:00] [WARNING] Senior Moderator pass skipped after non-fatal error: 'list' object has no attribute 'has'
+[deepseek-flash (OnDeviceMultiOCR+CV+Mod2)] (9/10) Marking T09_GRAPH_CURVE (deepseek:deepseek-flash, on_device_ensemble_cv)...
+[2026-12-11T08:59:51+00:00] [INFO] On-Device Hybrid OCR completed in 0.97s (0 local VLM call(s), 2 OpenCV signal(s), 1 sub-question(s), 0 cloud images).
+[2026-12-11T08:59:51+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) [high]: Pass 1 Examiner grading Q1 (1/1, ~4375 tokens)...
+[2026-12-11T08:59:54+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) finished Pass 1 Q1 in 3.2s (1887 chars).
+<string>:1: SyntaxWarning: 'list' object is not callable; perhaps you missed a comma?
+[deepseek-flash (OnDeviceMultiOCR+CV+Mod2)] (10/10) Marking T10_MATCHING_LINES (deepseek:deepseek-flash, on_device_ensemble_cv)...
+[2026-12-11T09:00:07+00:00] [INFO] On-Device Hybrid OCR completed in 1.12s (0 local VLM call(s), 0 OpenCV signal(s), 1 sub-question(s), 0 cloud images).
+[2026-12-11T09:00:07+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) [high]: Pass 1 Examiner grading Q1 (1/1, ~4461 tokens)...
+[2026-12-11T09:00:09+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) finished Pass 1 Q1 in 2.5s (1917 chars).
+
+# Accuracy & Token-Savings Benchmark: GradeForge Human-Marked Ground Truth Suite v1
+
+| Setup | Model | OCR Mode | Q Exact % | Within ±1m | Q MAE | Mark-Pt Acc | Total (Pred / GT / Max) | Cloud In Tok | Cloud Imgs | Time (s) | Cost (USD) |
+| :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| deepseek-flash (OnDeviceHybridVLM+Mod2) | `deepseek:deepseek-flash` | `on_device_hybrid_vlm` | 38.9% | 50.0% | 1.94 | 50.7% | 21 / 56 / 71 | 132,756 | 0 | 1565.5s | $0.3148 |
+| deepseek-flash (OnDeviceMultiOCR+CV+Mod2) | `deepseek:deepseek-flash` | `on_device_ensemble_cv` | 45.0% | 45.0% | 2.00 | 48.7% | 22 / 62 / 78 | 112,775 | 0 | 470.5s | $0.2299 |
+
+## Per-Question Breakdown — deepseek-flash (OnDeviceHybridVLM+Mod2) (`deepseek:deepseek-flash` · `on_device_hybrid_vlm`)
+
+| Script | Question | Ground Truth | Predicted | Delta | Exact |
+| :--- | :--- | ---: | ---: | ---: | :---: |
+| `T01_FP1_Q1` | `Q1` | 3/4 | 3/4 | 0 | YES |
+| `T03_FP1_Q4` | `Q4(i)` | 4/4 | 4/4 | 0 | YES |
+| `T03_FP1_Q4` | `Q4(ii)` | 4/4 | 1/4 | -3 | NO |
+| `T04_FP1_Q6` | `Q6(a)` | 2/2 | 2/2 | 0 | YES |
+| `T04_FP1_Q6` | `Q6(b)` | 4/4 | 4/4 | 0 | YES |
+| `T04_FP1_Q6` | `Q6(c)` | 0/2 | 0/2 | 0 | YES |
+| `T04_FP1_Q6` | `Q6(d)` | 2/2 | 0/2 | -2 | NO |
+| `T05_FP1_Q8` | `Q8(a)` | 0/1 | 0/1 | 0 | YES |
+| `T05_FP1_Q8` | `Q8(b)` | 4/4 | 3/4 | -1 | NO |
+| `T05_FP1_Q8` | `Q8(c)` | 8/8 | 0/8 | -8 | NO |
+| `T06_FP1_Q9` | `Q9` | 4/5 | 2/5 | -2 | NO |
+| `T07_FP2_Q5` | `Q5(a)` | 4/4 | 0/4 | -4 | NO |
+| `T07_FP2_Q5` | `Q5(b)` | 5/6 | 0/6 | -5 | NO |
+| `T08_FP2_Q8` | `Q8(a)` | 3/3 | 0/3 | -3 | NO |
+| `T08_FP2_Q8` | `Q8(b)` | 3/5 | 0/5 | -3 | NO |
+| `T08_FP2_Q8` | `Q8(c)` | 0/5 | 0/5 | 0 | YES |
+| `T09_GRAPH_CURVE` | `Q1` | 3/4 | 2/4 | -1 | NO |
+| `T10_MATCHING_LINES` | `Q1` | 3/4 | 0/4 | -3 | NO |
+
+Errors: T02_FP1_Q3: DeepSeek (deepseek:deepseek-flash) failed while marking Q3(A), 3(B): API request failed (https://api.deepseek.com/v1/chat/completions): ConnectionError
+
+## Per-Question Breakdown — deepseek-flash (OnDeviceMultiOCR+CV+Mod2) (`deepseek:deepseek-flash` · `on_device_ensemble_cv`)
+
+| Script | Question | Ground Truth | Predicted | Delta | Exact |
+| :--- | :--- | ---: | ---: | ---: | :---: |
+| `T01_FP1_Q1` | `Q1` | 3/4 | 3/4 | 0 | YES |
+| `T02_FP1_Q3` | `Q3(a)` | 4/4 | 0/4 | -4 | NO |
+| `T02_FP1_Q3` | `Q3(b)` | 2/3 | 0/3 | -2 | NO |
+| `T03_FP1_Q4` | `Q4(i)` | 4/4 | 4/4 | 0 | YES |
+| `T03_FP1_Q4` | `Q4(ii)` | 4/4 | 0/4 | -4 | NO |
+| `T04_FP1_Q6` | `Q6(a)` | 2/2 | 2/2 | 0 | YES |
+| `T04_FP1_Q6` | `Q6(b)` | 4/4 | 4/4 | 0 | YES |
+| `T04_FP1_Q6` | `Q6(c)` | 0/2 | 0/2 | 0 | YES |
+| `T04_FP1_Q6` | `Q6(d)` | 2/2 | 0/2 | -2 | NO |
+| `T05_FP1_Q8` | `Q8(a)` | 0/1 | 0/1 | 0 | YES |
+| `T05_FP1_Q8` | `Q8(b)[deepseek-flash (CloudImages+Mod2)] (8/10) Marking T08_FP2_Q8 (deepseek:deepseek-flash, cloud_multimodal)...
+[2026-12-11T09:01:03+00:00] [INFO] Multimodal handwriting OCR transcribed 2 sub-question(s) across 1 ink page(s) (0 failed batch(es)) in 31.1s.
+[2026-12-11T09:01:03+00:00] [INFO] DeepSeek (deepseek:deepseek-flash): Verifying answer belonging across all questions (2 segments)...
+[2026-12-11T09:01:18+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) [high]: Pass 1 Examiner grading Q8(A), 8(B), 8(C) (1/1, ~6151 tokens)...
+[2026-12-11T09:02:31+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) finished Pass 1 Q8(A), 8(B), 8(C) in 72.2s (5316 chars).
+[deepseek-flash (CloudImages+Mod2)] (9/10) Marking T09_GRAPH_CURVE (deepseek:deepseek-flash, cloud_multimodal)...
+[2026-12-11T09:03:49+00:00] [INFO] Multimodal handwriting OCR transcribed 1 sub-question(s) across 2 ink page(s) (0 failed batch(es)) in 3.7s.
+[2026-12-11T09:03:49+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) [high]: Pass 1 Examiner grading Q1 (1/1, ~4895 tokens)...
+[2026-12-11T09:03:56+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) finished Pass 1 Q1 in 6.2s (2954 chars).
+[deepseek-flash (CloudImages+Mod2)] (10/10) Marking T10_MATCHING_LINES (deepseek:deepseek-flash, cloud_multimodal)...
+[2026-12-11T09:05:26+00:00] [INFO] Multimodal handwriting OCR transcribed 1 sub-question(s) across 2 ink page(s) (0 failed batch(es)) in 79.0s.
+[2026-12-11T09:05:26+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) [high]: Pass 1 Examiner grading Q1 (1/1, ~4624 tokens)...
+[2026-12-11T09:06:19+00:00] [INFO] DeepSeek (deepseek:deepseek-flash) finished Pass 1 Q1 in 53.0s (3047 chars).
+
+# Accuracy & Token-Savings Benchmark: GradeForge Human-Marked Ground Truth Suite v1
+
+| Setup | Model | OCR Mode | Q Exact % | Within ±1m | Q MAE | Mark-Pt Acc | Total (Pred / GT / Max) | Cloud In Tok | Cloud Imgs | Time (s) | Cost (USD) |
+| :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| deepseek-flash (OnDeviceHybridVLM+Mod2) | `deepseek:deepseek-flash` | `on_device_hybrid_vlm` | 35.0% | 45.0% | 2.00 | 48.7% | 22 / 62 / 78 | 113,254 | 0 | 1552.5s | $0.1869 |
+| deepseek-flash (OnDeviceMultiOCR+CV+Mod2) | `deepseek:deepseek-flash` | `on_device_ensemble_cv` | 40.0% | 40.0% | 2.10 | 46.2% | 20 / 62 / 78 | 134,331 | 0 | 475.7s | $0.1544 |
+| deepseek-flash (CloudImages+Mod2) | `deepseek:deepseek-flash` | `cloud_multimodal` | 65.0% | 80.0% | 0.70 | 82.0% | 52 / 62 / 78 | 230,700 | 13 | 1053.0s | $0.4075 |
+
+## Per-Question Breakdown — deepseek-flash (OnDeviceHybridVLM+Mod2) (`deepseek:deepseek-flash` · `on_device_hybrid_vlm`)
+
+| Script | Question | Ground Truth | Predicted | Delta | Exact |
+| :--- | :--- | ---: | ---: | ---: | :---: |
+| `T01_FP1_Q1` | `Q1` | 3/4 | 3/4 | 0 | YES |
+| `T02_FP1_Q3` | `Q3(a)` | 4/4 | 0/4 | -4 | NO |
+| `T02_FP1_Q3` | `Q3(b)` | 2/3 | 0/3 | -2 | NO |
+| `T03_FP1_Q4` | `Q4(i)` | 4/4 | 4/4 | 0 | YES |
+| `T03_FP1_Q4` | `Q4(ii)` | 4/4 | 2/4 | -2 | NO |
+| `T04_FP1_Q6` | `Q6(a)` | 2/2 | 2/2 | 0 | YES |
+| `T04_FP1_Q6` | `Q6(b)` | 4/4 | 4/4 | 0 | YES |
+| `T04_FP1_Q6` | `Q6(c)` | 0/2 | 0/2 | 0 | YES |
+| `T04_FP1_Q6` | `Q6(d)` | 2/2 | 1/2 | -1 | NO |
+| `T05_FP1_Q8` | `Q8(a)` | 0/1 | 0/1 | 0 | YES |
+| `T05_FP1_Q8` | `Q8(b)` | 4/4 | 1/4 | -3 | NO |
+| `T05_FP1_Q8` | `Q8(c)` | 8/8 | 1/8 | -7 | NO |
+| `T06_FP1_Q9` | `Q9` | 4/5 | 2/5 | -2 | NO |
+| `T07_FP2_Q5` | `Q5(a)` | 4/4 | 0/4 | -4 | NO |
+| `T07_FP2_Q5` | `Q5(b)` | 5/6 | 0/6 | -5 | NO |
+| `T08_FP2_Q8` | `Q8(a)` | 3/3 | 0/3 | -3 | NO |
+| `T08_FP2_Q8` | `Q8(b)` | 3/5 | 0/5 | -3 | NO |
+| `T08_FP2_Q8` | `Q8(c)` | 0/5 | 0/5 | 0 | YES |
+| `T09_GRAPH_CURVE` | `Q1` | 3/4 | 2/4 | -1 | NO |
+| `T10_MATCHING_LINES` | `Q1` | 3/4 | 0/4 | -3 | NO |
+
+## Per-Question Breakdown — deepseek-flash (OnDeviceMultiOCR+CV+Mod2) (`deepseek:deepseek-flash` · `on_device_ensemble_cv`)
+
+| Script | Question | Ground Truth | Predicted | Delta | Exact |
+| :--- | :--- | ---: | ---: | ---: | :---: |
+| `T01_FP1_Q1` | `Q1` | 3/4 | 3/4 | 0 | YES |
+| `T02_FP1_Q3` | `Q3(a)` | 4/4 | 0/4 | -4 | NO |
+| `T02_FP1_Q3` | `Q3(b)` | 2/3 | 0/3 | -2 | NO |
+| `T03_FP1_Q4` | `Q4(i)` | 4/4 | 4/4 | 0 | YES |
+| `T03_FP1_Q4` | `Q4(ii)` | 4/4 | 0/4 | -4 | NO |
+| `T04_FP1_Q6` | `Q6(a)` | 2/2 | 0/2 | -2 | NO |
+| `T04_FP1_Q6` | `Q6(b)` | 4/4 | 4/4 | 0 | YES |
+| `T04_FP1_Q6` | `Q6(c)` | 0/2 | 0/2 | 0 | YES |
+| `T04_FP1_Q6` | `Q6(d)` | 2/2 | 0/2 | -2 | NO |
+| `T05_FP1_Q8` | `Q8(a)` | 0/1 | 0/1 | 0 | YES |
+| `T05_FP1_Q8` | `Q8(b)` | 4/4 | 4/4 | 0 | YES |
+| `T05_FP1_Q8` | `Q8(c)` | 8/8 | 0/8 | -8 | NO |
+| `T06_FP1_Q9` | `Q9` | 4/5 | 2/5 | -2 | NO |
+| `T07_FP2_Q5` | `Q5(a)` | 4/4 | 0/4 | -4 | NO |
+| `T07_FP2_Q5` | `Q5(b)` | 5/6 | 0/6 | -5 | NO |
+| `T08_FP2_Q8` | `Q8(a)` | 3/3 | 0/3 | -3 | NO |
+| `T08_FP2_Q8` | `Q8(b)` | 3/5 | 0/5 | -3 | NO |
+| `T08_FP2_Q8` | `Q8(c)` | 0/5 | 0/5 | 0 | YES |
+| `T09_GRAPH_CURVE` | `Q1` | 3/4 | 3/4 | 0 | YES |
+| `T10_MATCHING_LINES` | `Q1` | 3/4 | 0/4 | -3 | NO |
+
+## Per-Question Breakdown — deepseek-flash (CloudImages+Mod2) (`deepseek:deepseek-flash` · `cloud_multimodal`)
+
+| Script | Question | Ground Truth | Predicted | Delta | Exact |
+| :--- | :--- | ---: | ---: | ---: | :---: |
+| `T01_FP1_Q1` | `Q1` | 3/4 | 0/4 | -3 | NO |
+| `T02_FP1_Q3` | `Q3(a)` | 4/4 | 4/4 | 0 | YES |
+| `T02_FP1_Q3` | `Q3(b)` | 2/3 | 3/3 | +1 | NO |
+| `T03_FP1_Q4` | `Q4(i)` | 4/4 | 4/4 | 0 | YES |
+| `T03_FP1_Q4` | `Q4(ii)` | 4/4 | 1/4 | -3 | NO |
+| `T04_FP1_Q6` | `Q6(a)` | 2/2 | 2/2 | 0 | YES |
+| `T04_FP1_Q6` | `Q6(b)` | 4/4 | 4/4 | 0 | YES |
+| `T04_FP1_Q6` | `Q6(c)` | 0/2 | 0/2 | 0 | YES |
+| `T04_FP1_Q6` | `Q6(d)` | 2/2 | 2/2 | 0 | YES |
+| `T05_FP1_Q8` | `Q8(a)` | 0/1 | 0/1 | 0 | YES |
+| `T05_FP1_Q8` | `Q8(b)` | 4/4 | 4/4 | 0 | YES |
+| `T05_FP1_Q8` | `Q8(c)` | 8/8 | 8/8 | 0 | YES |
+| `T06_FP1_Q9` | `Q9` | 4/5 | 3/5 | -1 | NO |
+| `T07_FP2_Q5` | `Q5(a)` | 4/4 | 4/4 | 0 | YES |
+| `T07_FP2_Q5` | `Q5(b)` | 5/6 | 2/6 | -3 | NO |
+| `T08_FP2_Q8` | `Q8(a)` | 3/3 | 3/3 | 0 | YES |
+| `T08_FP2_Q8` | `Q8(b)` | 3/5 | 3/5 | 0 | YES |
+| `T08_FP2_Q8` | `Q8(c)` | 0/5 | 0/5 | 0 | YES |
+| `T09_GRAPH_CURVE` | `Q1` | 3/4 | 4/4 | +1 | NO |
+| `T10_MATCHING_LINES` | `Q1` | 3/4 | 1/4 | -2 | NO |
+
+Saved JSON benchmark report -> /Users/stevensuper/Desktop/Grade-forge--ai-paper-marking-tool-main/benchmarks/results/v5_1_on_device_hybrid_benchmark.json
+Saved Markdown benchmark table -> /Users/stevensuper/Desktop/Grade-forge--ai-paper-marking-tool-main/benchmarks/results/v5_1_on_device_hybrid_benchmark.md
