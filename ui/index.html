@@ -1,0 +1,1039 @@
+<!doctype html>
+<!-- GradeForge v5.2.0 | v4.0 Local-First Hybrid Engine | Always-On Local Hybrid Vision Layer -->
+<html lang="en" data-theme="light" data-platform="macos">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GradeForge</title>
+  <link rel="icon" type="image/png" href="/assets/sf/brand-mark.png">
+  <link rel="stylesheet" href="/vendor/katex.min.css">
+  <link rel="stylesheet" href="/styles/base.css">
+  <link rel="stylesheet" href="/styles/workbench.css">
+  <script>
+    (function () {
+      try {
+        var r = document.documentElement;
+        var p = JSON.parse(localStorage.getItem("gradeforgeUserPrefs") || "{}");
+        var s = localStorage.getItem("gradeforgeClassicTheme");
+        var m = (p && p.themeMode) || ((s === "dark" || s === "light") ? s : "auto");
+        var d = (m === "dark") ? true : ((m === "light") ? false : Boolean(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches));
+        r.setAttribute("data-theme", d ? "dark" : "light");
+        r.setAttribute("data-accent", (p && p.accent) || "blue");
+        r.setAttribute("data-ui-scale", (p && p.uiScale) || "default");
+        r.setAttribute("data-highlight-intensity", (p && p.highlightIntensity) || "balanced");
+        if (p && p.reduceMotion) r.setAttribute("data-reduce-motion", "true");
+      } catch (_e) {}
+    })();
+  </script>
+</head>
+<body data-active-tab="mark">
+  <div class="app-boot-splash" id="appBootSplash" aria-live="polite">
+    <div class="boot-splash-inner">
+      <div class="swing-bar-track" aria-hidden="true">
+        <div class="swing-bar-fill"></div>
+      </div>
+      <p class="boot-splash-sub" id="bootSplashStage" data-i18n="bootInitializing">Initializing local marking workspace…</p>
+    </div>
+  </div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left-spacer" aria-hidden="true"></div>
+
+      <nav class="top-tabs" role="tablist" data-i18n-aria-label="navSectionsAria" aria-label="GradeForge Sections">
+        <button class="tab active" data-tab="mark" type="button">
+          <span class="sf-icon sf-checklist" aria-hidden="true"></span>
+          <span data-i18n="tabMark">Workbench</span>
+        </button>
+        <button class="tab" data-tab="batch" type="button">
+          <span class="sf-icon sf-stack" aria-hidden="true"></span>
+          <span data-i18n="tabBatch">Batch</span>
+        </button>
+        <button class="tab" data-tab="history" id="historyTabBtn" type="button">
+          <span class="sf-icon sf-history" aria-hidden="true"></span>
+          <span data-i18n="tabHistory">History</span>
+          <span class="tab-badge" id="historyCountBadge" hidden>0</span>
+        </button>
+        <div class="top-more-wrap" id="topMoreWrap">
+          <button class="tab-more-trigger" id="topMoreMenuBtn" type="button" aria-haspopup="menu" aria-expanded="false" data-i18n-aria-label="moreSections" data-i18n-title="moreSections" aria-label="More Sections" title="More"><span class="sf-icon sf-ellipsis" aria-hidden="true"></span></button>
+          <div class="top-more-popover" id="topMorePopover" role="menu" hidden>
+            <button class="tab" id="moreOpenSettingsBtn" role="menuitem" type="button">
+              <span class="sf-icon sf-gearshape" aria-hidden="true"></span>
+              <span data-i18n="settingsTitle">Settings…</span>
+            </button>
+            <button class="tab" id="moreOpenTutorialBtn" role="menuitem" type="button">
+              <span class="sf-icon sf-sparkles" aria-hidden="true"></span>
+              <span data-i18n="welcomeGuideMenu">Welcome Guide…</span>
+            </button>
+            <div class="top-more-divider" aria-hidden="true"></div>
+            <button class="tab" data-tab="api" role="menuitem" type="button">
+              <span class="sf-icon sf-cpu" aria-hidden="true"></span>
+              <span data-i18n="tabApi">API &amp; Engine</span>
+            </button>
+            <button class="tab" data-tab="heuristics" role="menuitem" type="button">
+              <span class="sf-icon sf-book" aria-hidden="true"></span>
+              <span data-i18n="tabHeuristics">Rules</span>
+            </button>
+            <button class="tab" data-tab="feedback" role="menuitem" type="button">
+              <span class="sf-icon sf-bubble-check" aria-hidden="true"></span>
+              <span data-i18n="tabFeedback">Feedback</span>
+            </button>
+            <button class="tab" data-tab="logs" role="menuitem" type="button">
+              <span class="sf-icon sf-terminal" aria-hidden="true"></span>
+              <span data-i18n="tabLogs">System</span>
+            </button>
+          </div>
+        </div>
+      </nav>
+
+      <div class="topbar-right">
+        <div id="statusStrip" class="sr-only"></div>
+        <div class="top-model-pill" hidden title="Active Marking Model">
+          <span class="dot ok" id="statusModelDot" aria-hidden="true"></span>
+          <select id="topModelSelect" data-i18n-aria-label="quickEngineAria" aria-label="Quick Marking Engine">
+            <option value="deepseek:deepseek-flash" selected>Hybrid + DeepSeek 4.1 Flash</option>
+            <option value="deepseek:deepseek-v4-pro">Hybrid + DeepSeek V4 Pro</option>
+            <option value="kimi:kimi-k3">Hybrid + Kimi K3</option>
+            <option value="kimi:kimi-k3.1-pro">Hybrid + Kimi K3.1 Pro</option>
+            <option value="kimi:kimi-k2.6">Hybrid + Kimi K2.6</option>
+            <option value="gemini:gemini-3.8-flash">Hybrid + Gemini 3.8 Flash</option>
+            <option value="vsapi:gpt-6.1-sol">Hybrid + GPT-6.1 Sol</option>
+            <option value="local_vlm:qwen3-vl-2b">Offline Qwen3-VL 2B</option>
+            <option value="local_vlm:qwen3-vl-4b">Offline Qwen3-VL 4B</option>
+            <option value="local_vlm:glm-ocr-0.9b">Offline GLM-OCR 0.9B</option>
+            <option value="on_device:chem-visual-ocr-v4.6">Pure On-Device Scanner v4.6</option>
+          </select>
+        </div>
+        <button class="icon-btn icon-only-btn" id="openSettingsBtn" type="button" data-i18n-aria-label="settingsShortAria" data-i18n-title="settingsShortAria" aria-label="Settings" title="Settings"><span class="sf-icon sf-gearshape sf-15" aria-hidden="true"></span></button>
+        <button class="icon-btn icon-only-btn" id="themeToggle" type="button" data-i18n-aria-label="toggleAppearanceAria" data-i18n-title="toggleAppearanceAria" aria-label="Toggle Appearance" title="Toggle Appearance"></button>
+        <button class="icon-btn" id="langToggle" type="button" data-i18n-title="switchLangTitle" title="Switch Language">中文</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="persistent-session-bar" id="persistentSessionBar" hidden role="region" aria-label="Active Marking Session"></div>
+
+    <!-- =====================================================================
+         1. WORKBENCH VIEW (Left: Marking Details & Inputs | Right: Ready to Evaluate + Recent Markings / Results)
+         ===================================================================== -->
+    <section class="view active" id="view-mark">
+      <div class="workbench-split" id="workbenchSplit">
+        <!-- LEFT COLUMN: Marking Details & Inputs -->
+        <aside class="workbench-left-col" id="uploadPaneCard">
+          <div class="panel">
+            <div class="panel-header">
+              <div class="dz-title-group">
+                <span class="sf-icon sf-compose sf-19" aria-hidden="true"></span>
+                <h2 class="panel-title" data-i18n="workbenchUploadTitle">Marking Details</h2>
+              </div>
+              <button class="ghost" id="collapseUploadBodyBtn" type="button" data-i18n="hidePanelUp" hidden>Hide ▴</button>
+            </div>
+
+            <div class="panel-body" id="uploadPaneBody">
+              <form class="stack" id="markForm">
+                <div class="upload-grid-2">
+                  <label class="dropzone-tile" id="tileStudentPaper" data-dropzone="studentPaper">
+                    <div class="dropzone-tile-head">
+                      <span class="dz-title-group">
+                        <span class="dz-icon-box" aria-hidden="true">
+                          <span class="sf-icon sf-doc-text" aria-hidden="true"></span>
+                        </span>
+                        <span class="dz-text-col">
+                          <span class="dropzone-tile-title" data-i18n="studentPaper">Student Paper</span>
+                          <span class="dropzone-tile-hint" data-i18n="studentPaperHint">PDF, photos, or DOCX</span>
+                        </span>
+                      </span>
+                      <span class="badge-mini" id="studentPaperBadge">Required</span>
+                    </div>
+                    <input id="studentPaper" name="studentPaper" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff,.heic,.heif,.docx,.txt,.md" class="sr-only">
+                    <div class="file-list" id="studentPaperList"></div>
+                  </label>
+
+                  <label class="dropzone-tile" id="tileMarkScheme" data-dropzone="markScheme">
+                    <div class="dropzone-tile-head">
+                      <span class="dz-title-group">
+                        <span class="dz-icon-box" aria-hidden="true">
+                          <span class="sf-icon sf-clipboard" aria-hidden="true"></span>
+                        </span>
+                        <span class="dz-text-col">
+                          <span class="dropzone-tile-title" data-i18n="markScheme">Mark Scheme</span>
+                          <span class="dropzone-tile-hint" data-i18n="markSchemeHint">Official mark scheme or rubric</span>
+                        </span>
+                      </span>
+                      <span class="badge-mini" id="markSchemeBadge">Required</span>
+                    </div>
+                    <input id="markScheme" name="markScheme" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff,.heic,.heif,.docx,.txt,.md" class="sr-only">
+                    <div class="file-list" id="markSchemeList"></div>
+                  </label>
+                </div>
+
+                <div id="textOnlyVisionWarningBanner" class="format-reminder-bar" hidden></div>
+
+                <button class="primary full" id="markButton" type="submit">
+                  <span class="sf-icon sf-sparkles sf-17" aria-hidden="true"></span>
+                  <span data-i18n="startMarking">Start Marking</span>
+                </button>
+
+                <div class="actions" style="justify-content:space-between;padding:0 4px;">
+                  <span class="small muted" id="apiModeHint" data-i18n="readyShort">Ready</span>
+                  <button class="ghost" type="button" onclick="window.resetMarkSession()">
+                    <span data-i18n="clear">Reset</span>
+                  </button>
+                </div>
+
+                <details class="adv-details">
+                  <summary><span data-i18n="paperOptionsSummary">Paper Details &amp; Options</span></summary>
+                  <div class="stack" style="margin-top:10px;">
+                    <div class="apple-inset-list" data-i18n-aria-label="paperDetailsAria" aria-label="Paper Details">
+                      <label class="apple-list-row">
+                        <span class="apple-row-label" data-i18n="studentName">Student</span>
+                        <input name="studentName" id="studentNameInput" type="text" data-i18n-placeholder="optional" placeholder="Optional">
+                      </label>
+                      <label class="apple-list-row">
+                        <span class="apple-row-label" data-i18n="paperTitle">Assessment</span>
+                        <input name="paperTitle" id="paperTitleInput" type="text" data-i18n-placeholder="paperTitlePlaceholder" placeholder="e.g. Edexcel P3">
+                      </label>
+                      <label class="apple-list-row">
+                        <span class="apple-row-label" data-i18n="subject">Subject</span>
+                        <select name="subject" id="subjectInput">
+                          <option value="General" data-i18n="subjGeneral">General</option>
+                          <option value="Mathematics" data-i18n="subjMath">Mathematics</option>
+                          <option value="Sciences" data-i18n="subjSciences">Sciences</option>
+                          <option value="Computer Science" data-i18n="subjCS">Computer Science</option>
+                          <option value="Languages" data-i18n="subjLang">Languages</option>
+                          <option value="Humanities" data-i18n="subjHumanities">Humanities</option>
+                          <option value="Arts" data-i18n="subjArts">Arts</option>
+                        </select>
+                      </label>
+                      <label class="apple-list-row">
+                        <span class="apple-row-label" data-i18n="examFormatLabel">Exam Format</span>
+                        <select id="workFormatSelect" name="workFormat">
+                          <option value="auto" selected data-i18n="fmtAuto">Auto Detect</option>
+                          <option value="edexcel_aqa_ocr" data-i18n="fmtEdexcel">Edexcel / AQA / OCR</option>
+                          <option value="cambridge_caie" data-i18n="fmtCaie">Cambridge CAIE</option>
+                          <option value="ib_diploma" data-i18n="fmtIb">IB Diploma</option>
+                          <option value="ap_college_board" data-i18n="fmtAp">AP / College Board</option>
+                          <option value="general_coursework" data-i18n="fmtCoursework">General / Coursework</option>
+                        </select>
+                      </label>
+                      <label class="apple-list-row">
+                        <span class="apple-row-label" data-i18n="maxMarks">Total Marks</span>
+                        <input name="maxMarks" type="number" min="1" step="0.5" data-i18n-placeholder="autoPlaceholder" placeholder="Auto">
+                      </label>
+                      <label class="apple-list-row">
+                        <span class="apple-row-label" data-i18n="strictnessLabel">Strictness</span>
+                        <select id="precStrictness">
+                          <option value="strict_exam_board" selected data-i18n="strictBoard">Strict Exam Board</option>
+                          <option value="standard_balanced" data-i18n="strictBalanced">Standard Balanced</option>
+                          <option value="generous_formative" data-i18n="strictFormative">Generous Formative</option>
+                        </select>
+                      </label>
+                      <label class="apple-list-row">
+                        <span class="apple-row-label" data-i18n="engineLabel">Engine</span>
+                        <select id="modelInput" name="model">
+                          <option value="deepseek:deepseek-flash" selected>Hybrid + DeepSeek 4.1 Flash</option>
+                          <option value="deepseek:deepseek-v4-pro">Hybrid + DeepSeek V4 Pro</option>
+                          <option value="deepseek:deepseek-reasoner">Hybrid + DeepSeek Reasoner</option>
+                          <option value="kimi:kimi-k3">Hybrid + Kimi K3</option>
+                          <option value="kimi:kimi-k3.1-pro">Hybrid + Kimi K3.1 Pro</option>
+                          <option value="kimi:kimi-k3.1-pro-highspeed">Hybrid + Kimi K3.1 Pro Highspeed</option>
+                          <option value="kimi:kimi-k2.7-code">Hybrid + Kimi K2.7 Code</option>
+                          <option value="kimi:kimi-k2.6">Hybrid + Kimi K2.6</option>
+                          <option value="gemini:gemini-3.8-flash">Hybrid + Gemini 3.8 Flash</option>
+                          <option value="gemini:gemini-4-hydrogen">Hybrid + Gemini 4 Hydrogen</option>
+                          <option value="vsapi:gpt-6.1-sol">Hybrid + GPT-6.1 Sol</option>
+                          <option value="local_vlm:qwen3-vl-2b">Offline · Qwen3-VL 2B</option>
+                          <option value="local_vlm:qwen3-vl-4b">Offline · Qwen3-VL 4B</option>
+                          <option value="local_vlm:glm-ocr-0.9b">Offline · GLM-OCR 0.9B</option>
+                          <option value="on_device:chem-visual-ocr-v4.6">Pure On-Device Scanner v4.6</option>
+                          <option value="__custom__" data-i18n="customModelOpt">Custom model ID…</option>
+                        </select>
+                      </label>
+                    </div>
+                    <input id="customModelInput" type="text" data-i18n-placeholder="customModelPlaceholder" placeholder="provider:model-id" hidden>
+
+                    <label class="field">
+                      <span class="micro-label" data-i18n="manualContext">Additional Marking Instructions</span>
+                      <textarea name="manualFeedback" id="manualFeedbackInput" data-i18n-placeholder="manualNotesPlaceholder" placeholder="Optional examiner notes…"></textarea>
+                    </label>
+
+                    <div class="actions" style="padding-top:6px;border-top:0.5px solid var(--separator);">
+                      <select id="sampleSelector" style="flex:1 1 130px;min-width:0;" data-i18n-aria-label="sampleScriptAria" aria-label="Sample script"></select>
+                      <button class="secondary" id="runSampleButton" type="button" style="min-height:30px;font-size:12px;">
+                        <span class="sf-icon sf-play sf-13" aria-hidden="true"></span>
+                        <span data-i18n="runSampleShort">Sample</span>
+                      </button>
+                      <button class="ghost" id="downloadSampleButton" type="button" style="min-height:30px;font-size:12px;" data-i18n-title="downloadSampleZipTitle" title="Download sample ZIP">ZIP</button>
+                    </div>
+                  </div>
+                </details>
+
+                <details class="adv-details">
+                  <summary><span data-i18n="advancedCalibrationSummary">Reference Files &amp; Calibration</span></summary>
+                  <div class="stack" style="margin-top:10px;">
+                    <div class="upload-grid-3">
+                      <label class="dropzone-tile" data-dropzone="questionPaper">
+                        <div class="dropzone-tile-head">
+                          <span class="dz-title-group">
+                            <span class="dz-icon-box" aria-hidden="true">
+                              <span class="sf-icon sf-doc sf-15" aria-hidden="true"></span>
+                            </span>
+                            <span class="dropzone-tile-title" data-i18n="blankQuestionPaper">Blank Question Paper</span>
+                          </span>
+                          <span class="badge-mini" id="questionPaperBadge">Optional</span>
+                        </div>
+                        <input id="questionPaper" name="questionPaper" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff,.heic,.heif,.docx,.txt,.md" class="sr-only">
+                        <div class="file-list" id="questionPaperList"></div>
+                      </label>
+
+                      <label class="dropzone-tile" data-dropzone="markerSpecs">
+                        <div class="dropzone-tile-head">
+                          <span class="dz-title-group">
+                            <span class="dz-icon-box" aria-hidden="true">
+                              <span class="sf-icon sf-guidelines sf-15" aria-hidden="true"></span>
+                            </span>
+                            <span class="dropzone-tile-title" data-i18n="markerGuidelines">Marker Guidelines</span>
+                          </span>
+                          <span class="badge-mini" id="markerSpecsBadge">Optional</span>
+                        </div>
+                        <input id="markerSpecs" name="markerSpecs" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff,.heic,.heif,.docx,.txt,.md" class="sr-only">
+                        <div class="file-list" id="markerSpecsList"></div>
+                      </label>
+
+                      <label class="dropzone-tile" data-dropzone="teacherPaperForMarking">
+                        <div class="dropzone-tile-head">
+                          <span class="dz-title-group">
+                            <span class="dz-icon-box" aria-hidden="true">
+                              <span class="sf-icon sf-gradcap sf-15" aria-hidden="true"></span>
+                            </span>
+                            <span class="dropzone-tile-title" data-i18n="teacherRefScript">Teacher Reference Script</span>
+                          </span>
+                          <span class="badge-mini" id="teacherPaperForMarkingBadge">Optional</span>
+                        </div>
+                        <input id="teacherPaperForMarking" name="teacherPaperForMarking" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff,.heic,.heif,.docx,.txt,.md" class="sr-only">
+                        <div class="file-list" id="teacherPaperForMarkingList"></div>
+                      </label>
+                    </div>
+
+                    <div class="apple-inset-list check-grid">
+                      <label class="check-item"><input id="precDoublePass" type="checkbox"><span data-i18n="optDoublePass">Pass 2 Senior Moderator</span></label>
+                      <label class="check-item"><input id="precEcf" type="checkbox" checked><span data-i18n="optEcf">Error Carried Forward (ECF)</span></label>
+                      <label class="check-item"><input id="precUnits" type="checkbox" checked><span data-i18n="optUnits">Units &amp; Significant Figures</span></label>
+                    </div>
+
+                    <details class="adv-details">
+                      <summary><span data-i18n="engineOcrRulesSummary">Engine &amp; OCR Rules</span></summary>
+                      <div class="stack" style="margin-top:10px;">
+                        <div class="apple-inset-list">
+                          <label class="apple-list-row">
+                            <span class="apple-row-label" data-i18n="reasoningEffortLabel">Reasoning Effort</span>
+                            <select id="precReasoningEffort">
+                              <option value="xhigh" data-i18n="effortXhigh">xhigh (Chief)</option>
+                              <option value="high" data-i18n="effortHigh">high</option>
+                              <option value="medium" data-i18n="effortMedium">medium</option>
+                              <option value="low" selected data-i18n="effortLow">low (Fast)</option>
+                            </select>
+                          </label>
+                          <label class="apple-list-row">
+                            <span class="apple-row-label" data-i18n="granularityLabel">Granularity</span>
+                            <select id="precGranularity">
+                              <option value="0.5" selected data-i18n="granHalf">0.5 mark</option>
+                              <option value="1" data-i18n="granOne">1.0 mark</option>
+                            </select>
+                          </label>
+                          <label class="apple-list-row">
+                            <span class="apple-row-label" data-i18n="reportLangLabel">Report Language</span>
+                            <select name="reportLanguage" id="reportLanguageInput">
+                              <option value="en" selected>English</option>
+                              <option value="zh">简体中文</option>
+                            </select>
+                          </label>
+                          <label class="apple-list-row">
+                            <span class="apple-row-label" data-i18n="targetScoreLabel">Target Score</span>
+                            <input name="expectedTotalScore" type="number" min="0" step="0.5" data-i18n-placeholder="optional" placeholder="Optional">
+                          </label>
+                        </div>
+
+                        <div class="apple-inset-list check-grid">
+                          <label class="check-item"><input id="precMultimodal" type="checkbox" checked><span data-i18n="optMultimodal">Multimodal Page &amp; Zone Vision</span></label>
+                          <label class="check-item"><input id="precContradictions" type="checkbox" checked><span data-i18n="optContradictions">Penalize Contradictions</span></label>
+                          <label class="check-item"><input id="precCommandWords" type="checkbox" checked><span data-i18n="optCommandWords">Enforce Command Words</span></label>
+                          <label class="check-item"><input id="precOnDeviceOnlyOcr" type="checkbox"><span data-i18n="optOnDeviceOcr">On-Device Text-Only OCR</span></label>
+                        </div>
+
+                        <div class="format-reminder-bar">
+                          <span data-i18n="officialFormatReminder">Compatible with all exam boards, homework, essays, labs, and custom rubrics.</span>
+                        </div>
+                      </div>
+                    </details>
+
+                    <input id="precExamBoard" type="hidden" value="auto">
+                    <input id="precTolerance" type="hidden" value="1.0">
+                    <input id="precHybridEscalation" type="hidden" value="offline_only">
+                    <input id="precInstructions" type="hidden" value="">
+                  </div>
+                </details>
+              </form>
+            </div>
+          </div>
+        </aside>
+
+        <!-- RIGHT COLUMN: Ready to Evaluate + Recent Markings (Idle) | Live Progress + Marked Paper (Active) -->
+        <div class="workbench-right-col stack-lg">
+          <div class="progress-box" id="jobPanel" hidden aria-live="polite">
+            <div class="actions" style="justify-content:space-between;">
+              <div class="actions" style="gap:8px;">
+                <span class="live-pulse-dot" aria-hidden="true"></span>
+                <span class="strong" id="jobStage" data-i18n="preparingPaper">Preparing paper…</span>
+              </div>
+              <div class="actions" style="gap:8px;">
+                <span class="badge-mini" id="jobModelBadge" data-i18n="engineLabel">Engine</span>
+                <span class="mono strong" id="jobPctLabel">0%</span>
+              </div>
+            </div>
+            <div class="progress-line" id="jobProgressTrack" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <div class="progress-fill" id="jobProgressFill"></div>
+            </div>
+          </div>
+
+          <div id="resultPanel"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         2. BATCH MARKING VIEW
+         ===================================================================== -->
+    <section class="view" id="view-batch">
+      <div class="stack-lg">
+        <div class="panel">
+          <div class="panel-header">
+            <div class="dz-title-group">
+              <span class="sf-icon sf-stack sf-19" aria-hidden="true"></span>
+              <h2 class="panel-title" data-i18n="batchPanelTitle">Class Batch Marking</h2>
+            </div>
+          </div>
+          <div class="panel-body">
+            <form class="stack" id="batchForm">
+              <div class="upload-grid-2">
+                <label class="dropzone-tile" id="tileBatchStudents" data-dropzone="batchStudentPapers">
+                  <div class="dropzone-tile-head">
+                    <span class="dz-title-group">
+                      <span class="dz-icon-box" aria-hidden="true">
+                        <span class="sf-icon sf-doc-upload" aria-hidden="true"></span>
+                      </span>
+                      <span class="dz-text-col">
+                        <span class="dropzone-tile-title" data-i18n="batchScriptsTitle">Student Scripts / ZIP</span>
+                        <span class="dropzone-tile-hint" data-i18n="batchScriptsHint">PDFs, images, or class .zip</span>
+                      </span>
+                    </span>
+                    <span class="badge-mini" id="batchStudentPapersBadge">Required</span>
+                  </div>
+                  <input id="batchStudentPapers" name="studentPapers" type="file" multiple accept=".zip,.pdf,.png,.jpg,.jpeg,.webp,.docx,.txt,.md" class="sr-only">
+                  <div class="file-list" id="batchStudentPapersList"></div>
+                </label>
+
+                <label class="dropzone-tile" id="tileBatchScheme" data-dropzone="batchMarkScheme">
+                  <div class="dropzone-tile-head">
+                    <span class="dz-title-group">
+                      <span class="dz-icon-box" aria-hidden="true">
+                        <span class="sf-icon sf-clipboard" aria-hidden="true"></span>
+                      </span>
+                      <span class="dz-text-col">
+                        <span class="dropzone-tile-title" data-i18n="markScheme">Mark Scheme</span>
+                        <span class="dropzone-tile-hint" data-i18n="batchSchemeHint">Shared class mark scheme</span>
+                      </span>
+                    </span>
+                    <span class="badge-mini" id="batchMarkSchemeBadge">Required</span>
+                  </div>
+                  <input id="batchMarkScheme" name="markScheme" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.docx,.txt,.md" class="sr-only">
+                  <div class="file-list" id="batchMarkSchemeList"></div>
+                </label>
+              </div>
+
+              <div class="actions" style="justify-content:flex-end;">
+                <button class="primary" id="batchMarkButton" type="submit">
+                  <span class="sf-icon sf-stack" aria-hidden="true"></span>
+                  <span data-i18n="runBatchBtn">Run Batch Marking</span>
+                </button>
+              </div>
+
+              <details class="adv-details">
+                <summary><span data-i18n="batchOptionsSummary">Batch Options &amp; Guidelines</span></summary>
+                <div class="stack" style="margin-top:10px;">
+                  <div class="apple-inset-list">
+                    <label class="apple-list-row">
+                      <span class="apple-row-label" data-i18n="assessmentTitle">Assessment Title</span>
+                      <input name="paperTitle" type="text" data-i18n-placeholder="assessmentPlaceholder" placeholder="Class Assessment">
+                    </label>
+                    <label class="apple-list-row">
+                      <span class="apple-row-label" data-i18n="subject">Subject</span>
+                      <select name="subject">
+                        <option value="General" data-i18n="subjGeneral">General</option>
+                        <option value="Mathematics" data-i18n="subjMath">Mathematics</option>
+                        <option value="Sciences" data-i18n="subjSciences">Sciences</option>
+                        <option value="Computer Science" data-i18n="subjCS">Computer Science</option>
+                        <option value="Humanities" data-i18n="subjHumanities">Humanities</option>
+                      </select>
+                    </label>
+                    <label class="apple-list-row">
+                      <span class="apple-row-label" data-i18n="workFormatLabel">Work Format</span>
+                      <select id="batchWorkFormatSelect" name="workFormat">
+                        <option value="auto" selected data-i18n="fmtAutoShort">Auto</option>
+                        <option value="edexcel_aqa_ocr" data-i18n="fmtEdexcelLong">Pearson Edexcel / AQA / OCR</option>
+                        <option value="cambridge_caie" data-i18n="fmtCaie">Cambridge CAIE</option>
+                        <option value="general_coursework" data-i18n="fmtCourseworkLong">General Homework / Coursework</option>
+                      </select>
+                    </label>
+                    <label class="apple-list-row">
+                      <span class="apple-row-label" data-i18n="markingEngineLabel">Marking Engine</span>
+                      <select id="batchModelInput" name="model">
+                        <option value="deepseek:deepseek-flash" selected>Hybrid + DeepSeek 4.1 Flash</option>
+                        <option value="deepseek:deepseek-v4-pro">Hybrid + DeepSeek V4 Pro</option>
+                        <option value="kimi:kimi-k3">Hybrid + Kimi K3</option>
+                        <option value="kimi:kimi-k3.1-pro">Hybrid + Kimi K3.1 Pro</option>
+                        <option value="gemini:gemini-3.8-flash">Hybrid + Gemini 3.8 Flash</option>
+                        <option value="vsapi:gpt-6.1-sol">Hybrid + GPT-6.1 Sol</option>
+                        <option value="local_vlm:qwen3-vl-2b">Offline Qwen3-VL 2B</option>
+                        <option value="__custom__" data-i18n="customModelOpt">Custom model ID…</option>
+                      </select>
+                    </label>
+                  </div>
+                  <input id="batchCustomModelInput" type="text" data-i18n-placeholder="customModelPlaceholder" placeholder="provider:model-id" hidden>
+                  <label class="dropzone-tile" data-dropzone="batchMarkerSpecs">
+                    <div class="dropzone-tile-head">
+                      <span class="dz-title-group">
+                        <span class="dz-icon-box" aria-hidden="true">
+                          <span class="sf-icon sf-guidelines" aria-hidden="true"></span>
+                        </span>
+                        <span class="dropzone-tile-title" data-i18n="markerGuidelines">Marker Guidelines</span>
+                      </span>
+                      <span class="badge-mini" id="batchMarkerSpecsBadge">Optional</span>
+                    </div>
+                    <div class="dropzone-tile-hint" data-i18n="markerGuidelinesHint">Standardization notes</div>
+                    <input id="batchMarkerSpecs" name="markerSpecs" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.docx,.txt,.md" class="sr-only">
+                    <div class="file-list" id="batchMarkerSpecsList"></div>
+                  </label>
+                  <div class="format-reminder-bar">
+                    <span data-i18n="officialFormatReminder">Compatible with all exam boards, homework, essays, labs, and custom rubrics.</span>
+                  </div>
+                </div>
+              </details>
+              <input id="batchLanguageInput" name="reportLanguage" type="hidden" value="en">
+            </form>
+          </div>
+        </div>
+
+        <div class="progress-box" id="batchJobPanel" hidden>
+          <div class="actions" style="justify-content:space-between;">
+            <span class="strong" id="batchJobStage" data-i18n="runningBatchStage">Running batch…</span>
+            <span class="mono strong" id="batchJobPctLabel">0%</span>
+          </div>
+          <div class="progress-line" id="batchProgressTrack"><div class="progress-fill" id="batchProgressFill"></div></div>
+        </div>
+
+        <div id="batchResultPanel">
+          <div class="panel markings-dock" data-scroll-dock>
+            <div class="panel-body">
+              <div class="markings-scroll-pane" data-scroll-inner></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         3. HISTORY VIEW
+         ===================================================================== -->
+    <section class="view" id="view-history">
+      <div class="panel markings-dock" data-scroll-dock>
+        <div class="panel-header">
+          <div class="dz-title-group">
+            <span class="sf-icon sf-history sf-19" aria-hidden="true"></span>
+            <h2 class="panel-title" data-i18n="history">History</h2>
+          </div>
+          <div class="actions">
+            <input id="historySearchInput" type="search" data-i18n-placeholder="historySearchPlaceholder" placeholder="Search student or paper…" style="width:220px;">
+            <select id="historySubjectFilter" style="width:auto;min-width:130px;">
+              <option value="ALL" data-i18n="allSubjects">All Subjects</option>
+              <option value="Mathematics" data-i18n="subjMath">Mathematics</option>
+              <option value="Sciences" data-i18n="subjSciences">Sciences</option>
+              <option value="Computer Science" data-i18n="subjCS">Computer Science</option>
+              <option value="General" data-i18n="subjGeneral">General</option>
+            </select>
+            <button class="secondary" id="refreshHistoryButton" type="button" data-i18n="refreshBtn">Refresh</button>
+            <button class="danger" id="clearHistoryButton" type="button" data-i18n="clearAllBtn">Clear All</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="kpi-grid" id="historyStatsGrid"></div>
+          <div class="stack" id="historyList" data-scroll-inner></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         4. API & LOCAL HYBRID ENGINE VIEW
+         ===================================================================== -->
+    <section class="view" id="view-api">
+      <div class="stack-lg">
+        <div class="panel">
+          <div class="panel-header">
+            <div class="dz-title-group">
+              <span class="sf-icon sf-shield-check sf-19" aria-hidden="true"></span>
+              <h2 class="panel-title" data-i18n="apiPanelTitle">AI Provider &amp; API Configuration</h2>
+            </div>
+            <div class="actions">
+              <span class="badge-mini" id="apiConfigBadge" data-i18n="checkingBadge">Checking…</span>
+            </div>
+          </div>
+          <div class="panel-body">
+            <form class="stack" id="apiConfigForm">
+              <div class="apple-inset-list">
+                <label class="apple-list-row">
+                  <span class="apple-row-label" data-i18n="providerLabel">Provider</span>
+                  <select name="provider" id="apiProviderInput">
+                    <option value="deepseek" data-i18n="provDeepseek">Official DeepSeek API (Default · V4.1 Flash)</option>
+                    <option value="kimi" data-i18n="provKimi">Moonshot Kimi (K3 / K3.1 Pro Multimodal)</option>
+                    <option value="gemini" data-i18n="provGemini">Google Gemini (3.8 Flash / 4 Hydrogen)</option>
+                    <option value="vsapi" data-i18n="provCodex">ChatGPT / Codex (~/.codex/auth.json)</option>
+                    <option value="openai" data-i18n="provOpenai">OpenAI Official</option>
+                    <option value="anthropic" data-i18n="provAnthropic">Anthropic Claude</option>
+                    <option value="local_vlm" data-i18n="provLocalVlm">v4.0 Local-First Hybrid Engine (Offline VLM)</option>
+                  </select>
+                </label>
+                <label class="apple-list-row">
+                  <span class="apple-row-label" data-i18n="apiKeyLabel">API Key</span>
+                  <div class="actions" style="flex-wrap:nowrap;flex:1 1 auto;justify-content:flex-end;">
+                    <input name="apiKey" id="apiKeyInput" type="password" placeholder="sk-..." autocomplete="off">
+                    <button class="secondary" id="toggleApiKeyButton" type="button" data-i18n="show" style="min-height:28px;font-size:12px;">Show</button>
+                  </div>
+                </label>
+                <label class="apple-list-row">
+                  <span class="apple-row-label" data-i18n="modelLabel">Model</span>
+                  <input name="model" id="apiModelInput" list="apiModelSuggestions" placeholder="deepseek-flash">
+                  <datalist id="apiModelSuggestions"></datalist>
+                </label>
+              </div>
+
+              <div class="actions">
+                <button class="primary" id="saveApiConfigButton" type="submit">
+                  <span data-i18n="saveApiConfig">Save Settings</span>
+                </button>
+                <button class="secondary" id="testApiConfigButton" type="button">
+                  <span data-i18n="testApiConnection">Test Connection</span>
+                </button>
+                <span class="small muted" id="apiTestOutput"></span>
+              </div>
+
+              <details class="adv-details">
+                <summary><span data-i18n="connAdvancedSummary">Connection, Vision &amp; Advanced Protocol</span></summary>
+                <div class="stack" style="margin-top:10px;">
+                  <div class="apple-inset-list">
+                    <label class="apple-list-row">
+                      <span class="apple-row-label" data-i18n="endpointLabel">Endpoint</span>
+                      <input name="baseUrl" id="apiBaseUrlInput" type="url" placeholder="https://api.deepseek.com/v1">
+                    </label>
+                    <label class="check-item" style="padding:10px 16px;">
+                      <input id="enableVisionOcrInput" type="checkbox" checked>
+                      <span data-i18n="enableVisionOcrLabel">Enable Multimodal Vision OCR &amp; Local Hybrid Layer</span>
+                    </label>
+                    <label class="apple-list-row">
+                      <span class="apple-row-label" data-i18n="wireFormatLabel">Wire Format</span>
+                      <select name="wireApi" id="apiWireInput">
+                        <option value="chat_completions">chat_completions</option>
+                        <option value="responses">responses</option>
+                      </select>
+                    </label>
+                    <label class="apple-list-row">
+                      <span class="apple-row-label" data-i18n="defaultReasoningLabel">Default Reasoning</span>
+                      <select name="reasoningEffort" id="apiReasoningEffortInput">
+                        <option value="high" data-i18n="effortHigh">high</option>
+                        <option value="xhigh" data-i18n="effortXhighShort">xhigh</option>
+                        <option value="medium" data-i18n="effortMedium">medium</option>
+                        <option value="low" data-i18n="effortLowShort">low</option>
+                      </select>
+                    </label>
+                    <label class="apple-list-row">
+                      <span class="apple-row-label" data-i18n="temperatureLabel">Temperature</span>
+                      <input name="temperature" id="apiTemperatureInput" type="number" step="0.05" min="0" max="2" value="0">
+                    </label>
+                    <label class="apple-list-row">
+                      <span class="apple-row-label" data-i18n="timeoutLabel">Timeout (s)</span>
+                      <input name="timeoutSeconds" id="apiTimeoutInput" type="number" min="15" max="600" value="180">
+                    </label>
+                  </div>
+                  <div class="actions">
+                    <button class="secondary" id="syncCodexConfigButton" type="button" data-i18n="syncCodexBtn">Sync ~/.codex</button>
+                    <button class="danger" id="clearApiKeyButton" type="button">
+                      <span data-i18n="clearApiKey">Clear Key</span>
+                    </button>
+                    <span class="small muted mono" id="apiConfigPathLabel" style="margin-left:auto;"></span>
+                  </div>
+                </div>
+              </details>
+            </form>
+          </div>
+        </div>
+
+        <details class="adv-details">
+          <summary><span data-i18n="offlineModelsSummary">Offline On-Device Models (Apple Silicon)</span></summary>
+          <div style="margin-top:10px;">
+            <div class="panel" id="localHybridEnginePanel">
+              <div class="panel-header">
+                <div class="dz-title-group">
+                  <span class="sf-icon sf-cpu sf-20" aria-hidden="true"></span>
+                  <div>
+                    <h2 class="panel-title" data-i18n="localEngineTitle">v4.0 Local-First Hybrid Engine (Apple Silicon VLM + OpenCV + SymPy)</h2>
+                    <div class="small muted" id="localVlmRuntimeSubtitle" data-i18n="localEngineSubtitle">100% offline Apple Silicon GGUF models for local grading or automatic quota fallback.</div>
+                  </div>
+                </div>
+                <div class="actions">
+                  <button class="secondary" id="seedLocalModelsBtn" type="button" data-i18n="refreshLocalCacheBtn">Refresh Local Cache</button>
+                  <button class="ghost" id="unloadLocalModelsBtn" type="button" data-i18n="unloadMemoryBtn">Unload Memory</button>
+                </div>
+              </div>
+              <div class="panel-body stack">
+                <div class="v4-model-grid" id="localVlmModelsGrid"></div>
+                <div class="small muted mono" id="localVlmPathSummary"></div>
+                <select id="apiHybridEscalationSelect" hidden><option value="offline_only">offline_only</option></select>
+              </div>
+            </div>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         5. RULES / HEURISTICS VIEW
+         ===================================================================== -->
+    <section class="view" id="view-heuristics">
+      <div class="stack-lg">
+        <div class="panel markings-dock" data-scroll-dock>
+          <div class="panel-header">
+            <h2 class="panel-title" data-i18n="storedRulesTitle">Stored Marking Rules</h2>
+            <button class="danger" id="clearHeuristicsButton" type="button" data-i18n="clearRulesBtn">Clear Rules</button>
+          </div>
+          <div class="panel-body">
+            <div class="stack" id="heuristicsList" data-scroll-inner></div>
+          </div>
+        </div>
+
+        <details class="adv-details">
+          <summary><span data-i18n="addExtractRulesSummary">Add or Extract Marking Rules</span></summary>
+          <div class="form-grid" style="margin-top:10px;">
+            <div class="panel">
+              <div class="panel-header"><h2 class="panel-title" data-i18n="learnRulesTitle">Learn Rules from Teacher-Marked Script</h2></div>
+              <div class="panel-body">
+                <form class="stack" id="learnForm">
+                  <label class="dropzone-tile" data-dropzone="teacherPaper">
+                    <div class="dropzone-tile-head">
+                      <span class="dz-title-group">
+                        <span class="dz-icon-box" aria-hidden="true">
+                          <span class="sf-icon sf-book" aria-hidden="true"></span>
+                        </span>
+                        <span class="dropzone-tile-title" data-i18n="teacherMarkedPaper">Teacher-Marked Paper</span>
+                      </span>
+                      <span class="badge-mini" id="teacherPaperBadge">Required</span>
+                    </div>
+                    <div class="dropzone-tile-hint" data-i18n="learnRulesHint">Upload an exemplar marked paper to extract reusable marking rules.</div>
+                    <input id="teacherPaper" name="teacherPaper" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.docx,.txt,.md" class="sr-only">
+                    <div class="file-list" id="teacherPaperList"></div>
+                  </label>
+                  <div class="form-grid">
+                    <label class="field">
+                      <span class="micro-label" data-i18n="subject">Subject</span>
+                      <input name="subject" value="Mathematics">
+                    </label>
+                    <label class="field">
+                      <span class="micro-label" data-i18n="paperCodeOptional">Paper Code (Optional)</span>
+                      <input name="paperCode" data-i18n-placeholder="paperCodePlaceholder" placeholder="e.g. WFM02/01">
+                    </label>
+                  </div>
+                  <button class="primary" id="learnButton" type="submit" data-i18n="extractRulesBtn">Extract Marking Rules</button>
+                </form>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-header"><h2 class="panel-title" data-i18n="addCustomRuleTitle">Add Custom Marking Rule</h2></div>
+              <div class="panel-body">
+                <form class="stack" id="manualHeuristicForm">
+                  <div class="form-grid">
+                    <label class="field">
+                      <span class="micro-label" data-i18n="subject">Subject</span>
+                      <input name="subject" value="Mathematics" required>
+                    </label>
+                    <label class="field">
+                      <span class="micro-label" data-i18n="questionTypeLabel">Question Type / ID</span>
+                      <input name="questionType" data-i18n-placeholder="questionTypePlaceholder" placeholder="e.g. Calculus / Q4" required>
+                    </label>
+                  </div>
+                  <label class="field">
+                    <span class="micro-label" data-i18n="ruleContentLabel">Rule</span>
+                    <textarea name="rule" data-i18n-placeholder="ruleContentPlaceholder" placeholder="Describe the marking rule to remember across papers…" required></textarea>
+                  </label>
+                  <button class="primary" type="submit" data-i18n="saveRuleBtn">Save Rule</button>
+                </form>
+              </div>
+            </div>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         6. FEEDBACK VIEW
+         ===================================================================== -->
+    <section class="view" id="view-feedback">
+      <div class="panel markings-dock" data-scroll-dock>
+        <div class="panel-header">
+          <h2 class="panel-title" data-i18n="feedbackPanelTitle">Examiner Calibration Feedback</h2>
+          <button class="danger" id="clearFeedbackButton" type="button" data-i18n="clearFeedbackBtn">Clear Feedback</button>
+        </div>
+        <div class="panel-body">
+          <div class="stack" id="feedbackList" data-scroll-inner></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         7. SYSTEM & LOGS VIEW
+         ===================================================================== -->
+    <section class="view" id="view-logs">
+      <div class="stack-lg">
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title" data-i18n="diagnosticsTitle">System Diagnostics &amp; Updates</h2>
+            <div class="actions">
+              <span class="small muted" id="updateStatusOutput"></span>
+              <button class="secondary" id="checkUpdatesButton" type="button" data-i18n="checkUpdatesBtn">Check Updates</button>
+              <button class="secondary" id="refreshDiagnosticsButton" type="button" data-i18n="refreshStatusBtn">Refresh Status</button>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="kpi-grid" id="diagnosticsGrid"></div>
+          </div>
+        </div>
+
+        <details class="adv-details">
+          <summary><span data-i18n="engineLogsTitle">Engine Logs</span></summary>
+          <div style="margin-top:10px;">
+            <div class="panel markings-dock" data-scroll-dock>
+              <div class="panel-header">
+                <h2 class="panel-title" data-i18n="engineLogsTitle">Engine Logs</h2>
+                <button class="secondary" id="refreshLogsButton" type="button" data-i18n="refreshLogsBtn">Refresh Logs</button>
+              </div>
+              <div class="panel-body">
+                <pre class="log-pre" id="logOutput" data-scroll-inner></pre>
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <details class="adv-details">
+          <summary><span data-i18n="rawJsonSummary">Advanced Configuration JSON</span></summary>
+          <div style="margin-top:10px;">
+            <div class="panel">
+              <div class="panel-header">
+                <h2 class="panel-title" data-i18n="rawJsonTitle">Raw API Configuration JSON</h2>
+                <button class="secondary" id="reloadApiConfigButton" type="button" data-i18n="reloadJsonBtn">Reload JSON</button>
+              </div>
+              <div class="panel-body">
+                <form class="stack" id="rawApiConfigForm">
+                  <textarea id="rawApiConfigInput" class="mono" rows="6" spellcheck="false"></textarea>
+                  <div class="actions"><button class="secondary" type="submit" data-i18n="applyJsonBtn">Apply Raw JSON</button></div>
+                </form>
+              </div>
+            </div>
+          </div>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Apple System Settings Sheet -->
+  <div class="modal-backdrop" id="appleSettingsModal" hidden>
+    <div class="modal-card settings-modal-card" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+      <div class="panel-header">
+        <div class="dz-title-group">
+          <span class="sf-icon sf-gearshape sf-17" style="color:var(--apple-blue);" aria-hidden="true"></span>
+          <h2 class="panel-title" id="settingsModalTitle" data-i18n="settingsModalTitle">Settings</h2>
+        </div>
+        <button class="apple-close-circle" id="closeSettingsModalButton" type="button" data-i18n-aria-label="closeAria" aria-label="Close"><span class="sf-icon sf-xmark sf-11" aria-hidden="true"></span></button>
+      </div>
+      <div class="panel-body stack settings-sheet-body">
+        <div>
+          <div class="settings-group-title" data-i18n="prefSecAppearance">Appearance &amp; Accent</div>
+          <div class="apple-inset-list">
+            <div class="apple-list-row">
+              <span class="apple-row-label" data-i18n="prefAppearanceLabel">Appearance</span>
+              <div class="apple-segmented" id="prefThemeGroup" role="group">
+                <button type="button" class="seg-btn" data-pref-theme="auto" data-i18n="themeAuto">Auto</button>
+                <button type="button" class="seg-btn" data-pref-theme="light" data-i18n="themeLight">Light</button>
+                <button type="button" class="seg-btn" data-pref-theme="dark" data-i18n="themeDark">Dark</button>
+              </div>
+            </div>
+            <div class="apple-list-row">
+              <span class="apple-row-label" data-i18n="prefAccentLabel">Accent Color</span>
+              <div class="accent-swatches" id="prefAccentSwatches" role="group">
+                <button type="button" class="accent-swatch" data-pref-accent="blue" style="--swatch:#007aff;" data-i18n-title="accentBlue" data-i18n-aria-label="accentBlue" title="Blue" aria-label="Blue"></button>
+                <button type="button" class="accent-swatch" data-pref-accent="purple" style="--swatch:#af52de;" data-i18n-title="accentPurple" data-i18n-aria-label="accentPurple" title="Purple" aria-label="Purple"></button>
+                <button type="button" class="accent-swatch" data-pref-accent="pink" style="--swatch:#ff2d55;" data-i18n-title="accentPink" data-i18n-aria-label="accentPink" title="Pink" aria-label="Pink"></button>
+                <button type="button" class="accent-swatch" data-pref-accent="red" style="--swatch:#ff3b30;" data-i18n-title="accentRed" data-i18n-aria-label="accentRed" title="Red" aria-label="Red"></button>
+                <button type="button" class="accent-swatch" data-pref-accent="orange" style="--swatch:#ff9500;" data-i18n-title="accentOrange" data-i18n-aria-label="accentOrange" title="Orange" aria-label="Orange"></button>
+                <button type="button" class="accent-swatch" data-pref-accent="amber" style="--swatch:#ffcc00;" data-i18n-title="accentAmber" data-i18n-aria-label="accentAmber" title="Amber" aria-label="Amber"></button>
+                <button type="button" class="accent-swatch" data-pref-accent="green" style="--swatch:#34c759;" data-i18n-title="accentGreen" data-i18n-aria-label="accentGreen" title="Green" aria-label="Green"></button>
+                <button type="button" class="accent-swatch" data-pref-accent="graphite" style="--swatch:#8e8e93;" data-i18n-title="accentGraphite" data-i18n-aria-label="accentGraphite" title="Graphite" aria-label="Graphite"></button>
+              </div>
+            </div>
+            <div class="apple-list-row">
+              <span class="apple-row-label" data-i18n="prefScaleLabel">Interface Size</span>
+              <div class="apple-segmented" id="prefScaleGroup" role="group">
+                <button type="button" class="seg-btn" data-pref-scale="compact" data-i18n="scaleCompact">Compact</button>
+                <button type="button" class="seg-btn" data-pref-scale="default" data-i18n="scaleDefault">Default</button>
+                <button type="button" class="seg-btn" data-pref-scale="large" data-i18n="scaleLarge">Large</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="settings-group-title" data-i18n="prefSecWorkbench">Workbench &amp; Marking Display</div>
+          <div class="apple-inset-list">
+            <label class="apple-list-row">
+              <span class="apple-row-label" data-i18n="prefHighlightLabel">Highlight Intensity</span>
+              <select id="prefHighlightSelect">
+                <option value="subtle" data-i18n="hlSubtle">Subtle</option>
+                <option value="balanced" selected data-i18n="hlBalanced">Balanced</option>
+                <option value="vivid" data-i18n="hlVivid">Vivid</option>
+              </select>
+            </label>
+            <label class="check-item tint-switch"><input id="prefSingleRowPills" type="checkbox"><span data-i18n="prefSingleRowPills">Single-Row Question Bar</span></label>
+            <label class="check-item tint-switch"><input id="prefShowSquiggles" type="checkbox" checked><span data-i18n="prefShowSquiggles">Unsure Reading Underlines</span></label>
+            <label class="check-item tint-switch"><input id="prefShowReviewNotes" type="checkbox"><span data-i18n="prefShowReviewNotes">Show Review Notes</span></label>
+            <label class="check-item tint-switch"><input id="prefAutoCollapse" type="checkbox" checked><span data-i18n="prefAutoCollapse">Auto-Hide Sidebar After Marking</span></label>
+            <label class="check-item tint-switch"><input id="prefReduceMotion" type="checkbox"><span data-i18n="prefReduceMotion">Reduce Motion</span></label>
+          </div>
+        </div>
+
+        <div>
+          <div class="settings-group-title" data-i18n="prefSecGeneral">Language &amp; Engine</div>
+          <div class="apple-inset-list">
+            <label class="apple-list-row">
+              <span class="apple-row-label" data-i18n="prefLanguageLabel">Language</span>
+              <select id="prefLanguageSelect">
+                <option value="en">English</option>
+                <option value="zh">简体中文</option>
+              </select>
+            </label>
+            <button type="button" class="apple-nav-row" id="prefOpenApiEngineBtn">
+              <span data-i18n="prefApiEngineRow">AI Provider &amp; Offline Models…</span>
+              <span class="sf-icon sf-chevron-right sf-13 muted" aria-hidden="true"></span>
+            </button>
+            <button type="button" class="apple-nav-row" id="prefOpenTutorialBtn">
+              <span data-i18n="prefWelcomeGuideRow">Welcome &amp; API Setup Guide…</span>
+              <span class="sf-icon sf-chevron-right sf-13 muted" aria-hidden="true"></span>
+            </button>
+          </div>
+        </div>
+
+        <div class="actions" style="justify-content:space-between;padding-top:4px;">
+          <button class="ghost" id="prefResetBtn" type="button" data-i18n="prefResetBtn">Reset Appearance</button>
+          <button class="primary" id="closeSettingsDoneBtn" type="button" style="min-height:34px;padding:0 18px;" data-i18n="doneBtn">Done</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Connect API Key Modal -->
+  <div class="modal-backdrop" id="apiKeyModal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="apiModalTitle">
+      <div class="panel-header">
+        <h2 class="panel-title" id="apiModalTitle" data-i18n="connectProviderTitle">Connect AI Provider</h2>
+        <button class="apple-close-circle" id="closeApiModalButton" type="button" data-i18n-aria-label="closeAria" aria-label="Close"><span class="sf-icon sf-xmark sf-11" aria-hidden="true"></span></button>
+      </div>
+      <form class="panel-body stack" id="apiKeyModalForm">
+        <label class="field">
+          <span class="micro-label" data-i18n="providerLabel">Provider</span>
+          <select id="modalApiProvider">
+            <option value="deepseek" data-i18n="modalProvDeepseek">Official DeepSeek API</option>
+            <option value="kimi" data-i18n="modalProvKimi">Moonshot Kimi</option>
+            <option value="gemini" data-i18n="modalProvGemini">Google Gemini</option>
+            <option value="vsapi" data-i18n="modalProvCodex">ChatGPT / Codex</option>
+            <option value="openai" data-i18n="provOpenai">OpenAI Official</option>
+            <option value="anthropic" data-i18n="provAnthropic">Anthropic Claude</option>
+            <option value="local_vlm" data-i18n="modalProvLocalVlm">Offline Apple Silicon VLM</option>
+          </select>
+        </label>
+        <label class="field">
+          <span class="micro-label" data-i18n="apiKeyLabel">API Key</span>
+          <input id="modalApiKey" type="password" placeholder="sk-..." required autocomplete="off">
+        </label>
+        <details class="adv-details">
+          <summary><span data-i18n="customModelEndpointSummary">Custom Model &amp; Endpoint</span></summary>
+          <div class="stack" style="margin-top:10px;">
+            <label class="field">
+              <span class="micro-label" data-i18n="modelLabel">Model</span>
+              <input id="modalApiModel" value="deepseek-flash">
+            </label>
+            <label class="field">
+              <span class="micro-label" data-i18n="baseUrlLabel">Base URL</span>
+              <input id="modalApiBaseUrl" type="url" value="https://api.deepseek.com/v1">
+            </label>
+            <div class="actions" style="justify-content:space-between;">
+              <button class="ghost" id="modalOpenFullConfigButton" type="button" data-i18n="fullApiSettingsBtn">Full API Settings →</button>
+              <button class="ghost" id="modalSyncCodexButton" type="button" data-i18n="syncCodexBtn">Sync ~/.codex</button>
+            </div>
+          </div>
+        </details>
+        <div class="actions" style="justify-content:flex-end;">
+          <button class="secondary" id="cancelApiModalButton" type="button" data-i18n="cancel">Cancel</button>
+          <button class="primary" type="submit" data-i18n="saveAndContinueBtn">Save &amp; Continue</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Server Authentication Modal -->
+  <div class="modal-backdrop" id="authTokenModal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+      <div class="panel-header">
+        <h2 class="panel-title" id="authModalTitle" data-i18n="authModalTitleTxt">Workspace Access Token</h2>
+      </div>
+      <form class="panel-body stack" id="authTokenModalForm">
+        <label class="field">
+          <span class="micro-label" data-i18n="accessTokenLabel">Access Token</span>
+          <input id="authTokenInput" type="password" placeholder="gf_..." required autocomplete="off">
+        </label>
+        <div class="actions" style="justify-content:flex-end;">
+          <button class="secondary" id="cancelAuthModalButton" type="button" data-i18n="cancel">Cancel</button>
+          <button class="primary" type="submit" data-i18n="unlockBtn">Unlock</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Apple First-Launch Welcome & API Setup Tutorial -->
+  <div class="modal-backdrop" id="appleOnboardingModal" hidden>
+    <div class="modal-card onboarding-modal-card" role="dialog" aria-modal="true" aria-labelledby="obModalTitle">
+      <div class="ob-top-controls">
+        <button class="icon-btn" id="obLangSwitchBtn" type="button">中文</button>
+        <button class="apple-close-circle" id="closeOnboardingBtn" type="button" data-i18n-aria-label="closeAria" aria-label="Close"><span class="sf-icon sf-xmark sf-11" aria-hidden="true"></span></button>
+      </div>
+      <div id="onboardingStepMount"></div>
+    </div>
+  </div>
+
+  <script defer src="/vendor/marked.min.js"></script>
+  <script defer src="/vendor/katex.min.js"></script>
+  <script defer src="/js/i18n_and_state.js"></script>
+  <script defer src="/js/jobs_and_settings.js"></script>
+  <script defer src="/js/spatial_layout_ui.js"></script>
+  <script defer src="/js/workbench_renderer.js"></script>
+  <script defer src="/js/history_metrics_auth.js"></script>
+</body>
+</html>
