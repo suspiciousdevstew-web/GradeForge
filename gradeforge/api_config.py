@@ -8,8 +8,11 @@ import hashlib
 import ipaddress
 import json
 import os
+import random
 import time
 import uuid
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from threading import Lock
 from typing import Any, Optional
@@ -21,6 +24,8 @@ try:
     import certifi
 except ImportError:  # pragma: no cover
     certifi = None  # type: ignore[assignment]
+
+from .errors import redact_secrets
 
 from .api_catalog import (
     _FAILOVER_ERROR_TOKENS,
@@ -1461,6 +1466,25 @@ def _should_bypass_env_proxy(url: str) -> bool:
         return False
 
 
+def _parse_retry_after(value: Any) -> Optional[float]:
+    if not isinstance(value, (str, bytes, int, float)):
+        return None
+    if isinstance(value, (int, float)):
+        return max(0.0, float(value))
+    try:
+        raw = value.decode("latin-1").strip() if isinstance(value, bytes) else value.strip()
+        if not raw:
+            return None
+        if raw.replace(".", "", 1).isdigit():
+            return max(0.0, float(raw))
+        dt = parsedate_to_datetime(raw)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return max(0.0, (dt - datetime.now(timezone.utc)).total_seconds())
+    except Exception:
+        return None
+
+
 def _post_json(
     url: str,
     *,
@@ -1520,8 +1544,13 @@ def _post_json(
             if resp.status_code in {429, 502, 503, 504} and attempt < attempts:
                 body_low = (resp.text or "").lower() if resp.status_code == 429 else ""
                 if "insufficient balance" not in body_low and "is suspended" not in body_low:
+                    delay = 1.1 * attempt
+                    headers_obj = getattr(resp, "headers", None)
+                    ra = _parse_retry_after(headers_obj.get("Retry-After") if hasattr(headers_obj, "get") else None)
+                    if ra is not None:
+                        delay = max(delay, min(ra, 8.0))
                     resp.close()
-                    time.sleep(1.1 * attempt)
+                    time.sleep(delay + random.uniform(0, 0.25))
                     continue
             return resp
         except (requests.RequestException, OSError) as exc:
@@ -1530,8 +1559,8 @@ def _post_json(
             if attempt < attempts:
                 time.sleep(1.1 * attempt)
                 continue
-            raise RuntimeError(f"API request failed ({url}): {exc.__class__.__name__}") from exc
-    raise RuntimeError(f"API request failed ({url}): {last_exc}")
+            raise RuntimeError(redact_secrets(f"API request failed ({url}): {exc.__class__.__name__}")) from exc
+    raise RuntimeError(redact_secrets(f"API request failed ({url}): {last_exc}"))
 
 
 def _read_bundled_provider_keys() -> dict[str, str]:

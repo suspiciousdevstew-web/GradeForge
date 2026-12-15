@@ -11,7 +11,7 @@
   }
 })();
 
-// GradeForge v5.2.1 — Classic Workbench State, Bilingual i18n, Theme & Dropzone Bindings
+// GradeForge v5.3.0 — Classic Workbench State, Bilingual i18n, Theme & Dropzone Bindings
 
     const state = {
       result: null,

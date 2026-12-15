@@ -11,7 +11,9 @@ import os
 import platform
 import re
 import sys
+import time
 import traceback
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from threading import Lock
@@ -45,6 +47,7 @@ from .auth import (
 from .batch import build_batch_csv, build_batch_reports_zip, run_batch_marking
 from .benchmark import evaluate_heuristic_replay_impact
 from .config import DATA_DIR, DB_FILE, MAX_UPLOAD_MB, PAGE_ASSETS_DIR, ROOT_DIR, UI_DIR, ensure_data_files, load_local_env
+from .errors import build_error_payload, format_exception_message, redact_secrets
 from .db import (
     ensure_database,
     get_job_state,
@@ -197,10 +200,22 @@ async def enforce_nonlocal_authentication(request: Request, call_next):
     return resp
 
 
+@app.exception_handler(Exception)
+async def _unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    payload = build_error_payload(exc)
+    tb = "".join(traceback.format_exception(type(exc), exc, exc.__traceback__)).rstrip()
+    log(f"Unhandled error {payload['errorId']} on {request.method} {request.url.path}: {payload['error']}\n{tb}", "ERROR")
+    return JSONResponse(status_code=500, content={"detail": payload["error"], **payload})
+
+
 EXECUTOR = ThreadPoolExecutor(max_workers=2)
 JOBS: dict[str, dict[str, Any]] = {}
 JOBS_LOCK = Lock()
 MAX_STORED_JOBS = 100
+_CLIENT_ERROR_LOCK = Lock()
+_CLIENT_ERROR_TIMESTAMPS: deque[float] = deque()
+_CLIENT_ERROR_WINDOW_SEC = 60.0
+_CLIENT_ERROR_MAX_PER_WINDOW = 30
 
 
 @app.get("/api/auth/status")
@@ -342,7 +357,7 @@ def test_api_config_endpoint(body: Optional[dict[str, Any]] = Body(default=None)
             override.pop("apiKey", None)
         return test_api_connection(override=override)
     except Exception as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise HTTPException(status_code=400, detail=redact_secrets(format_exception_message(exc))) from exc
 
 
 @app.get("/api/local-models")
@@ -358,7 +373,7 @@ def seed_local_models_endpoint() -> dict[str, Any]:
         status_res["seedResult"] = seed_res
         return status_res
     except Exception as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise HTTPException(status_code=400, detail=redact_secrets(format_exception_message(exc))) from exc
 
 
 @app.post("/api/local-models/download")
@@ -370,9 +385,9 @@ def download_local_model_endpoint(body: dict[str, Any] = Body(...)) -> dict[str,
     try:
         return start_local_model_download(model_id, blocking=blocking)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise HTTPException(status_code=400, detail=redact_secrets(format_exception_message(exc))) from exc
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise HTTPException(status_code=500, detail=redact_secrets(format_exception_message(exc))) from exc
 
 
 @app.post("/api/local-models/stop")
@@ -426,21 +441,25 @@ async def mark_paper(
         stage="Queued for OCR, rubric decomposition, and AI grading.",
     )
     expected = _parse_optional_float(expectedTotalScore)
-    EXECUTOR.submit(
-        _run_marking_job,
-        job_id,
-        uploads,
-        teacher_uploads,
-        subject,
-        studentName,
-        paperTitle,
-        parsed_max_marks,
-        expected,
-        model,
-        manualFeedback,
-        reportLanguage,
-        precision,
-    )
+    try:
+        EXECUTOR.submit(
+            _run_marking_job,
+            job_id,
+            uploads,
+            teacher_uploads,
+            subject,
+            studentName,
+            paperTitle,
+            parsed_max_marks,
+            expected,
+            model,
+            manualFeedback,
+            reportLanguage,
+            precision,
+        )
+    except RuntimeError as exc:
+        _mark_job_failed(job_id, build_error_payload(exc))
+        raise HTTPException(status_code=503, detail="The marking engine is restarting. Please try again in a moment.") from exc
     return {"jobId": job_id}
 
 
@@ -509,7 +528,7 @@ async def mark_paper_sync(
             paper_title=paperTitle,
         )
     except (RuntimeError, ValueError) as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise HTTPException(status_code=400, detail=redact_secrets(format_exception_message(exc))) from exc
     return _model_to_dict(result)
 
 
@@ -888,21 +907,25 @@ async def batch_mark(
     precision = _parse_precision_json(precisionOptions)
     job_id = new_id("batchjob")
     _set_job(job_id, jobType="batch_mark", status="processing", paperTitle=paperTitle, subject=subject, stage="Queued class batch marking.")
-    EXECUTOR.submit(
-        _run_batch_job,
-        job_id,
-        student_uploads,
-        mark_scheme_uploads,
-        question_paper_uploads,
-        marker_spec_uploads,
-        subject,
-        paperTitle,
-        parsed_max_marks,
-        model,
-        manualFeedback,
-        reportLanguage,
-        precision,
-    )
+    try:
+        EXECUTOR.submit(
+            _run_batch_job,
+            job_id,
+            student_uploads,
+            mark_scheme_uploads,
+            question_paper_uploads,
+            marker_spec_uploads,
+            subject,
+            paperTitle,
+            parsed_max_marks,
+            model,
+            manualFeedback,
+            reportLanguage,
+            precision,
+        )
+    except RuntimeError as exc:
+        _mark_job_failed(job_id, build_error_payload(exc))
+        raise HTTPException(status_code=503, detail="The marking engine is restarting. Please try again in a moment.") from exc
     return {"jobId": job_id}
 
 
@@ -945,7 +968,7 @@ async def batch_mark_sync(
             precision_options=precision,
         )
     except (RuntimeError, ValueError) as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise HTTPException(status_code=400, detail=redact_secrets(format_exception_message(exc))) from exc
     return _model_to_dict(batch_result)
 
 
@@ -1036,7 +1059,7 @@ def sample_run(sample_id: str, body: Optional[dict[str, Any]] = Body(default=Non
         )
         return {"mode": "single", "result": _model_to_dict(output.result)}
     except (RuntimeError, ValueError) as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise HTTPException(status_code=400, detail=redact_secrets(format_exception_message(exc))) from exc
 
 
 @app.get("/api/update-check")
@@ -1057,6 +1080,29 @@ def get_page_asset(session_id: str, file_name: str) -> FileResponse:
 @app.get("/api/logs", response_class=PlainTextResponse)
 def logs() -> str:
     return read_log_tail()
+
+
+@app.post("/api/client-errors")
+def client_error_report_endpoint(body: Optional[dict[str, Any]] = Body(default=None)) -> dict[str, Any]:
+    payload = body if isinstance(body, dict) else {}
+    message = str(payload.get("message") or "").strip()[:500]
+    source = str(payload.get("source") or "").strip()[:200]
+    stack = str(payload.get("stack") or "").strip()[:2000]
+    version = str(payload.get("version") or "").strip()[:20]
+    now = time.monotonic()
+    with _CLIENT_ERROR_LOCK:
+        while _CLIENT_ERROR_TIMESTAMPS and (now - _CLIENT_ERROR_TIMESTAMPS[0]) > _CLIENT_ERROR_WINDOW_SEC:
+            _CLIENT_ERROR_TIMESTAMPS.popleft()
+        if len(_CLIENT_ERROR_TIMESTAMPS) >= _CLIENT_ERROR_MAX_PER_WINDOW:
+            return {"ok": True, "logged": False}
+        _CLIENT_ERROR_TIMESTAMPS.append(now)
+    ver_tag = f" v{version}" if version else ""
+    src_part = f" @ {source}" if source else ""
+    line = f"[ui{ver_tag}] {message or 'Unknown client error'}{src_part}"
+    if stack:
+        line = f"{line}\n{stack}"
+    log(line.rstrip(), "WARN")
+    return {"ok": True, "logged": True}
 
 
 @app.get("/LICENSE", include_in_schema=False)
@@ -1109,12 +1155,23 @@ def static_files(path: str) -> Response:
 
 
 async def _read_upload(file: UploadFile, role: str) -> UploadedDocument:
-    data = await file.read()
-    if not data:
+    limit = int(MAX_UPLOAD_MB * 1024 * 1024)
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = await file.read(1024 * 1024)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > limit:
+            raise HTTPException(
+                status_code=413,
+                detail=f"{file.filename or role} is larger than {MAX_UPLOAD_MB} MB; limit is {MAX_UPLOAD_MB} MB.",
+            )
+        chunks.append(chunk)
+    if total == 0:
         raise HTTPException(status_code=400, detail=f"{file.filename or role} is empty.")
-    size_mb = len(data) / 1024 / 1024
-    if size_mb > MAX_UPLOAD_MB:
-        raise HTTPException(status_code=413, detail=f"{file.filename or role} is {size_mb:.1f} MB; limit is {MAX_UPLOAD_MB} MB.")
+    data = b"".join(chunks)
     return UploadedDocument(
         role=role,
         file_name=file.filename or role,
@@ -1179,6 +1236,25 @@ def _infer_stage_progress(stage: str, prev_progress: int = 0) -> int:
     return max(prev_progress, min(99, inferred))
 
 
+def _safe_progress(job_id: str):
+    def _cb(stage: str) -> None:
+        try:
+            _set_job(job_id, status="processing", stage=stage)
+        except Exception as exc:
+            log(f"Progress update for job {job_id} skipped: {exc}", "WARN")
+
+    return _cb
+
+
+def _mark_job_failed(job_id: str, payload: dict[str, Any]) -> None:
+    try:
+        _set_job(job_id, status="error", stage="Failed.", **payload)
+    except Exception as persist_exc:
+        log(f"Could not persist failure for job {job_id}: {persist_exc}", "ERROR")
+        with JOBS_LOCK:
+            JOBS[job_id] = {**(JOBS.get(job_id) or {"id": job_id}), "status": "error", "stage": "Failed.", **payload}
+
+
 def _run_marking_job(
     job_id: str,
     uploads: list[UploadedDocument],
@@ -1207,14 +1283,18 @@ def _run_marking_job(
             teacher_uploads=teacher_uploads,
             student_name=student_name,
             paper_title=paper_title,
-            progress_callback=lambda stage: _set_job(job_id, status="processing", stage=stage),
+            progress_callback=_safe_progress(job_id),
         )
         _set_job(job_id, status="completed", progress=100, stage="Completed.", result=_model_to_dict(result))
         log(f"Marking job {job_id} completed with {result.totalAwarded:g}/{result.maxMarks:g} using {result.engine}.")
     except Exception as exc:
-        err_text = _format_job_error(exc)
-        log(f"Marking job {job_id} failed: {err_text}\n{traceback.format_exc().rstrip()}", "ERROR")
-        _set_job(job_id, status="error", stage="Failed.", error=err_text)
+        payload = build_error_payload(exc)
+        log(
+            f"Marking job {job_id} failed [{payload['errorId']} {payload['errorCode']}]: {payload['error']}\n"
+            f"{traceback.format_exc().rstrip()}",
+            "ERROR",
+        )
+        _mark_job_failed(job_id, payload)
 
 
 def _run_marking(
@@ -1276,7 +1356,7 @@ def _run_batch_job(
             manual_feedback=manual_feedback,
             report_language=report_language,
             precision_options=precision_options,
-            progress_callback=lambda stage: _set_job(job_id, status="processing", stage=stage),
+            progress_callback=_safe_progress(job_id),
         )
         _set_job(job_id, status="completed", progress=100, stage="Completed.", batch=_model_to_dict(batch_result))
         log(
@@ -1284,19 +1364,17 @@ def _run_batch_job(
             f"student(s), mean={batch_result.summary.meanMarks:g}/{batch_result.summary.maxMarks:g}."
         )
     except Exception as exc:
-        err_text = _format_job_error(exc)
-        log(f"Batch job {job_id} failed: {err_text}\n{traceback.format_exc().rstrip()}", "ERROR")
-        _set_job(job_id, status="error", stage="Failed.", error=err_text)
+        payload = build_error_payload(exc)
+        log(
+            f"Batch job {job_id} failed [{payload['errorId']} {payload['errorCode']}]: {payload['error']}\n"
+            f"{traceback.format_exc().rstrip()}",
+            "ERROR",
+        )
+        _mark_job_failed(job_id, payload)
 
 
 def _format_job_error(exc: BaseException) -> str:
-    msg = str(exc).strip()
-    cls_name = type(exc).__name__
-    if not msg:
-        return cls_name
-    if isinstance(exc, KeyError) or len(msg) <= 24 and not any(c.isspace() for c in msg):
-        return f"{cls_name}: {msg}"
-    return msg
+    return format_exception_message(exc)
 
 
 def _set_job(job_id: str, **updates: Any) -> None:
@@ -1330,7 +1408,7 @@ def _parse_precision_json(raw: str) -> PrecisionOptions:
         if isinstance(parsed, dict):
             return coerce_precision_options(parsed)
     except Exception:
-        pass
+        log("Ignored malformed precisionOptions JSON; using defaults.", "WARN")
     return PrecisionOptions()
 
 

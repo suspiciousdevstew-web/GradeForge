@@ -99,6 +99,16 @@ def _normalize_usage(raw_usage: Any) -> dict[str, int]:
     }
 
 
+def _short_json(data: Any, limit: int = 300) -> str:
+    try:
+        text = json.dumps(data, ensure_ascii=False, default=str)
+    except Exception:
+        text = str(data)
+    if len(text) > limit:
+        return text[:limit] + "…"
+    return text
+
+
 def _decode_api_response(response: requests.Response, *, source: str = "", url: str = "") -> dict[str, Any]:
     if response.status_code >= 400:
         detail = ""
@@ -121,6 +131,8 @@ def _decode_api_response(response: requests.Response, *, source: str = "", url: 
             raise RuntimeError(
                 f"API returned HTTP 402: {clean_detail} — API key authenticated on {host}, but account balance is insufficient."
             )
+        if response.status_code == 429:
+            raise RuntimeError(f"API returned HTTP 429: {clean_detail} — rate limit reached on {host}.")
         if response.status_code in {502, 503, 504}:
             creds_note = f"credentials from {source} were accepted, but " if source else ""
             raise RuntimeError(
@@ -320,7 +332,7 @@ def _call_openai_compatible(
         msg_obj = choice_0["message"]
         content = msg_obj.get("content")
     except (KeyError, IndexError, TypeError) as exc:
-        raise RuntimeError(f"Unexpected OpenAI-compatible response shape: {data}") from exc
+        raise RuntimeError(f"Unexpected OpenAI-compatible response shape: {_short_json(data)}") from exc
     if isinstance(content, list):
         content = "".join(str(part.get("text") or "") for part in content if isinstance(part, dict))
     raw_str = str(content or "").strip()
@@ -470,7 +482,7 @@ def _call_deepseek(
                 raw_content = str(content_val or "").strip()
             finish_reason = str(choice_0.get("finish_reason") or "").strip().lower()
         except (KeyError, IndexError, TypeError) as exc:
-            raise RuntimeError(f"Unexpected DeepSeek response shape: {data}") from exc
+            raise RuntimeError(f"Unexpected DeepSeek response shape: {_short_json(data)}") from exc
 
         usage_out = _normalize_usage(data.get("usage"))
         needs_budget_retry = (
@@ -723,7 +735,7 @@ def _call_kimi(
                 raw_content = str(content_val or "").strip()
             finish_reason = str(choice_0.get("finish_reason") or "").strip().lower()
         except (KeyError, IndexError, TypeError) as exc:
-            raise RuntimeError(f"Unexpected Kimi response shape: {data}") from exc
+            raise RuntimeError(f"Unexpected Kimi response shape: {_short_json(data)}") from exc
 
         usage_out = _normalize_usage(data.get("usage"))
         if not raw_content or _has_unclosed_think_tag(raw_content) or finish_reason == "length":
@@ -981,7 +993,7 @@ def _call_gemini(
             )
             text = "" if _has_unclosed_think_tag(text) else _strip_closed_think_tags(text)
         except (KeyError, IndexError, TypeError) as exc:
-            raise RuntimeError(f"Unexpected Gemini response shape: {data}") from exc
+            raise RuntimeError(f"Unexpected Gemini response shape: {_short_json(data)}") from exc
 
         um = data.get("usageMetadata") or {}
         in_tok = int(um.get("promptTokenCount", 0) or 0)
@@ -1048,5 +1060,5 @@ def _call_anthropic(
         blocks = data["content"]
         text = "".join(str(block.get("text") or "") for block in blocks if isinstance(block, dict))
     except (KeyError, IndexError, TypeError) as exc:
-        raise RuntimeError(f"Unexpected Anthropic response shape: {data}") from exc
+        raise RuntimeError(f"Unexpected Anthropic response shape: {_short_json(data)}") from exc
     return text.strip(), _normalize_usage(data.get("usage"))

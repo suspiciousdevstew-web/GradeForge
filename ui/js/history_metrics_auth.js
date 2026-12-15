@@ -1,4 +1,4 @@
-// GradeForge v5.2.1 — Classic History, Rules, Feedback & Auth Recovery
+// GradeForge v5.3.0 — Classic History, Rules, Feedback & Auth Recovery
 
     function highlightEvidenceInText(rawText, terms) {
       const source = String(rawText || "");
@@ -344,10 +344,88 @@
       return tok ? Object.assign({}, extra, { "X-GradeForge-Token": tok }) : Object.assign({}, extra);
     }
 
+    const ERROR_COPY = {
+      en: {
+        api_auth: { title: "API Key Not Accepted", hint: "Open Settings › API and re-enter the key for this provider." },
+        api_quota: { title: "Provider Balance Exhausted", hint: "Top up the provider account, or switch to another engine in the model menu." },
+        api_rate_limit: { title: "Provider Is Busy", hint: "Too many requests in a short time. Wait a moment, then try again." },
+        api_unavailable: { title: "Provider Temporarily Unavailable", hint: "The AI service didn't respond correctly. Try again in a minute." },
+        api_timeout: { title: "Request Timed Out", hint: "The AI service took too long to answer. Try again, or choose a faster model." },
+        network: { title: "No Connection to the AI Service", hint: "Check your internet connection or proxy settings, then try again." },
+        api_not_configured: { title: "API Not Set Up", hint: "Add an API key in Settings › API before marking." },
+        api_bad_response: { title: "Unexpected Response", hint: "The AI returned an incomplete answer. Trying again usually fixes this." },
+        document_unreadable: { title: "Couldn't Read a Document", hint: "Make sure the file isn't password-protected or damaged, then upload it again." },
+        invalid_input: { title: "Check Your Inputs", hint: "One of the fields or files needs attention." },
+        out_of_memory: { title: "Not Enough Memory", hint: "Close other apps or mark fewer pages at once, then try again." },
+        interrupted: { title: "Marking Was Interrupted", hint: "GradeForge restarted while this paper was being marked. Start marking again." },
+        client_timeout: { title: "GradeForge Isn't Responding", hint: "The local engine took too long to reply. Try again in a moment." },
+        internal: { title: "Something Went Wrong", hint: "Copy the details and check Settings › Engine Logs." },
+        _ui: {
+          copy: "Copy Details", ok: "OK", retry: "Try Again", copied: "Details copied", ref: "Reference",
+          reconnecting: "Reconnecting to GradeForge…",
+          requestTimeout: "GradeForge took too long to respond.",
+          networkOffline: "Can't reach the GradeForge engine."
+        }
+      },
+      zh: {
+        api_auth: { title: "API 密钥未通过验证", hint: "请打开「设置 › API」，重新输入该服务商的密钥。" },
+        api_quota: { title: "服务商余额不足", hint: "请为服务商账户充值，或在模型菜单中切换其他引擎。" },
+        api_rate_limit: { title: "服务商请求繁忙", hint: "短时间内请求过多，请稍候再试。" },
+        api_unavailable: { title: "服务商暂时不可用", hint: "AI 服务暂未正常响应，请一分钟后重试。" },
+        api_timeout: { title: "请求超时", hint: "AI 服务响应时间过长，请重试或选择更快的模型。" },
+        network: { title: "无法连接 AI 服务", hint: "请检查网络连接或代理设置后重试。" },
+        api_not_configured: { title: "尚未配置 API", hint: "开始批改前，请在「设置 › API」中添加 API 密钥。" },
+        api_bad_response: { title: "响应异常", hint: "AI 返回的内容不完整，重试通常即可解决。" },
+        document_unreadable: { title: "无法读取文档", hint: "请确认文件未加密或损坏，然后重新上传。" },
+        invalid_input: { title: "请检查输入", hint: "部分字段或文件需要修改。" },
+        out_of_memory: { title: "内存不足", hint: "请关闭其他应用或减少单次批改的页数后重试。" },
+        interrupted: { title: "批改已中断", hint: "批改过程中 GradeForge 已重启，请重新开始批改。" },
+        client_timeout: { title: "GradeForge 未响应", hint: "本地引擎响应超时，请稍后重试。" },
+        internal: { title: "出现了问题", hint: "请复制下方详情，并查看「设置 › 引擎日志」。" },
+        _ui: {
+          copy: "拷贝详情", ok: "好", retry: "重试", copied: "详情已拷贝", ref: "参考编号",
+          reconnecting: "正在重新连接 GradeForge…",
+          requestTimeout: "GradeForge 响应超时。",
+          networkOffline: "无法连接 GradeForge 引擎。"
+        }
+      }
+    };
+
+    function errCopy(key) {
+      const lang = state.language === "zh" ? ERROR_COPY.zh : ERROR_COPY.en;
+      return (lang._ui && lang._ui[key]) || ERROR_COPY.en._ui[key] || "";
+    }
+
+    function errEntry(code) {
+      const lang = state.language === "zh" ? ERROR_COPY.zh : ERROR_COPY.en;
+      return lang[code] || lang.internal || ERROR_COPY.en.internal;
+    }
+
     async function api(path, options = {}) {
+      const timeoutMs = Object.prototype.hasOwnProperty.call(options, "timeoutMs") ? Number(options.timeoutMs) : 60000;
       const opts = Object.assign({ credentials: "same-origin" }, options);
+      delete opts.timeoutMs;
       opts.headers = authHeaders(options.headers || {});
-      const response = await fetch(path, opts);
+      let controller = null;
+      let timerId = null;
+      if (!opts.signal && timeoutMs > 0 && typeof AbortController !== "undefined") {
+        controller = new AbortController();
+        opts.signal = controller.signal;
+        timerId = setTimeout(() => controller.abort(), timeoutMs);
+      }
+      let response;
+      try {
+        response = await fetch(path, opts);
+      } catch (err) {
+        const isAbort = Boolean(err && err.name === "AbortError");
+        const wrapped = new Error(errCopy(isAbort ? "requestTimeout" : "networkOffline"));
+        wrapped.code = isAbort ? "client_timeout" : "network";
+        wrapped.transient = true;
+        wrapped.retryable = true;
+        throw wrapped;
+      } finally {
+        if (timerId) clearTimeout(timerId);
+      }
       if (response.status === 401 && path !== "/api/auth/login") {
         openAuthTokenModal();
       }
@@ -380,7 +458,14 @@
       let data = {};
       try { data = text ? JSON.parse(text) : {}; } catch (_error) { data = { detail: text }; }
       if (!response.ok) {
-        throw new Error(formatApiErrorDetail(data.detail || data.error, `HTTP ${response.status}`));
+        const err = new Error(formatApiErrorDetail(data.detail || data.error, `HTTP ${response.status}`));
+        err.status = response.status;
+        err.code = data.errorCode || "";
+        err.errorId = data.errorId || "";
+        err.hint = data.errorHint || "";
+        err.retryable = Boolean(data.retryable);
+        err.transient = [502, 503, 504].includes(response.status);
+        throw err;
       }
       return data;
     }
@@ -435,10 +520,10 @@
           if (activeJob && activeJob.id) {
             if (activeJob.jobType === "batch_mark") {
               startJobProgress({ kind: "batch", stage: activeJob.stage || t("resumingStage"), pct: activeJob.progress || 15, title: activeJob.paperTitle || t("tabBatch") });
-              pollBatchJob(activeJob.id).catch(() => {});
+              pollBatchJob(activeJob.id).catch((e) => presentError(e));
             } else {
               startJobProgress({ kind: "single", stage: activeJob.stage || t("resumingStage"), pct: activeJob.progress || 15, title: `${activeJob.studentName || t("studentCol")} — ${activeJob.paperTitle || t("markedPaperFallback")}` });
-              pollJob(activeJob.id, activeJob).catch(() => {});
+              pollJob(activeJob.id, activeJob).catch((e) => presentError(e));
             }
           }
         }
@@ -453,7 +538,178 @@
       toast.textContent = message;
       toast.classList.add("show");
       clearTimeout(state.toastTimer);
-      state.toastTimer = setTimeout(() => toast.classList.remove("show"), 3200);
+      const duration = Math.min(8000, Math.max(3200, 1800 + String(message || "").length * 45));
+      state.toastTimer = setTimeout(() => toast.classList.remove("show"), duration);
+    }
+
+    let _activeErrorInfo = null;
+    let _activeErrorRetry = null;
+
+    function errorDetailsText(info) {
+      const i = info || {};
+      const ver = (state.status && state.status.version) || "";
+      return [
+        `GradeForge${ver ? ` ${ver}` : ""}`,
+        `Reference: ${i.errorId || "none"}`,
+        `Code: ${i.code || "internal"}`,
+        `Message: ${i.message || ""}`,
+        `Time: ${new Date().toISOString()}`
+      ].join("\n");
+    }
+
+    async function copyTextToClipboard(text) {
+      let copied = false;
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        try {
+          await navigator.clipboard.writeText(text);
+          copied = true;
+        } catch (_e) {}
+      }
+      if (!copied && document.body) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try { copied = document.execCommand("copy"); } catch (_e) {}
+        document.body.removeChild(ta);
+      }
+      if (copied) showToast(errCopy("copied"));
+    }
+
+    function closeErrorSheet() {
+      _activeErrorRetry = null;
+      const modal = $("#errorSheetModal");
+      if (modal) setAppleModalOpen(modal, false);
+    }
+
+    function showErrorSheet({ code = "", message = "", hint = "", errorId = "", retryable = false, onRetry = null } = {}) {
+      const modal = $("#errorSheetModal");
+      if (!modal) {
+        showToast(message || t("error"));
+        return;
+      }
+      const lang = state.language === "zh" ? ERROR_COPY.zh : ERROR_COPY.en;
+      const entry = errEntry(code || "internal");
+      const titleEl = $("#errorSheetTitle");
+      const msgEl = $("#errorSheetMessage");
+      const hintEl = $("#errorSheetHint");
+      const refEl = $("#errorSheetRef");
+      const okBtn = $("#errorSheetOkButton");
+      const retryBtn = $("#errorSheetRetryButton");
+      const copyBtn = $("#errorSheetCopyButton");
+      if (titleEl) titleEl.textContent = entry.title;
+      if (msgEl) msgEl.textContent = message || entry.title;
+      if (hintEl) hintEl.textContent = (code && lang[code] ? entry.hint : (hint || entry.hint)) || "";
+      if (refEl) {
+        refEl.hidden = !errorId;
+        refEl.textContent = errorId ? `${errCopy("ref")}: ${errorId}` : "";
+      }
+      if (okBtn) okBtn.textContent = errCopy("ok");
+      if (retryBtn) retryBtn.textContent = errCopy("retry");
+      if (copyBtn) copyBtn.textContent = errCopy("copy");
+      const canRetry = Boolean(retryable && typeof onRetry === "function");
+      _activeErrorInfo = { code: code || "internal", message: message || "", errorId: errorId || "" };
+      _activeErrorRetry = canRetry ? onRetry : null;
+      if (retryBtn) retryBtn.hidden = !canRetry;
+      if (okBtn) {
+        okBtn.classList.toggle("primary", !canRetry);
+        okBtn.classList.toggle("secondary", canRetry);
+      }
+      if (!modal.dataset.bound) {
+        modal.dataset.bound = "1";
+        okBtn?.addEventListener("click", closeErrorSheet);
+        retryBtn?.addEventListener("click", () => {
+          const cb = _activeErrorRetry;
+          closeErrorSheet();
+          if (cb) cb();
+        });
+        copyBtn?.addEventListener("click", () => copyTextToClipboard(errorDetailsText(_activeErrorInfo)));
+        modal.addEventListener("click", (e) => { if (e.target === modal) closeErrorSheet(); });
+        document.addEventListener("keydown", (e) => {
+          if (e.key === "Escape" && !modal.hidden) closeErrorSheet();
+        });
+      }
+      setAppleModalOpen(modal, true);
+      const focusTarget = canRetry ? retryBtn : okBtn;
+      if (focusTarget) setTimeout(() => focusTarget.focus(), 40);
+    }
+
+    function jobError(job) {
+      const j = job || {};
+      const err = new Error(j.error || t("markingFailed"));
+      err.code = j.errorCode || (j.status === "interrupted" ? "interrupted" : "");
+      err.hint = j.errorHint || "";
+      err.errorId = j.errorId || "";
+      err.retryable = j.status === "interrupted" ? true : Boolean(j.retryable);
+      return err;
+    }
+
+    function presentError(error, { retry } = {}) {
+      if (!error || error.presented) return;
+      error.presented = true;
+      const message = (error && error.message) || String(error || t("error"));
+      const code = (error && error.code) || "";
+      const errorId = (error && error.errorId) || "";
+      const hint = (error && error.hint) || "";
+      const retryable = Boolean(error && error.retryable);
+      if (code || errorId || message.length > 90) {
+        showErrorSheet({ code, message, hint, errorId, retryable, onRetry: retry });
+      } else {
+        showToast(message);
+      }
+    }
+
+    function pollJobUntilDone(jobId, timerKey, onProgress) {
+      if (state[timerKey]) {
+        clearTimeout(state[timerKey]);
+        state[timerKey] = null;
+      }
+      const tokenKey = `${timerKey}Token`;
+      const myToken = (Number(state[tokenKey]) || 0) + 1;
+      state[tokenKey] = myToken;
+      let failures = 0;
+
+      return new Promise((resolve, reject) => {
+        const schedule = (delayMs) => {
+          if (state[tokenKey] !== myToken) return;
+          state[timerKey] = setTimeout(tick, delayMs);
+        };
+        const tick = async () => {
+          if (state[tokenKey] !== myToken) return;
+          try {
+            const job = await api(`/api/mark-paper/status/${encodeURIComponent(jobId)}`, { timeoutMs: 15000 });
+            if (state[tokenKey] !== myToken) return;
+            failures = 0;
+            if (job.status === "completed") {
+              state[timerKey] = null;
+              resolve(job);
+            } else if (job.status === "error" || job.status === "interrupted") {
+              state[timerKey] = null;
+              reject(jobError(job));
+            } else {
+              if (onProgress) onProgress(job, null);
+              schedule(950);
+            }
+          } catch (err) {
+            if (state[tokenKey] !== myToken) return;
+            const isTransient = Boolean(
+              err && (err.transient || err.code === "network" || err.code === "client_timeout" || Number(err.status || 0) >= 502)
+            );
+            if (isTransient && failures < 8) {
+              failures += 1;
+              if (onProgress) onProgress(null, { reconnecting: true, failures });
+              schedule(Math.min(8000, 950 * (2 ** (failures - 1))));
+              return;
+            }
+            state[timerKey] = null;
+            reject(err);
+          }
+        };
+        tick();
+      });
     }
 
     function escapeHtml(value) {
@@ -734,10 +990,43 @@
       });
     }
 
+    const _seenClientErrors = new Set();
+
+    function reportClientError(message, source = "", stack = "") {
+      const msg = String(message || "").trim().slice(0, 500);
+      if (!msg || _seenClientErrors.has(msg) || _seenClientErrors.size >= 10) return;
+      _seenClientErrors.add(msg);
+      const version = (state.status && state.status.version) || "";
+      fetch("/api/client-errors", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({
+          message: msg,
+          source: String(source || "").slice(0, 200),
+          stack: String(stack || "").slice(0, 2000),
+          version: String(version || "").slice(0, 20)
+        })
+      }).catch(() => {});
+    }
+
     if (typeof window !== "undefined") {
+      window.addEventListener("error", (event) => {
+        const src = event && event.filename ? `${event.filename}:${event.lineno || 0}` : "";
+        const stack = event && event.error && event.error.stack ? event.error.stack : "";
+        reportClientError((event && event.message) || "Script error", src, stack);
+      });
+      window.addEventListener("unhandledrejection", (event) => {
+        const reason = event && event.reason;
+        const msg = (reason && reason.message) || String(reason || "Unhandled promise rejection");
+        const stack = (reason && reason.stack) || "";
+        reportClientError(msg, "unhandledrejection", stack);
+      });
       window.openAppleOnboardingModal = openAppleOnboardingModal;
       window.closeAppleOnboardingModal = closeAppleOnboardingModal;
       window.persistOnboardingCompleted = persistOnboardingCompleted;
       window.maybeShowStartupOnboarding = maybeShowStartupOnboarding;
       window.bindAppleOnboarding = bindAppleOnboarding;
+      window.showErrorSheet = showErrorSheet;
+      window.presentError = presentError;
     }

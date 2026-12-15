@@ -42,6 +42,7 @@ let symbols: [SymbolSpec] = [
     SymbolSpec(slug: "doc-search", symbolName: "doc.text.magnifyingglass", canvasPx: 288),
     SymbolSpec(slug: "gearshape", symbolName: "gearshape.fill", canvasPx: 144),
     SymbolSpec(slug: "xmark", symbolName: "xmark", canvasPx: 144),
+    SymbolSpec(slug: "exclamation-triangle", symbolName: "exclamationmark.triangle.fill", canvasPx: 144),
 ]
 
 func makeBitmap(width: Int, height: Int) -> NSBitmapImageRep {

@@ -1,4 +1,4 @@
-// GradeForge v5.2.1 — Classic Jobs, Polling, API Settings, Batch, Rules & Native Export
+// GradeForge v5.3.0 — Classic Jobs, Polling, API Settings, Batch, Rules & Native Export
 
     function collectPrecisionOptions({ forBatch = false } = {}) {
       const activeFmt = (forBatch && $("#batchWorkFormatSelect") && $("#batchWorkFormatSelect").value)
@@ -82,6 +82,7 @@
       try {
         const data = await api(`/api/samples/${encodeURIComponent(sampleId)}/run`, {
           method: "POST",
+          timeoutMs: 0,
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             model: spec.modelParam,
@@ -125,7 +126,7 @@
         }
       } catch (err) {
         stopJobProgress();
-        throw err;
+        presentError(err);
       } finally {
         if (btn) btn.disabled = false;
       }
@@ -301,69 +302,54 @@
         await pollJob(data.jobId, { studentName: submittedStudent, paperTitle: submittedPaper, subject: submittedSubject });
       } catch (error) {
         stopJobProgress();
-        showToast(error.message || String(error));
+        presentError(error, { retry: () => { const f = $("#markForm"); if (f && f.requestSubmit) f.requestSubmit(); } });
       } finally {
         if (button) button.disabled = false;
       }
     }
 
     async function pollJob(jobId, meta = {}) {
-      if (state.polling) clearInterval(state.polling);
-      return new Promise((resolve, reject) => {
-        const tick = async () => {
-          try {
-            const job = await api(`/api/mark-paper/status/${encodeURIComponent(jobId)}`);
-            if (job.status === "completed") {
-              clearInterval(state.polling);
-              state.polling = null;
-              const histId = (job.result && job.result.audit && job.result.audit.historyId) || null;
-              state.currentSession = {
-                result: job.result,
-                studentName: meta.studentName || job.studentName || "Student",
-                paperTitle: meta.paperTitle || job.paperTitle || "Assessment",
-                subject: meta.subject || (job.result && job.result.subject) || "General",
-                historyId: histId
-              };
-              await Promise.all([refreshHistory(), refreshStatus()]);
-              await finishJobProgress();
-              if (state.viewMode === "current") {
-                state.result = job.result;
-                state.activeHistoryId = histId;
-                state.expandedQuestions = new Set();
-                state.summaryExpanded = false;
-                state.pendingInitialWorkbenchAlign = true;
-                state.userScrolledWorkbench = false;
-                if (!state.prefs || state.prefs.autoCollapseSidebar !== false) {
-                  setUploadPaneCollapsed(true, { animate: true });
-                }
-                renderResult(job.result, { animateEntrance: true });
-              } else {
-                showToast(t("markingCompleteBgToast"));
-              }
-              renderPersistentSessionBar();
-              resolve(job.result);
-            } else if (job.status === "error" || job.status === "interrupted") {
-              clearInterval(state.polling);
-              state.polling = null;
-              stopJobProgress();
-              reject(new Error(job.error || t("markingFailed")));
-            } else {
-              updateJobProgress({
-                kind: "single",
-                stage: job.stage || job.status,
-                pct: Number(job.progress || 12)
-              });
-            }
-          } catch (error) {
-            clearInterval(state.polling);
-            state.polling = null;
-            stopJobProgress();
-            reject(error);
+      let lastPct = 12;
+      let job;
+      try {
+        job = await pollJobUntilDone(jobId, "polling", (j, flag) => {
+          if (flag && flag.reconnecting) {
+            updateJobProgress({ kind: "single", stage: errCopy("reconnecting"), pct: lastPct });
+          } else if (j) {
+            lastPct = Number(j.progress || 12);
+            updateJobProgress({ kind: "single", stage: j.stage || j.status, pct: lastPct });
           }
-        };
-        tick();
-        state.polling = setInterval(tick, 950);
-      });
+        });
+      } catch (e) {
+        stopJobProgress();
+        throw e;
+      }
+      const histId = (job.result && job.result.audit && job.result.audit.historyId) || null;
+      state.currentSession = {
+        result: job.result,
+        studentName: meta.studentName || job.studentName || "Student",
+        paperTitle: meta.paperTitle || job.paperTitle || "Assessment",
+        subject: meta.subject || (job.result && job.result.subject) || "General",
+        historyId: histId
+      };
+      await Promise.all([refreshHistory(), refreshStatus()]);
+      await finishJobProgress();
+      if (state.viewMode === "current") {
+        state.result = job.result;
+        state.activeHistoryId = histId;
+        state.expandedQuestions = new Set();
+        state.summaryExpanded = false;
+        state.pendingInitialWorkbenchAlign = true;
+        state.userScrolledWorkbench = false;
+        if (!state.prefs || state.prefs.autoCollapseSidebar !== false) {
+          setUploadPaneCollapsed(true, { animate: true });
+        }
+        renderResult(job.result, { animateEntrance: true });
+      } else {
+        showToast(t("markingCompleteBgToast"));
+      }
+      renderPersistentSessionBar();
+      return job.result;
     }
 
     async function startBatchMarking(event) {
@@ -399,46 +385,35 @@
         await pollBatchJob(data.jobId);
       } catch (error) {
         stopJobProgress();
-        showToast(error.message || String(error));
+        presentError(error, { retry: () => { if (form && form.requestSubmit) form.requestSubmit(); } });
       } finally {
         if (btn) btn.disabled = false;
       }
     }
 
     async function pollBatchJob(jobId) {
-      if (state.batchPolling) clearInterval(state.batchPolling);
-      return new Promise((resolve, reject) => {
-        const tick = async () => {
-          try {
-            const job = await api(`/api/mark-paper/status/${encodeURIComponent(jobId)}`);
-            if (job.status === "completed") {
-              clearInterval(state.batchPolling);
-              state.batchPolling = null;
-              await finishJobProgress();
-              state.batchResult = job.batch;
-              renderBatchResult(job.batch);
-              await refreshHistory();
-              await refreshStatus();
-              renderPersistentSessionBar();
-              resolve(job.batch);
-            } else if (job.status === "error" || job.status === "interrupted") {
-              clearInterval(state.batchPolling);
-              state.batchPolling = null;
-              stopJobProgress();
-              reject(new Error(job.error || t("markingFailed")));
-            } else {
-              updateJobProgress({ kind: "batch", stage: job.stage || job.status, pct: Number(job.progress || 12) });
-            }
-          } catch (error) {
-            clearInterval(state.batchPolling);
-            state.batchPolling = null;
-            stopJobProgress();
-            reject(error);
+      let lastPct = 12;
+      let job;
+      try {
+        job = await pollJobUntilDone(jobId, "batchPolling", (j, flag) => {
+          if (flag && flag.reconnecting) {
+            updateJobProgress({ kind: "batch", stage: errCopy("reconnecting"), pct: lastPct });
+          } else if (j) {
+            lastPct = Number(j.progress || 12);
+            updateJobProgress({ kind: "batch", stage: j.stage || j.status, pct: lastPct });
           }
-        };
-        tick();
-        state.batchPolling = setInterval(tick, 950);
-      });
+        });
+      } catch (e) {
+        stopJobProgress();
+        throw e;
+      }
+      await finishJobProgress();
+      state.batchResult = job.batch;
+      renderBatchResult(job.batch);
+      await refreshHistory();
+      await refreshStatus();
+      renderPersistentSessionBar();
+      return job.batch;
     }
 
     function renderBatchResult(batch) {
@@ -690,7 +665,7 @@
       if (diag) {
         const counts = status.counts || {};
         diag.innerHTML = `
-          <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagVersion"))}</div><div class="kpi-val">${escapeHtml(status.version || "5.2.1")}</div></div>
+          <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagVersion"))}</div><div class="kpi-val">${escapeHtml(status.version || "5.3.0")}</div></div>
           <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagActiveEngine"))}</div><div class="strong" style="margin-top:4px;">${escapeHtml(`${cfg.provider || "deepseek"}:${cfg.model || "deepseek-flash"}`)}</div></div>
           <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagSavedHistory"))}</div><div class="kpi-val">${Number(counts.history || 0)}</div></div>
           <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagStoredRules"))}</div><div class="kpi-val">${Number(counts.heuristics || 0)}</div></div>
@@ -837,6 +812,7 @@
           const mid = btn.dataset.dlLocalVlm;
           const st = await api("/api/local-models/download", {
             method: "POST",
+            timeoutMs: 0,
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ modelId: mid, blocking: false })
           });
@@ -1072,6 +1048,7 @@
       try {
         const res = await api("/api/api-config/test", {
           method: "POST",
+          timeoutMs: 180000,
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             provider: $("#apiProviderInput").value,

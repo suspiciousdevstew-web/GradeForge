@@ -8,11 +8,20 @@ from threading import Lock
 from typing import Optional
 
 from .config import LOG_BACKUP_COUNT, LOG_FILE, LOG_MAX_BYTES, ensure_data_files
+from .errors import redact_secrets
 
 
 _LOCK = Lock()
 _HANDLER: Optional[RotatingFileHandler] = None
 _HANDLER_PATH: Optional[Path] = None
+_LOG_LEVEL_MAP = {
+    "DEBUG": logging.DEBUG,
+    "INFO": logging.INFO,
+    "WARN": logging.WARNING,
+    "WARNING": logging.WARNING,
+    "ERROR": logging.ERROR,
+    "CRITICAL": logging.CRITICAL,
+}
 
 
 def _get_rotating_handler(log_path: Path, *, max_bytes: int = LOG_MAX_BYTES, backup_count: int = LOG_BACKUP_COUNT) -> RotatingFileHandler:
@@ -59,22 +68,30 @@ def rotate_logs_if_needed(
 
 
 def log(message: str, level: str = "INFO") -> None:
-    ensure_data_files()
     timestamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    clean_msg = f"[{timestamp}] [{level.upper()}] {message}"
-    print(clean_msg)
-    with _LOCK:
-        handler = _get_rotating_handler(Path(LOG_FILE))
-        record = logging.LogRecord(
-            name="gradeforge",
-            level=logging.INFO,
-            pathname=__file__,
-            lineno=0,
-            msg=clean_msg,
-            args=(),
-            exc_info=None,
-        )
-        handler.emit(record)
+    level_name = str(level or "INFO").upper()
+    safe_message = redact_secrets(str(message))
+    clean_msg = f"[{timestamp}] [{level_name}] {safe_message}"
+    try:
+        print(clean_msg)
+    except Exception:
+        pass
+    try:
+        ensure_data_files()
+        with _LOCK:
+            handler = _get_rotating_handler(Path(LOG_FILE))
+            record = logging.LogRecord(
+                name="gradeforge",
+                level=_LOG_LEVEL_MAP.get(level_name, logging.INFO),
+                pathname=__file__,
+                lineno=0,
+                msg=clean_msg,
+                args=(),
+                exc_info=None,
+            )
+            handler.emit(record)
+    except Exception:
+        pass
 
 
 def read_log_tail(max_chars: int = 200_000, log_path: Optional[Path] = None) -> str:

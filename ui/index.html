@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- GradeForge v5.2.1 | v4.0 Local-First Hybrid Engine | Always-On Local Hybrid Vision Layer -->
+<!-- GradeForge v5.3.0 | v4.0 Local-First Hybrid Engine | Always-On Local Hybrid Vision Layer -->
 <html lang="en" data-theme="light" data-platform="macos">
 <head>
   <meta charset="utf-8">
@@ -1014,6 +1014,27 @@
           <button class="primary" type="submit" data-i18n="unlockBtn">Unlock</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- Apple Alert Sheet: actionable error reporting (v5.3.0) -->
+  <div class="modal-backdrop" id="errorSheetModal" hidden>
+    <div class="modal-card error-sheet-card" role="alertdialog" aria-modal="true" aria-labelledby="errorSheetTitle" aria-describedby="errorSheetMessage">
+      <div class="panel-body stack error-sheet-body">
+        <div class="error-sheet-icon" aria-hidden="true">
+          <img src="/assets/sf/brand-mark.png" alt="" width="52" height="52">
+          <span class="sf-icon sf-exclamation-triangle error-sheet-badge"></span>
+        </div>
+        <h2 class="panel-title" id="errorSheetTitle">Something Went Wrong</h2>
+        <p class="error-sheet-message" id="errorSheetMessage"></p>
+        <p class="error-sheet-hint" id="errorSheetHint"></p>
+        <p class="error-sheet-ref micro-label" id="errorSheetRef"></p>
+        <div class="error-sheet-actions">
+          <button class="secondary" id="errorSheetOkButton" type="button">OK</button>
+          <button class="primary" id="errorSheetRetryButton" type="button" hidden>Try Again</button>
+          <button class="secondary error-sheet-copy" id="errorSheetCopyButton" type="button">Copy Details</button>
+        </div>
+      </div>
     </div>
   </div>
 

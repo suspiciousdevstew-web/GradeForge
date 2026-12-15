@@ -7,7 +7,7 @@ from gradeforge.chem_visual_scanner import evaluate_on_device_visual_scan_agains
 
 class TestV460OnDeviceChemScannerAndKimi(unittest.TestCase):
     def test_version_is_4_6_0(self):
-        self.assertEqual(__version__, "5.2.1")
+        self.assertEqual(__version__, "5.3.0")
 
     def test_kimi_key_and_all_6_models_configured(self):
         with fake_provider_keys(kimi="sk-ms-unit-test-not-a-real-key"):

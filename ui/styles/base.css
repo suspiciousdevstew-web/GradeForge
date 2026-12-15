@@ -1,4 +1,4 @@
-/* GradeForge v5.2.1 — Authentic Apple HIG & STiXzoOR/applecn Design System */
+/* GradeForge v5.3.0 — Authentic Apple HIG & STiXzoOR/applecn Design System */
 
 [hidden] { display: none !important; }
 
@@ -1214,6 +1214,32 @@ details.adv-details.is-open > summary::after { transform: rotate(90deg); }
   transform: translate3d(0, 0, 0) scale(1);
 }
 
+#errorSheetModal { z-index: 70; }
+.error-sheet-card { width: min(360px, 100%); }
+.error-sheet-body { align-items: center; text-align: center; gap: 8px; padding: 22px 22px 18px; }
+.error-sheet-icon { position: relative; width: 52px; height: 52px; margin-bottom: 4px; }
+.error-sheet-icon img { border-radius: 12px; display: block; }
+.error-sheet-badge {
+  --sf-size: 22px; position: absolute; right: -6px; bottom: -4px;
+  color: var(--system-orange); filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.18));
+}
+.error-sheet-body .panel-title { font-size: calc(15px * var(--ui-scale, 1)); font-weight: 600; margin: 0; }
+.error-sheet-message, .error-sheet-hint {
+  margin: 0; line-height: 1.38; max-height: 9.5em; overflow: auto; overflow-wrap: anywhere;
+}
+.error-sheet-message { font-size: calc(13px * var(--ui-scale, 1)); color: var(--label); }
+.error-sheet-hint { font-size: calc(12px * var(--ui-scale, 1)); color: var(--label-2); }
+.error-sheet-ref { margin: 2px 0 0; color: var(--label-2); user-select: text; font-variant-numeric: tabular-nums; }
+.error-sheet-actions {
+  width: 100%; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin-top: 10px;
+}
+.error-sheet-actions button { width: 100%; justify-content: center; }
+.error-sheet-actions button[hidden] { display: none; }
+.error-sheet-actions .error-sheet-copy {
+  grid-row: 2; grid-column: 1 / -1; background: transparent; box-shadow: none; border: 0;
+  color: var(--accent); min-height: 26px; font-size: calc(12px * var(--ui-scale, 1));
+}
+
 /* Genuine macOS SF Symbol Masks */
 
 .sf-icon {
@@ -1258,6 +1284,7 @@ details.adv-details.is-open > summary::after { transform: rotate(90deg); }
 .sf-chevron-right { --sf-icon: url('/assets/sf/chevron-right.png'); }
 .sf-check-circle { --sf-icon: url('/assets/sf/check-circle.png'); }
 .sf-minus-circle { --sf-icon: url('/assets/sf/minus-circle.png'); }
+.sf-exclamation-triangle { --sf-icon: url('/assets/sf/exclamation-triangle.png'); }
 .sf-xmark-circle { --sf-icon: url('/assets/sf/xmark-circle.png'); }
 .sf-doc-search { --sf-icon: url('/assets/sf/doc-search.png'); }
 .sf-gearshape { --sf-icon: url('/assets/sf/gearshape.png'); }
