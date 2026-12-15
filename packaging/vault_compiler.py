@@ -517,18 +517,25 @@ def compile_encrypted_vault(repo_root: Path, payload_dir: Path, build_dir: Path)
     so_path = payload_dir / "_gf_vault.so"
     c_path.write_text(c_source, encoding="utf-8")
 
-    clang = shutil.which("clang") or "/usr/bin/clang"
-    strip_bin = shutil.which("strip") or "/usr/bin/strip"
+    cc_bin = shutil.which("clang") or shutil.which("cc") or shutil.which("gcc") or "/usr/bin/cc"
+    strip_bin = shutil.which("strip")
     inc_dir = _find_python_include_dir()
+
+    if sys.platform == "darwin":
+        link_flags = ["-bundle", "-undefined", "dynamic_lookup"]
+        strip_flags = ["-x"]
+        bin_kind = "Mach-O"
+    else:
+        link_flags = ["-shared", "-fPIC"]
+        strip_flags = ["--strip-unneeded"]
+        bin_kind = "ELF"
 
     subprocess.run(
         [
-            clang,
+            cc_bin,
             "-O3",
             "-fvisibility=hidden",
-            "-bundle",
-            "-undefined",
-            "dynamic_lookup",
+            *link_flags,
             f"-I{inc_dir}",
             str(c_path),
             "-o",
@@ -536,11 +543,12 @@ def compile_encrypted_vault(repo_root: Path, payload_dir: Path, build_dir: Path)
         ],
         check=True,
     )
-    subprocess.run([strip_bin, "-x", str(so_path)], check=True)
+    if strip_bin:
+        subprocess.run([strip_bin, *strip_flags, str(so_path)], check=True)
     so_path.chmod(0o755)
     try:
         c_path.unlink()
     except OSError:
         pass
-    print(f"Compiled encrypted Mach-O vault: {so_path} ({so_path.stat().st_size // 1024} KB, {len(modules)} modules, {len(ui_assets)} UI assets)")
+    print(f"Compiled encrypted {bin_kind} vault: {so_path} ({so_path.stat().st_size // 1024} KB, {len(modules)} modules, {len(ui_assets)} UI assets)")
     return so_path

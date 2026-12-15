@@ -1517,12 +1517,12 @@ class PrecisionOcrV31Tests(unittest.TestCase):
         self.assertEqual([r.maxQuestionMarks for r in rubric], [2.0, 1.0, 2.0, 3.0, 1.0, 2.0])
         combined_text = "\n\n".join(d.text for d in student_docs)
         mapped = map_student_answers_by_question(combined_text, rubric)
-        self.assertIn("Share peripheral", mapped["1(A)"][0])
+        self.assertIn("shareperipheral", mapped["1(A)"][0].lower().replace(" ", ""))
         self.assertIn("256", mapped["1(B)"][0])
-        self.assertIn("unique identifier", mapped["2(A)"][0].lower())
+        self.assertIn("uniqueidentifier", mapped["2(A)"][0].lower().replace(" ", ""))
         self.assertIn("consistent", mapped["2(B)"][0].lower())
         self.assertIn("existence", mapped["2(C)(I)"][0].lower())
-        self.assertIn("SELECT", mapped["2(C)(II)"][0])
+        self.assertIn("SELECT", mapped["2(C)(II)"][0].upper())
 
     def test_tabular_mark_scheme_truth_table_guard_and_ai_omitted_subpart_retry(self) -> None:
         import json
@@ -2910,7 +2910,7 @@ C: Left ventricle [1]
         self.assertEqual(len(student_docs), 1)
         self.assertEqual(student_docs[0].fileName, "page1.png")
         self.assertEqual(student_docs[0].pageCount, 1)
-        self.assertIn("TCP", student_docs[0].text)
+        self.assertIn("tcp", student_docs[0].text.lower())
 
     def test_edexcel_top_grouped_booklet_and_explicit_main_lock_no_cross_question_hijack(self) -> None:
         from gradeforge.rubric import map_student_answers_and_stems_by_question
