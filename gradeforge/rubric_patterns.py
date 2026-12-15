@@ -547,16 +547,20 @@ def is_printed_stem_mark_terminator(line: str) -> bool:
     s = (line or "").strip()
     if not s or _PURE_DOTS_AND_MARK_RE.match(s):
         return False
-    if not re.search(r"(?:\[\s*(?:total\s*:?\s*)?\d+(?:\.\d+)?(?:\s*marks?)?\s*\]|\(\s*\d+(?:\.\d+)?\s*marks?\s*\))\s*$", s, re.I):
+    has_std_mark = bool(
+        re.search(r"(?:\[\s*(?:total\s*:?\s*)?\d+(?:\.\d+)?(?:\s*marks?)?\s*\]|\(\s*\d+(?:\.\d+)?\s*marks?\s*\))\s*$", s, re.I)
+    )
+    has_ocr1_mark = bool(re.search(r"(?<![.\s])[.?!:]\s*\[\s*[1Il]\s*\]\s*$", s))
+    if not has_std_mark and not has_ocr1_mark:
         return False
     # Dotted or pipe-separated write-on answer lines like '246 .. [1]' or 'Answer. | 2564 | [2]'
     if re.search(r"(?:\.{2,}|…|\|)\s*\[\s*\d+\s*\]\s*$", s):
         return False
-    core = strip_trailing_mark_bracket(s)
+    core = re.sub(r"\s+\[\s*[1Il]\s*\]\s*$", "", s).strip(" .…|_-\t") if (has_ocr1_mark and not has_std_mark) else strip_trailing_mark_bracket(s)
     if re.match(r"^(?:answer|working|ans|sol(?:ution)?)\b", core, re.IGNORECASE):
         return False
-    # Single sentence punctuation right before '[n]' (e.g. '...trolley. [2]', '...kg^-1. [2]', '...why? [2]')
-    if re.search(r"(?<![.\s])[.?!:]\s*(?:\[\s*\d|\(\s*\d)", s) and len(re.findall(r"[A-Za-z]{2,}|[\u4e00-\u9fff]", core)) >= 2:
+    # Single sentence punctuation right before '[n]' (e.g. '...trolley. [2]', '...below. [1]')
+    if re.search(r"(?<![.\s])[.?!:]\s*(?:\[\s*(?:\d|[1Il]\s*\])|\(\s*\d)", s) and len(re.findall(r"[A-Za-z]{2,}|[\u4e00-\u9fff]", core)) >= 2:
         return True
     if "=" in core:
         return False
@@ -732,6 +736,7 @@ _COLLAPSED_PRINTED_PROMPT_RE = re.compile(
     r"with\s*respect\s*to\s*[a-z]|in\s*simplest\s*form|in\s*terms\s*of\s*[a-z]|figure\s*\d+\s*shows\s*a\s*sketch|as\s*shown\s*in\s*(?:figure|fig\.?|diagram)\s*\d+|point\s*with\s*(?:minimum|maximum)\s*[xy][\s\-]*coordinate|"
     r"using\s*this\s*information|(?:figure|table)\s*\d+(?:\.\d+)?\s*(?:is|shows|gives)|^\s*(?:figure|table)\s*\d+(?:\.\d+)?\s*$|"
     r"^\s*[•◦▪●]\s*(?:has|cuts|meets|passes|touches|crosses|lies|is)\b|"
+    r"(?:write\s+)?your\s+answers?\s+(?:clearly\s+)?(?:in\s+the\s+spaces?\s+)?below\b|"
     r"^\s*(?:第\s*(?:\d+\s*[题盟]?|[Il1rB]tem\s*\d+)|[Il1rB]tem\s*\d+).*\bQ\s*\d+\b|^\s*\([a-hivx]{1,4}\)\s*(?:find|show|solve|hence|given|use|using|write|express|determine|calculate|state|identify|describe|explain|complete|deduce|predict|suggest|the\s+[a-z]{3,}\s+(?:of|is|are|has|for|in)\b|the\s*shorthand|assembly\s*language|the\s*iteration|table\s*\d)|^\s*\([a-hq]\)\s*find\b|(?:identify|state|describe|explain|calculate|deduce|predict|suggest|complete)\s*(?:what|why|how|the\s*following)|same\s*group\s*of\s*the\s*periodic\s*table|shorthand\s*electronic\s*configuration|there\s*are\s*(?:two|three|four)\s*errors\s*in\s*the\s*script)"
 )
 
