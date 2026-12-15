@@ -1,0 +1,67 @@
+# GradeForge — AI Paper Marking Workbench
+
+GradeForge marks scanned or typed student exam scripts against a mark scheme. It OCRs handwritten and printed pages on-device, decomposes mark schemes into atomic mark points (`M1` / `A1` / `B1` / …), grades each point with your chosen AI provider plus deterministic checks (SymPy maths equivalence, OpenCV graph checks, examiner gates), and presents an Apple HIG spatial side-by-side review workbench with light/dark appearance, dynamic macOS accents, live text size & vibrance controls, bilingual **English / 简体中文** UI, and one-click PDF / Word / HTML export.
+
+## First-Launch Welcome & API Setup Guide
+
+When opening the desktop app for the first time (or anytime via **More (`…`) → Welcome Guide…**, **Settings → Welcome & API Setup Guide…**, or macOS menu **Help → Welcome & API Setup Guide…**), a built-in 3-step Apple setup assistant guides you through:
+
+1. **Privacy & Hybrid Vision Overview** — handwriting, formulas, graphs, and organic structures are processed locally on your Mac.
+2. **Connect Your AI Engine** — choose DeepSeek, Google Gemini, Moonshot Kimi, OpenAI, Anthropic Claude (keys are stored in your local macOS Keychain, never bundled), or **Offline Apple Silicon VLM**.
+3. **3-Step Marking Walkthrough** — attach a Student Paper + Mark Scheme (or open a sample paper), click **Start Marking**, review line highlights, and export PDF/DOCX reports.
+
+## Local Development
+
+```bash
+python3.12 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+make run            # → http://127.0.0.1:3000   (or double-click start_gradeforge.command)
+```
+
+| Command        | What it does                                                         |
+| -------------- | -------------------------------------------------------------------- |
+| `make run`     | Start the web UI                                                     |
+| `make test`    | Run the test suite against an isolated temp data directory          |
+| `make lint`    | Ruff correctness checks (`pip install -r requirements-dev.txt`)      |
+| `make app`     | Build `build/macos/GradeForge.app`                                   |
+| `make pkg`     | Build the app + versioned `.pkg` into `dist/` and install it         |
+
+## Building a Sealed Shareable macOS DMG
+
+To distribute GradeForge to testers **without exposing source code or developer API configurations**, build a sealed native bundle:
+
+```bash
+.venv/bin/python3 packaging/build_macos_app.py \
+  --shareable \
+  --create-dmg \
+  --dmg-output ~/Desktop/GradeForge.dmg
+```
+
+Shareable builds:
+- Strip developer API keys, `.env*`, and `data/` configs and isolate tester Keychain credentials under `app.gradeforge.workbench.secrets` (`~/Library/Application Support/GradeForgeApp`).
+- Compile Python & first-party UI source into an encrypted ChaCha20 Mach-O extension (`_gf_vault.so`), disable WebKit Inspector & OpenAPI docs, and enforce an ephemeral per-launch WebView session seal.
+
+## Supported AI Providers
+
+Configured locally from the first-launch assistant or the **API & Engine** view: DeepSeek, Google Gemini, Moonshot Kimi, OpenAI, Anthropic Claude, an OpenAI *Responses* gateway (`vsapi`), any OpenAI-compatible endpoint, and offline **on-device VLMs** (`llama-server`). See `.env.example` for optional environment overrides.
+
+## Repository Layout
+
+```
+gradeforge/          Python package (FastAPI backend, marking pipeline, reports)
+ui/                  Modular Apple HIG web workbench (index.html, SF Symbols, KaTeX)
+tests/               unittest suite (runs against an isolated temp GRADEFORGE_DATA_DIR)
+samples/             Built-in demo papers
+assets/              App icon + bundled Tesseract English model
+packaging/           macOS app builder, encrypted vault compiler, & Swift WKWebView shell
+benchmarks/          Ground-truth exam suite & results
+experiments/         Benchmark notes & scripts for the local hybrid engine
+docs/                Architecture & legacy history notes
+run.py               Entry point (web UI by default, --status, --no-browser, --require-auth)
+```
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how a paper flows through the pipeline.
+
+## License
+
+Copyright (C) 2026 Kairui Su (苏恺瑞). Licensed under the **GNU General Public License v3.0 or later** ([LICENSE](./LICENSE)).
