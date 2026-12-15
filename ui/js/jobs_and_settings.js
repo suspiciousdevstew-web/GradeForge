@@ -1,4 +1,4 @@
-// GradeForge v5.2.0 — Classic Jobs, Polling, API Settings, Batch, Rules & Native Export
+// GradeForge v5.2.1 — Classic Jobs, Polling, API Settings, Batch, Rules & Native Export
 
     function collectPrecisionOptions({ forBatch = false } = {}) {
       const activeFmt = (forBatch && $("#batchWorkFormatSelect") && $("#batchWorkFormatSelect").value)
@@ -31,16 +31,27 @@
       };
     }
 
+    async function applySavedApiConfigState(cfg) {
+      state.apiConfig = cfg;
+      try {
+        localStorage.setItem("gradeforgeOnboardingDone", "1");
+      } catch (_e) {}
+      renderApiConfigForm(cfg);
+      await refreshModels();
+      if (typeof populateModelSelects === "function" && cfg && cfg.provider && cfg.model) {
+        populateModelSelects(`${cfg.provider}:${cfg.model}`);
+      }
+      renderApiModeHint();
+      renderStatus();
+    }
+
     async function syncCodexConfig(closeModal = false) {
       const cfg = await api("/api/api-config/sync-codex", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({})
       });
-      state.apiConfig = cfg;
-      renderApiConfigForm(cfg);
-      renderApiModeHint();
-      renderStatus();
+      await applySavedApiConfigState(cfg);
       if (closeModal) closeApiKeyModal();
       showToast(`Synced ${cfg.model}`);
     }
@@ -679,7 +690,7 @@
       if (diag) {
         const counts = status.counts || {};
         diag.innerHTML = `
-          <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagVersion"))}</div><div class="kpi-val">${escapeHtml(status.version || "5.2.0")}</div></div>
+          <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagVersion"))}</div><div class="kpi-val">${escapeHtml(status.version || "5.2.1")}</div></div>
           <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagActiveEngine"))}</div><div class="strong" style="margin-top:4px;">${escapeHtml(`${cfg.provider || "deepseek"}:${cfg.model || "deepseek-flash"}`)}</div></div>
           <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagSavedHistory"))}</div><div class="kpi-val">${Number(counts.history || 0)}</div></div>
           <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagStoredRules"))}</div><div class="kpi-val">${Number(counts.heuristics || 0)}</div></div>
@@ -1007,10 +1018,7 @@
           apiKey: $("#modalApiKey").value
         })
       });
-      state.apiConfig = cfg;
-      renderApiConfigForm(cfg);
-      renderApiModeHint();
-      renderStatus();
+      await applySavedApiConfigState(cfg);
       closeApiKeyModal();
       showToast(t("apiKeySaved"));
       if (shouldRetry && $("#studentPaper").files.length && $("#markScheme").files.length) {
@@ -1027,10 +1035,7 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
       });
-      state.apiConfig = cfg;
-      renderApiConfigForm(cfg);
-      renderApiModeHint();
-      renderStatus();
+      await applySavedApiConfigState(cfg);
       showToast(t("apiKeySaved"));
     }
 
@@ -1042,10 +1047,7 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ rawConfig: raw })
       });
-      state.apiConfig = cfg;
-      renderApiConfigForm(cfg);
-      renderApiModeHint();
-      renderStatus();
+      await applySavedApiConfigState(cfg);
       showToast(t("apiKeySaved"));
     }
 

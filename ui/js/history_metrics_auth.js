@@ -1,4 +1,4 @@
-// GradeForge v5.2.0 — Classic History, Rules, Feedback & Auth Recovery
+// GradeForge v5.2.1 — Classic History, Rules, Feedback & Auth Recovery
 
     function highlightEvidenceInText(rawText, terms) {
       const source = String(rawText || "");
@@ -501,12 +501,22 @@
       if (modal) setAppleModalOpen(modal, true);
     }
 
+    function persistOnboardingCompleted() {
+      try {
+        localStorage.setItem("gradeforgeOnboardingDone", "1");
+        sessionStorage.setItem("gradeforgeOnboardingDismissed", "1");
+      } catch (_e) {}
+      if (state.apiConfig) state.apiConfig.onboardingCompleted = true;
+      api("/api/api-config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ onboardingCompleted: true })
+      }).catch(() => {});
+    }
+
     function closeAppleOnboardingModal(markDone = true) {
       if (markDone) {
-        try {
-          localStorage.setItem("gradeforgeOnboardingDone", "1");
-          sessionStorage.setItem("gradeforgeOnboardingDismissed", "1");
-        } catch (_e) {}
+        persistOnboardingCompleted();
       }
       const modal = $("#appleOnboardingModal");
       if (modal) setAppleModalOpen(modal, false);
@@ -515,17 +525,22 @@
     function maybeShowStartupOnboarding() {
       const authModal = $("#authTokenModal");
       if (authModal && !authModal.hidden) return;
-      let done = false;
-      let dismissed = false;
+      const cfg = state.apiConfig || (state.status && state.status.ai && state.status.ai.apiConfig) || {};
+      let localDone = false;
       try {
-        done = localStorage.getItem("gradeforgeOnboardingDone") === "1";
-        dismissed = sessionStorage.getItem("gradeforgeOnboardingDismissed") === "1";
+        localDone = localStorage.getItem("gradeforgeOnboardingDone") === "1";
       } catch (_e) {}
       const configured = hasAnyConfiguredApiEngine();
-      if (!done || (!configured && !dismissed)) {
-        obState.step = !done ? 1 : 2;
-        openAppleOnboardingModal(false);
+      if (Boolean(cfg.onboardingCompleted) || localDone || configured) {
+        try {
+          localStorage.setItem("gradeforgeOnboardingDone", "1");
+        } catch (_e) {}
+        if (!cfg.onboardingCompleted) persistOnboardingCompleted();
+        return;
       }
+      persistOnboardingCompleted();
+      obState.step = 1;
+      openAppleOnboardingModal(false);
     }
 
     function renderOnboardingDots() {
@@ -643,10 +658,14 @@
               })
             });
             state.apiConfig = cfg;
+            try { localStorage.setItem("gradeforgeOnboardingDone", "1"); } catch (_e) {}
             if (typeof renderApiConfigForm === "function") renderApiConfigForm(cfg);
+            if (typeof refreshModels === "function") await refreshModels().catch(() => {});
+            if (typeof populateModelSelects === "function" && cfg && cfg.provider && cfg.model) {
+              populateModelSelects(`${cfg.provider}:${cfg.model}`);
+            }
             if (typeof renderApiModeHint === "function") renderApiModeHint();
             if (typeof renderStatus === "function") renderStatus();
-            if (typeof refreshModels === "function") refreshModels().catch(() => {});
             showToast(t("apiKeySaved"));
             obState.step = 3;
             renderOnboardingStep();
@@ -718,6 +737,7 @@
     if (typeof window !== "undefined") {
       window.openAppleOnboardingModal = openAppleOnboardingModal;
       window.closeAppleOnboardingModal = closeAppleOnboardingModal;
+      window.persistOnboardingCompleted = persistOnboardingCompleted;
       window.maybeShowStartupOnboarding = maybeShowStartupOnboarding;
       window.bindAppleOnboarding = bindAppleOnboarding;
     }

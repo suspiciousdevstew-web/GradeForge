@@ -185,6 +185,7 @@ def sync_codex_config_to_gradeforge(
             "temperature": 0.0,
             "timeoutSeconds": 180,
             "enableVisionOcr": True,
+            "onboardingCompleted": True,
             "hybridDefaultVersion": HYBRID_DEFAULT_MIGRATION_TAG,
         }
         _write_json_unlocked(payload)
@@ -309,6 +310,19 @@ def load_api_config() -> dict[str, Any]:
         )
     )
 
+    local_vlm_ready = bool(
+        provider == "local_vlm"
+        and is_local_vlm_profile_ready(model)
+        and resolve_llama_server_binary() is not None
+    )
+    onboarding_completed = (
+        bool(file_data.get("onboardingCompleted"))
+        or bool(api_key)
+        or bool(provider_keys)
+        or bool(use_codex_auth)
+        or local_vlm_ready
+    )
+
     return {
         "provider": provider,
         "useCodexAuth": use_codex_auth,
@@ -324,12 +338,9 @@ def load_api_config() -> dict[str, Any]:
         "temperature": temperature,
         "timeoutSeconds": timeout_seconds,
         "enableVisionOcr": enable_vision_ocr,
+        "onboardingCompleted": onboarding_completed,
         "source": source,
-        "localVlmReady": bool(
-            provider == "local_vlm"
-            and is_local_vlm_profile_ready(model)
-            and resolve_llama_server_binary() is not None
-        ),
+        "localVlmReady": local_vlm_ready,
     }
 
 
@@ -597,6 +608,7 @@ def masked_api_config() -> dict[str, Any]:
         "temperature": cfg["temperature"],
         "timeoutSeconds": cfg["timeoutSeconds"],
         "enableVisionOcr": cfg["enableVisionOcr"],
+        "onboardingCompleted": bool(cfg.get("onboardingCompleted")),
     }
     return {
         "provider": cfg["provider"],
@@ -605,6 +617,7 @@ def masked_api_config() -> dict[str, Any]:
         "codexAuthPath": cfg["codexAuthPath"],
         "apiKeySet": bool(api_key),
         "localVlmReady": bool(cfg.get("localVlmReady")),
+        "onboardingCompleted": bool(cfg.get("onboardingCompleted")),
         "apiKeyMasked": masked,
         "providerKeysMasked": provider_keys_masked,
         "geminiKeySet": bool(gemini_prof.get("apiKey")),
@@ -783,6 +796,14 @@ def save_api_config(payload: dict[str, Any]) -> dict[str, Any]:
 
         raw_vision = payload.get("enableVisionOcr", existing.get("enableVisionOcr", True))
         enable_vision_ocr = _parse_bool(raw_vision, default=True)
+        has_saved_engine = bool(api_key or provider_keys or use_codex_auth or provider == "local_vlm")
+        if "onboardingCompleted" in payload:
+            onboarding_completed = _parse_bool(
+                payload.get("onboardingCompleted"),
+                default=bool(existing.get("onboardingCompleted")),
+            )
+        else:
+            onboarding_completed = bool(existing.get("onboardingCompleted")) or has_saved_engine
 
         next_data: dict[str, Any] = {
             "provider": provider,
@@ -798,6 +819,7 @@ def save_api_config(payload: dict[str, Any]) -> dict[str, Any]:
             "temperature": temperature,
             "timeoutSeconds": timeout_seconds,
             "enableVisionOcr": enable_vision_ocr,
+            "onboardingCompleted": onboarding_completed,
             "hybridDefaultVersion": HYBRID_DEFAULT_MIGRATION_TAG,
         }
         if explicitly_cleared:
@@ -1539,7 +1561,6 @@ def _read_bundled_provider_keys() -> dict[str, str]:
 def _secret_scope_and_mode() -> tuple[str, bool]:
     is_ephemeral = (
         _is_unit_test_process()
-        or _ignore_external_keys()
         or not _is_primary_user_api_config_path(API_CONFIG_FILE)
         or os.environ.get("GRADEFORGE_KEYCHAIN_BACKEND", "").strip().lower() == "memory"
     )

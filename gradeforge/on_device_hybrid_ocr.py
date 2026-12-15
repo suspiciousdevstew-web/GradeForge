@@ -79,7 +79,11 @@ _ON_DEVICE_VLM_OCR_CACHE: dict[tuple[str, str, tuple[str, ...]], str] = {}
 
 
 def _is_running_unit_tests() -> bool:
-    if os.environ.get("GRADEFORGE_IGNORE_BUNDLED_KEYS", "").strip().lower() in {"1", "true", "yes", "on"}:
+    if (
+        os.environ.get("GRADEFORGE_IGNORE_BUNDLED_KEYS", "").strip().lower() in {"1", "true", "yes", "on"}
+        and not os.environ.get("GRADEFORGE_PACKAGED_APP")
+        and not os.environ.get("GRADEFORGE_SHAREABLE_BUILD")
+    ):
         return True
     if "_pytest" in sys.modules:
         return True

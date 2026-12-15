@@ -502,6 +502,61 @@ class ArchitectureSecurityPersistenceTests(unittest.TestCase):
             res = subprocess.run([sys.executable, "-B", "-c", probe], cwd=payload, capture_output=True, text=True, check=True)
             self.assertIn("MINI_VAULT_OK", res.stdout)
 
+    def test_shareable_persistent_keychain_and_single_shot_onboarding(self) -> None:
+        from gradeforge import api_config
+
+        share_cfg = Path.home() / "Library" / "Application Support" / "GradeForgeApp" / "data" / "api_config.json"
+        with (
+            patch.object(api_config, "API_CONFIG_FILE", share_cfg),
+            patch.object(api_config, "_is_unit_test_process", return_value=False),
+            patch.dict(
+                os.environ,
+                {
+                    "GRADEFORGE_SHAREABLE_BUILD": "1",
+                    "GRADEFORGE_IGNORE_BUNDLED_KEYS": "1",
+                    "GRADEFORGE_KEYCHAIN_BACKEND": "",
+                },
+                clear=False,
+            ),
+        ):
+            self.assertEqual(api_config._secret_scope_and_mode(), ("primary", False))
+
+        with tempfile.TemporaryDirectory(prefix="gf_onboard_") as tmp:
+            cfg_path = Path(tmp) / "api_config.json"
+            with patch.object(api_config, "API_CONFIG_FILE", cfg_path):
+                masked_init = api_config.masked_api_config()
+                self.assertFalse(masked_init["onboardingCompleted"])
+
+                masked_seen = save_api_config({"onboardingCompleted": True})
+                self.assertTrue(masked_seen["onboardingCompleted"])
+                raw_seen = json.loads(cfg_path.read_text(encoding="utf-8"))
+                self.assertTrue(raw_seen["onboardingCompleted"])
+
+                # Saving an API key once persists it across reloads and locks onboardingCompleted=True
+                cfg_path.unlink()
+                masked_saved = save_api_config(
+                    {
+                        "provider": "deepseek",
+                        "baseUrl": "https://api.deepseek.com/v1",
+                        "model": "deepseek-flash",
+                        "apiKey": "sk-persist-once-9876",
+                    }
+                )
+                self.assertTrue(masked_saved["apiKeySet"])
+                self.assertTrue(masked_saved["onboardingCompleted"])
+                reloaded = load_api_config()
+                self.assertEqual(reloaded["apiKey"], "sk-persist-once-9876")
+                self.assertTrue(reloaded["onboardingCompleted"])
+
+                # Reopening after dismissal without entering a key must stay one-shot (onboardingCompleted stays True)
+                masked_after = save_api_config({"clearApiKey": True, "onboardingCompleted": True})
+                self.assertTrue(masked_after["onboardingCompleted"])
+
+        hist_js = (ROOT_DIR / "ui" / "js" / "history_metrics_auth.js").read_text(encoding="utf-8")
+        jobs_js = (ROOT_DIR / "ui" / "js" / "jobs_and_settings.js").read_text(encoding="utf-8")
+        self.assertIn("persistOnboardingCompleted", hist_js)
+        self.assertIn("applySavedApiConfigState", jobs_js)
+
 
 if __name__ == "__main__":
     unittest.main()

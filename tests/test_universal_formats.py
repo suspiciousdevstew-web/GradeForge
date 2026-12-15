@@ -34,9 +34,9 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 class UniversalFormatsAndConciseExplanationsV43Tests(unittest.TestCase):
     def test_version_bumped_to_4_3_0(self) -> None:
-        self.assertEqual(__version__, "5.2.0")
+        self.assertEqual(__version__, "5.2.1")
         html = "\n".join(p.read_text(encoding="utf-8") for p in sorted((REPO_ROOT / "ui").rglob("*")) if p.suffix in {".html", ".css", ".js"} and "vendor" not in p.parts)
-        self.assertIn("GradeForge v5.2.0", html)
+        self.assertIn("GradeForge v5.2.1", html)
         self.assertGreaterEqual(html.count('data-i18n="officialFormatReminder"'), 2)
         self.assertIn('id="workFormatSelect"', html)
         self.assertIn('id="batchWorkFormatSelect"', html)

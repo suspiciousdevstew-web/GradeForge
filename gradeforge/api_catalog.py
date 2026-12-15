@@ -228,6 +228,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "temperature": 0.0,
     "timeoutSeconds": 180,
     "enableVisionOcr": True,
+    "onboardingCompleted": False,
     "hybridDefaultVersion": HYBRID_DEFAULT_MIGRATION_TAG,
 }
 

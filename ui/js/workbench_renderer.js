@@ -1,4 +1,4 @@
-// GradeForge v5.2.0 — Classic Spatial Paper & Markings Renderer, Confidence Canton & 2-Column Table
+// GradeForge v5.2.1 — Classic Spatial Paper & Markings Renderer, Confidence Canton & 2-Column Table
 
     function renderResult(result, { animateEntrance = true } = {}) {
       if (state.layoutRafId) {
