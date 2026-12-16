@@ -2,24 +2,7 @@
 # Copyright (C) 2026 Kairui Su (苏恺瑞)
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""
-Authoritative Mark Budget & Mark-Scheme Algebra Engine (`gradeforge.mark_budget`).
-
-Eliminates guessed or inflated question/paper mark totals (e.g. '26 marks' for a 4-mark question
-from nested reference tables, duplicate parent totals like '3 + 3 = 6' across `(a)(i)` and `(a)(ii)`
-when `(a)` is 3 marks total, '1/4' on a 2-mark M1/M2 question with OR alternatives, or '1/1' with
-four B1 chips on a 2-mark comparison table) by:
-1. Extracting authoritative paper maximums and per-sub-question printed `[marks]` / `(marks)`
-   from both Mark Schemes and Question Papers / Student Exam Booklets.
-2. Enforcing Hierarchical Parent-to-Child Mark Conservation across `(a)` -> `(a)(i), (a)(ii), ...`
-   and eliminating cover-page boilerplate preamble items (`Item 1: max=60`).
-3. Distinguishing Cambridge sequential ordinal codes (`M1, M2, M3, M4` = 1 mark each) from
-   Edexcel/AQA weighted value codes (`B2` = 2 marks, `M1 A1` = 1 + 1 marks) while parsing
-   mutually exclusive block `OR` / `ALT` / `Way 2` routes via `max(route_marks)` (never `sum`)
-   and ignoring prose back-references (`'values from M1'`, `'ecf from M1'`).
-4. Compiling Mark-Scheme Logical Operators (`OR`, `/`, `owtte`, `accept`, `allow` vs `AND`)
-   into structured `acceptedEquivalents` and conjunctive `AND` requirements on `AtomicMarkPoint`.
-"""
+"""Authoritative Mark Budget & Mark-Scheme Algebra Engine (`gradeforge.mark_budget`)."""
 
 from __future__ import annotations
 
@@ -30,16 +13,7 @@ from .schemas import AtomicMarkPoint, PointDecision, RubricItem
 from .utils import round_half
 
 
-_WORD_NUM_MAP: dict[str, int] = {
-    "one": 1,
-    "two": 2,
-    "three": 3,
-    "four": 4,
-    "five": 5,
-    "six": 6,
-    "seven": 7,
-    "eight": 8,
-}
+_WORD_NUM_MAP: dict[str, int] = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8}
 
 _DECLARED_PAPER_MAX_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"(?im)^\s*\|?\s*maximum\s+(?:raw\s+)?mark\b(?:\s*\|\s*|\s*[:=]\s*|\s+)([1-9][0-9]{1,2}(?:\.[05])?)\b"),
@@ -73,7 +47,7 @@ _PROSE_EXPLICIT_CAP_PATTERNS: tuple[re.Pattern[str], ...] = (
 )
 
 _PARTIAL_THRESHOLD_RE = re.compile(
-    r"(?i)\b(?P<p_cnt>one|two|three|[1-3])\s+correct\s+for\s+(?P<p_mk>one|1)\s+mark\s*[,;]\s*all\s+(?P<f_cnt>three|four|five|six|[3-6])\s+for\s+(?P<f_mk>two|three|[23])\s+marks?\s*:?"
+    r"(?i)\b(?:any\s+)?(?P<p_cnt>one|two|three|four|[1-4])(?:\s+(?:points?|correct))?\s*(?:=|for)\s*(?P<p_mk>one|1)(?:\s*marks?)?\s*[,;]\s*all\s+(?P<f_cnt>three|four|five|six|[3-6])(?:\s+(?:points?|correct))?\s*(?:=|for)\s*(?P<f_mk>two|three|[23])(?:\s*marks?)?\s*:?"
 )
 _ALL_N_FOR_K_RE = re.compile(
     r"(?i)\ball\s+(?P<f_cnt>two|three|four|five|six|[2-6])\s+for\s+(?P<f_mk>one|two|three|[1-3])\s+marks?\s*:?"
@@ -274,13 +248,13 @@ def extract_inline_and_conjuncts(requirement_text: str) -> list[str]:
         flags=re.IGNORECASE,
     ).strip()
 
-    # Match explicit uppercase 'AND' or 'both X and Y'
+    # Match explicit uppercase 'AND' or 'both X and Y' (including 1-char values like 'both 1 and 2' or '1 AND 2')
     if re.search(r"\s+AND\s+", core):
         parts = [p.strip(" ;.,:") for p in re.split(r"\s+AND\s+", core) if p.strip(" ;.,:")]
-        if 2 <= len(parts) <= 5 and all(len(p) >= 2 for p in parts):
+        if 2 <= len(parts) <= 5 and all(bool(re.search(r"[A-Za-z0-9\u4e00-\u9fff]", p)) for p in parts):
             return parts
-    m_both = re.match(r"(?i)^both\s+(.{3,80}?)\s+and\s+(.{3,80})$", core)
-    if m_both:
+    m_both = re.match(r"(?i)^both\s+(.{1,80}?)\s+and\s+(.{1,80})$", core)
+    if m_both and re.search(r"[A-Za-z0-9\u4e00-\u9fff]", m_both.group(1)) and re.search(r"[A-Za-z0-9\u4e00-\u9fff]", m_both.group(2)):
         return [m_both.group(1).strip(" ;.,:"), m_both.group(2).strip(" ;.,:")]
     return []
 
@@ -768,6 +742,24 @@ def _compile_sequential_ordinal_m_points(
     each `M_k` is worth 1 mark and any bullets / `OR` expressions / worked fractions between `M_k`
     and `M_{k+1}` belong INSIDE `M_k` (fixing Q2(b)(i) 1/4 -> 1/2 and Q4(b)(ii) 7 -> 3!).
     """
+    m_plus_seq = re.match(r"^\s*(M1(?:\+M[2-9])+)\s*[:\-]\s*(.+)$", primary_text or "", re.IGNORECASE)
+    if m_plus_seq:
+        plus_codes = [c.strip().upper() for c in m_plus_seq.group(1).split("+") if c.strip()]
+        shared_req = m_plus_seq.group(2).strip(" ;:-\n\t")
+        if len(plus_codes) >= 2 and abs(float(len(plus_codes)) - max_marks) <= 0.05 and shared_req:
+            return [
+                AtomicMarkPoint(
+                    pointId=c_lbl,
+                    markCode=c_lbl,
+                    markType="B",
+                    requirement=f"Part {i} of: {shared_req}"[:320],
+                    examinerNote=aux_note if i == len(plus_codes) else "",
+                    maxMarks=1.0,
+                    acceptedEquivalents=accepted_variants[:4] if i == 1 else [],
+                )
+                for i, c_lbl in enumerate(plus_codes, start=1)
+            ]
+        return None
     masked = _BACKREF_CODE_CONTEXT_RE.sub(lambda m: " " * len(m.group(0)), primary_text)
     boundary_hits: list[tuple[int, int, str, int]] = []
     for m in re.finditer(r"(?<![A-Za-z0-9/\\])(M)([1-9])(?![A-Za-z0-9])", masked):
@@ -850,8 +842,12 @@ def _compile_threshold_checklist_points(
     if m_part and abs(max_marks - 2.0) <= 0.05:
         p_cnt = _word_or_int(m_part.group("p_cnt")) or 2
         f_cnt = _word_or_int(m_part.group("f_cnt")) or 4
-        tail = primary_text[m_part.end() :].strip(" ;:-\n")
-        bullets = [b.strip(" ;•-\n") for b in re.split(r"(?:•|\u2022|\uf0b7|;\s*)", tail) if b.strip(" ;•-\n")]
+        combined_rest = " ; ".join(
+            seg.strip(" ;:-\n")
+            for seg in (primary_text[: m_part.start()], primary_text[m_part.end() :])
+            if seg.strip(" ;:-\n")
+        )
+        bullets = [b.strip(" ;•-\n") for b in re.split(r"(?:•|\u2022|\uf0b7|;\s*)", combined_rest) if b.strip(" ;•-\n")]
         checklist = "; ".join(f"({i}) {b}" for i, b in enumerate(bullets[:8], start=1))
         return [
             AtomicMarkPoint(
@@ -999,7 +995,11 @@ def compile_budget_aligned_atomic_points(
                         )
                     )
         upd: dict[str, Any] = {"atomicPoints": enr_pts, "scoringMeta": meta_out}
-        if max_sel is not None or "maxSelectablePoints" in (extra_meta or {}):
+        if (
+            max_sel is not None
+            or "maxSelectablePoints" in (extra_meta or {})
+            or meta_out.get("mode") in {"threshold_checklist", "sequential_coded_points"}
+        ):
             upd["maxSelectablePoints"] = max_sel
         if sel_rule is not None:
             upd["selectionRule"] = sel_rule
@@ -1736,7 +1736,7 @@ def enforce_question_mark_budget_on_ledger(
         len(ledger) > k_slots
         and (
             meta.get("mode") == "optional_point_pool"
-            or bool(item.maxSelectablePoints)
+            or (bool(item.maxSelectablePoints) and float(item.maxSelectablePoints) >= max_q - 0.01)
             or ledger_max_sum > max_q + 0.05
         )
     )

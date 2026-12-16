@@ -1,4 +1,4 @@
-// GradeForge v5.4.0 — Classic Spatial Paper & Markings Renderer, Confidence Canton & 2-Column Table
+// GradeForge v5.5.0 — Classic Spatial Paper & Markings Renderer, Confidence Canton & 2-Column Table
 
     const DARK_SCAN_TEST_KEY = "gradeforgeDarkScanReverseTest";
 
@@ -303,6 +303,7 @@
               </div>
               ${quoteHtml}
               ${pt.rationale ? `<div class="muted small rich-md" style="margin-top:3px;">${formatRichText(pt.rationale, { inline: true })}</div>` : ""}
+              ${(pt.dependencyNote && st !== "awarded" && st !== "ecf_awarded" && !String(pt.rationale || "").includes(String(pt.dependencyNote).slice(0, 24))) ? `<div class="muted small rich-md" style="margin-top:3px;">${formatRichText(pt.dependencyNote, { inline: true })}</div>` : ""}
             </div>
           `;
         }).join("");

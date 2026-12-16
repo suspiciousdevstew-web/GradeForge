@@ -169,6 +169,7 @@
     function buildShortExplanation(row, rItem = null) {
       let source = compactUiExplanationText(row.studentComment || row.reasoning || "", 90)
         .replace(/[*_`#]+/g, "")
+        .replace(/^\d+(?:\.\d+)?\s*\/\s*\d+(?:\.\d+)?\s*[:.]?\s*/, "")
         .replace(/^(?:awarded|score|full\s+marks(?:\s*\([^)]*\))?|correct|partially\s+correct|incorrect)\s*[:\-–—.]?\s*/i, "")
         .replace(/\s+/g, " ")
         .trim();

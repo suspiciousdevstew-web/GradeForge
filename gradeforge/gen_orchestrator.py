@@ -23,6 +23,7 @@ from .api_config import (
 )
 from .graph_cv import analyze_argand_or_polar_rays, decode_image_bytes_bgr
 from .handwriting_ocr import (
+    is_effectively_blank_handwriting,
     should_run_multimodal_handwriting_ocr,
     transcribe_handwritten_pages_multimodal,
 )
@@ -513,6 +514,29 @@ def grade_with_gpt_precision(
         for q_k, l_val in layer_mapped_answers.items():
             if q_k not in vision_mapped_answers and str(l_val[0] or "").strip():
                 base_mapped[q_k] = l_val
+        if zone_crops_by_q:
+            for r_it in rubric:
+                nk_r = normalize_question_key(r_it.questionNumber)
+                zc_r = zone_crops_by_q.get(nk_r)
+                if not zc_r:
+                    continue
+                z_pno = int(zc_r.get("page") or 0)
+                z_p_list = [p for p in [z_pno, *(zc_r.get("continuationPageNumbers") or [])] if int(p) > 0]
+                if z_p_list:
+                    routed_pages_by_q[r_it.questionNumber] = list(
+                        dict.fromkeys([*(routed_pages_by_q.get(r_it.questionNumber) or []), *(int(p) for p in z_p_list)])
+                    )
+                if (
+                    r_it.questionNumber not in base_mapped
+                    and r_it.questionNumber not in (vision_mapped_answers or {})
+                    and r_it.questionNumber not in (explicit_blanks or [])
+                    and bool(zc_r.get("hasDedicatedSlot"))
+                    and not zc_r.get("isSharedTopGroupedWorkspace")
+                    and not zc_r.get("vectorZeroStudentInk")
+                ):
+                    z_txt = str(zc_r.get("studentZoneText") or "").strip()
+                    if z_txt and not is_effectively_blank_handwriting(z_txt):
+                        base_mapped[r_it.questionNumber] = (z_txt, "spatial-zone-ocr")
         if layer_stems:
             pre_stems_out = pre_stems_out or {}
             for q_k, st_val in layer_stems.items():
@@ -670,10 +694,27 @@ def grade_with_gpt_precision(
 
     if zone_crops_by_q:
         for ctx in question_contexts:
-            if (ctx.get("deterministicSignals") or {}).get("answerIsBlank"):
-                continue
             qk_norm = normalize_question_key(ctx.get("questionNumber"))
             zc_g = zone_crops_by_q.get(qk_norm)
+            if (
+                (ctx.get("deterministicSignals") or {}).get("answerIsBlank")
+                and str(ctx.get("answerSource") or "") in {"empty", "unanswered-question"}
+                and str(ctx.get("questionNumber") or "") not in (explicit_blanks or [])
+                and not (ctx.get("deterministicSignals") or {}).get("vectorZeroStudentInk")
+                and zc_g
+                and bool(zc_g.get("hasDedicatedSlot"))
+                and not zc_g.get("isSharedTopGroupedWorkspace")
+                and not zc_g.get("vectorZeroStudentInk")
+                and (int(zc_g.get("studentOcrAlnumCount") or 0) >= 3 or int(zc_g.get("inkStrokeCount") or 0) >= 3)
+            ):
+                ctx["deterministicSignals"]["answerIsBlank"] = False
+                ctx["explicitlyBlankQuestion"] = False
+                z_txt_rec = str(zc_g.get("studentZoneText") or "").strip()
+                if z_txt_rec and not str(ctx.get("studentAnswerEvidence") or "").strip():
+                    ctx["studentAnswerEvidence"] = z_txt_rec
+                    ctx["answerSource"] = "spatial-zone-ocr"
+            if (ctx.get("deterministicSignals") or {}).get("answerIsBlank"):
+                continue
             r_obj_g = ctx.get("rubricItem")
             ref_b64_g = str(getattr(r_obj_g, "referenceImageBase64", "") or "") if r_obj_g is not None else ""
             if zc_g and (zc_g.get("vectorStructureTopology") or zc_g.get("onDeviceVisualScan")):

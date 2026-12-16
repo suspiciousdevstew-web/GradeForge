@@ -842,8 +842,7 @@ def detect_booklet_spread_spine(
     spread (Left Page | Right Page), combining OCR text-box gutter analysis with vertical projection-profile
     gutter valley detection, returning the normalized vertical gutter x in [0.42, 0.58] or None.
     """
-    if width < height * 1.08:
-        return None
+    is_landscape = width >= height * 1.08
 
     boxes = [
         o
@@ -854,8 +853,11 @@ def detect_booklet_spread_spine(
     best_s: Optional[float] = None
     best_key: tuple[int, float] = (999, 999.0)
     best_cut_x: Optional[float] = None
+    two_up_hdr_re = re.compile(
+        r"(?i)(?:第\s*[0-9一二三四五六七八九十]+\s*[题页]|item\s*[0-9]+|\bquestion\s+[0-9]+\b|\b[1-9][0-9]?\s*/\s*1[0-9]\b|homework)"
+    )
 
-    if len(boxes) >= 4:
+    if len(boxes) >= (4 if is_landscape else 12):
         for step_idx in range(43, 58):
             s = step_idx / 100.0
             left = [o for o in boxes if (float(o["x"]) + float(o["w"])) <= s + 0.014]
@@ -865,7 +867,7 @@ def detect_booklet_spread_spine(
                 for o in boxes
                 if float(o["x"]) < s - 0.025 and (float(o["x"]) + float(o["w"])) > s + 0.025
             ]
-            if len(left) < 2 or len(right) < 1 or len(crossing) > 0:
+            if len(left) < (2 if is_landscape else 6) or len(right) < (1 if is_landscape else 6) or len(crossing) > 0:
                 continue
             right_has_page_span = any(
                 (float(o["x"]) + float(o["w"])) >= s + 0.14 or "blank page" in str(o.get("text") or "").lower()
@@ -879,6 +881,14 @@ def detect_booklet_spread_spine(
             max_left_r = max((float(o["x"]) + float(o["w"])) for o in left)
             min_right_x = min(float(o["x"]) for o in right)
             gap = min_right_x - max_left_r
+            if not is_landscape:
+                if gap < 0.018:
+                    continue
+                if not (
+                    any(two_up_hdr_re.search(str(o.get("text") or "")) for o in left)
+                    and any(two_up_hdr_re.search(str(o.get("text") or "")) for o in right)
+                ):
+                    continue
             cand_key = (0, abs(s - 0.50) * 0.35 - gap)
             if cand_key < best_key:
                 best_key = cand_key
@@ -892,6 +902,8 @@ def detect_booklet_spread_spine(
     if final_x is not None:
         return round(max(0.42, min(0.58, final_x)), 4)
 
+    if not is_landscape:
+        return None
     proj_x = _detect_projection_gutter_x(rgb_image)
     if proj_x is not None:
         crossing_proj = [
@@ -926,7 +938,7 @@ def orient_and_split_spread_rgb(
     )
     spine_x = (
         None
-        if (not allow_spread_split or (lock_upright and upright_rgb.width <= upright_rgb.height * 1.08))
+        if not allow_spread_split
         else detect_booklet_spread_spine(upright_rgb.width, upright_rgb.height, obs, rgb_image=upright_rgb)
     )
     if spine_x is None:

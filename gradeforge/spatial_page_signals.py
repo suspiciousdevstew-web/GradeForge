@@ -34,7 +34,7 @@ _WORKSHEET_HEADER_MAIN_Q_PATTERNS = (
     re.compile(r"第\s*[A-Za-z]{2,5}\s*([1-9][0-9]?)\b", re.IGNORECASE),
     re.compile(r"(?:\b|(?<=[\u4e00-\u9fff]))(?:Problem|Prob\.?|Exercise|Ex\.?|Task|[Il1rBn]?tem|nem)\s*([1-9][0-9]?)\b", re.IGNORECASE),
     re.compile(r"\bMP\s*([1-9][0-9]?)\b.*(?:\b[Il1rBn]?tem\b|[·.]\s*Q)", re.IGNORECASE),
-    re.compile(r"(?:[·.]|\b)\s*Q\s*([1-9][0-9]?)\b"),
+    re.compile(r"(?:^\s*|[·.]\s*)Q\s*([1-9][0-9]?)\b(?!\s+\d{3,4}\b)"),
     re.compile(r"^\s*\[([1-9][0-9]?)\]\s+(?=[A-Za-z\u4e00-\u9fff(])"),
     re.compile(r"^\s*([1-9][0-9]?)\s*[、．]\s*\S"),
 )
@@ -440,28 +440,35 @@ def _infer_page_exam_signals(lines: list[dict[str, Any]]) -> tuple[Optional[int]
                         break
 
     main_q: Optional[int] = None
-    # Pass 1: Authoritative worksheet/homework question banner ('第 7 题 Item 7 ... · Q7' or boxed '[7]')
+    # Pass 1a: Authoritative worksheet/homework question banner ('第 1 题 Item 1 ... · Q8' -> 1) across all top lines first
     for ln in lines:
         raw_txt = str(ln.get("text") or "").strip()
         ly = float(ln.get("y", 0.5))
-        lx_w = float(ln.get("x", 0.0))
         if not raw_txt or ly > 0.30:
             continue
         auth_q = extract_authoritative_banner_main_q(raw_txt)
         if auth_q is not None and auth_q.isdigit() and 1 <= int(auth_q) <= 25:
             main_q = int(auth_q)
             break
-        for wp in _WORKSHEET_HEADER_MAIN_Q_PATTERNS:
-            if raw_txt.lstrip().startswith("[") and lx_w > 0.32:
+    # Pass 1b: Secondary worksheet header patterns if no authoritative banner matched
+    if main_q is None:
+        for ln in lines:
+            raw_txt = str(ln.get("text") or "").strip()
+            ly = float(ln.get("y", 0.5))
+            lx_w = float(ln.get("x", 0.0))
+            if not raw_txt or ly > 0.30:
                 continue
-            mw = wp.search(raw_txt)
-            if mw:
-                q_val = int(mw.group(1))
-                if 1 <= q_val <= 25:
-                    main_q = q_val
-                    break
-        if main_q is not None:
-            break
+            for wp in _WORKSHEET_HEADER_MAIN_Q_PATTERNS:
+                if raw_txt.lstrip().startswith("[") and lx_w > 0.32:
+                    continue
+                mw = wp.search(raw_txt)
+                if mw:
+                    q_val = int(mw.group(1))
+                    if 1 <= q_val <= 25:
+                        main_q = q_val
+                        break
+            if main_q is not None:
+                break
 
     # Pass 2: Standard exam booklet top-left main question number ('1.', '2 (a)', 'Question 3') strictly in left margin (x <= 0.23)
     if main_q is None and "THE PERIODIC TABLE OF ELEMENTS" not in joined_upper and "IMPORTANT VALUES, CONSTANTS" not in joined_upper:

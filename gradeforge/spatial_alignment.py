@@ -125,6 +125,13 @@ def _match_quote_in_line_pool(raw_q: str, lines: list[dict[str, Any]]) -> list[S
         threshold = 0.82 if m_len == 1 else 0.72
         if best_slice is not None and best_score >= threshold:
             return _merge_word_slice_by_line(word_stream[best_slice[0] : best_slice[1]])
+        # Retry stripping conjunctive filler ('both 1 and 2' / '1 and 2') so stacked multi-line answers ('1' then '2') highlight both lines!
+        q_no_conj = [t for t in q_tokens if t not in {"both", "and"}]
+        if 2 <= len(q_no_conj) < len(q_tokens):
+            nc_len = len(q_no_conj)
+            for start in range(len(word_stream) - nc_len + 1):
+                if [word_stream[k][0] for k in range(start, start + nc_len)] == q_no_conj:
+                    return _merge_word_slice_by_line(word_stream[start : start + nc_len])
 
     # 2. Character-level / CJK / compact formula substring search within individual lines
     norm_q = re.sub(r"\s+", " ", raw_q.translate(_NORM_TRANS)).strip().lower()
@@ -1226,7 +1233,16 @@ def _build_answer_segments(
         col_or_upward_jump = (v_gap < -0.015) or (abs(float(ln["x"]) - float(prev["x"])) > 0.28) or (
             str(ln.get("column") or "") != str(prev.get("column") or "") and bool(ln.get("column")) and bool(prev.get("column"))
         )
-        para_break = (not same_page) or col_or_upward_jump or v_gap > max(0.014, float(prev["h"]) * 0.80)
+        prev_txt_s = str(prev.get("text") or "").strip()
+        cur_txt_s = str(ln.get("text") or "").strip()
+        stacked_short_values = (
+            same_page
+            and not col_or_upward_jump
+            and len(prev_txt_s) <= 12
+            and len(cur_txt_s) <= 12
+            and v_gap <= max(0.038, float(prev["h"]) * 2.2)
+        )
+        para_break = (not same_page) or col_or_upward_jump or (not stacked_short_values and v_gap > max(0.014, float(prev["h"]) * 0.80))
         if is_extended_prose:
             # Keep multi-paragraph Humanities/Economics/Language essays cleanly grouped by paragraph (up to 7 lines per block)
             sent_break = len(chunks[-1]) >= 7 and bool(_SENTENCE_END_RE.search(str(prev.get("text") or "")))

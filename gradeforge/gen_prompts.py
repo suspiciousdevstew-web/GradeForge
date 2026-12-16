@@ -159,6 +159,11 @@ def build_local_vlm_lean_grading_prompt(
             }
             if pt.get("acceptedEquivalents"):
                 pt_d["acceptedEquivalents"] = [str(x)[:95] for x in pt["acceptedEquivalents"][:5]]
+            if pt.get("examinerNote") and re.search(
+                r"(?i)\b(?:intermediate|calculator|unacceptable|do\s+not|reject|must|scores|without\s+sight)\b",
+                str(pt["examinerNote"]),
+            ):
+                pt_d["examinerNote"] = str(pt["examinerNote"])[:240]
             if isinstance(conj_map, dict) and conj_map.get(pt["pointId"]):
                 pt_d["requiredConjunctsAND"] = [str(x)[:95] for x in conj_map[pt["pointId"]][:4]]
             atomic_out.append(pt_d)
@@ -238,7 +243,7 @@ def build_local_vlm_lean_grading_prompt(
         f"{img_rule}{opt_pool_note}\n"
         f"{regime_rule}"
         f"- Score EVERY atomic mark point [{pids_str}] ({n_pts} total) inside `pointLedger`: set `awardedMarks` = `maxMarks` when `status` is `\"awarded\"`, or `0.0` when `\"not_awarded\"`, and set `marks` = sum of `awardedMarks` (0 to {first_ctx['maxQuestionMarks']:g}).\n"
-        f"- `OR`/`/`/`acceptedEquivalents` = ANY ONE branch earns credit; `AND` = ALL clauses required. Verify signs, factors, intercepts, matching-line endpoints, limits, rounding, and `rejectedTerms`.\n"
+        f"- `OR`/`/`/`acceptedEquivalents` = ANY ONE branch earns credit; `AND` / `both X and Y` = ALL clauses required. MULTI-LINE COMBINED ANSWERS: Read all lines of a student's answer together as ONE combined response—if a mark requires multiple values (e.g. `both 1 and 2`) and the student writes `1` on one line and `2` on the next line (with or without `and`/commas), combine them and award FULL marks (never score each line alone as half-correct `0` marks or a contradiction!).\n"
         f"- Put clean student work in `studentTranscription` and exact quotes in `verbatimQuote`. {lang_note}{ecf_note}\n\n"
         f"Rubric:\n{json.dumps(items_spec, ensure_ascii=False)}\n\n"
         f"Return ONE JSON object for `{first_ctx['questionNumber']}` (`pointLedger` MUST include all {n_pts} points [{pids_str}]):\n"
@@ -491,7 +496,8 @@ def build_precision_grading_prompt(
             f"{vis_line}"
             f"{regime_line}\n"
             f"- Score EVERY pointId in atomicMarkPoints inside pointLedger; marks = capped sum(awardedMarks) in [0, maxQuestionMarks].\n"
-            f"- OR / `/` / acceptedEquivalents = ANY ONE valid branch earns full point; uppercase AND / requiredConjunctsAND = ALL clauses required; OPT pools / maxSelectablePoints = award 1 per distinct matched option capped at maxQuestionMarks.\n"
+            f"- OR / `/` / acceptedEquivalents = ANY ONE valid branch earns full point; uppercase AND / `both X and Y` / requiredConjunctsAND = ALL clauses required; OPT pools / maxSelectablePoints = award 1 per distinct matched option capped at maxQuestionMarks.\n"
+            f"- MULTI-LINE COMBINED ANSWERS (CRITICAL): Always evaluate ALL lines of a student's response for a question together as ONE combined answer! If a mark point requires multiple values/items (e.g. 'both 1 and 2', '1, 2', or two roots) and the student writes '1' on one line and '2' on the next line without 'and' or commas, combine them ({{1, 2}}) and award FULL marks—NEVER treat each line separately as half-correct (0 marks) and NEVER penalize distinct required values on separate lines as a contradiction!\n"
             f"- Ignore printed question prompts/'Show that' targets and crossed-out work; on `[Shared ...]` or `[Reorganized ...]` transcripts score ONLY work belonging to that sub-question (if unattempted, award 0).{extra_line}\n\n"
             f"Input:\n{serialized_payload}\n\n"
             f"Return valid JSON ONLY:\n"
@@ -511,6 +517,7 @@ Mandatory Precision Policies:
   * Inline `OR`, spaced `/`, `//`, `owtte`, `oe`, `allow`, `accept`, and `acceptedEquivalents` inside a mark point are MUTUALLY ACCEPTABLE EQUIVALENTS: matching ANY ONE valid branch awards full marks for that point! NEVER require both sides of an `OR` / `/` synonym pair, and NEVER list unchosen `OR` branches in `missingPoints` once that point is earned.
   * Block-level `OR` / `Alternative method` / `Way 2` / `alternativeRoutesOR` define complete alternative solution routes: score the student along whichever valid route gives higher credit (`max(route_marks)`, NEVER summing two alternative routes and NEVER penalizing the student for not showing the unused route).
   * Explicit uppercase `AND` / `both X and Y` / `requiredConjunctsAND` within a single mark point is CONJUNCTIVE: ALL required clauses must be present in the student's work to earn that mark.
+  * MULTI-LINE COMBINED ANSWERS (CRITICAL): Students frequently write multiple required values, roots, coordinates, or points on separate consecutive lines (e.g. writing `1` on one line and `2` on the next line when the scheme requires `both 1 and 2` or `1, 2`, without writing `'and'` or commas). ALWAYS read ALL lines of the student's response for that question TOGETHER as ONE combined answer: combine `1` + `2` across lines and award FULL marks (`verbatimQuote: "1, 2"`). NEVER evaluate each line in isolation as "half correct" (`0` marks), and NEVER flag distinct required values written on separate lines as a contradiction or list-rule violation!
 - MARK BUDGET & OPTIONAL CANDIDATE POOLS ('OPT1..OPTN' / 'Any K from N' / '1 mark each to max K'): When atomicMarkPoints lists N > maxQuestionMarks candidate options (OPT1, OPT2, ...) or maxSelectablePoints is set, those are alternative acceptable points that COULD earn 1 mark each—NOT N mandatory points! Evaluate each option against the student's answer, award 1 mark per distinct valid option matched, and cap the question's marks strictly at maxQuestionMarks. Once maxQuestionMarks is reached, unchosen optional candidates are NOT missing points.
 - ANSWER BELONGING & CROSS-QUESTION GUARD: Before awarding ANY mark for question Q, verify whether the student text actually answers Q's topic/equation vs belonging to a different question in `paperQuestionTopics` or a sibling sub-part!
   * NEVER award marks to Q1 using an answer that clearly belongs to Q2 (or another main question). If the text under Q actually answers a different question and Q itself has no valid work on the script/page, award 0 to Q and explain the misrouting cleanly.

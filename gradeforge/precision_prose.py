@@ -117,6 +117,40 @@ def clean_point_snippet_for_prose(raw: str, *, max_chars: int = 46) -> str:
     return s
 
 
+_LOSS_REASON_PATTERNS: list[tuple[str, str, str]] = [
+    (r"prerequisite\s+(?:method\s+mark|m-mark)|prerequisite\s+m\b", "depends on the method mark above", "依赖前面的方法分"),
+    (r"calculator|reciprocal", "calculator jump; working stage skipped", "跳步（计算器），缺少过程"),
+    (r"intermediate\s+(?:algebraic\s+)?(?:line|step)", "no intermediate line before given answer", "缺少中间步骤"),
+    (r"implication|implied|implicit", "method only implied, not shown", "方法仅隐含，未写出"),
+    (r"crossed\s+out|scribbled", "work was crossed out", "该步骤已被划掉"),
+    (r"borrowed\s+quote|sibling\s+sub-?part", "working belongs to another part", "过程属于其他小题"),
+    (r"mismatch|does\s+not\s+match|!=|coordinate\s+#|inequality", "value does not match the scheme", "结果与评分标准不符"),
+    (r"show\s+that|conclusion", "given result not properly shown", "未完整证明所给结论"),
+    (r"\bblank\b|no\s+(?:working|answer|evidence)|not\s+(?:seen|found)|missing", "not seen in the script", "答卷中未见"),
+]
+
+
+def short_loss_reason(pt: PointDecision, *, language: str = "en") -> str:
+    """Concise, human-readable reason why a mark point lost marks (never the rubric text, never ends in an ellipsis)."""
+    zh = language == "zh"
+    default = "答卷中未见" if zh else "not seen in the script"
+    src = str(pt.dependencyNote or pt.rationale or "").strip()
+    m_rev = re.search(r"(?i)\[Revoked\s*:\s*([^\]]+)\]?", src)
+    if m_rev:
+        src = m_rev.group(1).strip()
+    src = re.sub(r"(?i)^\s*revoked\s*:\s*", "", src).strip()
+    if not src:
+        return default
+    for pat, en_txt, zh_txt in _LOSS_REASON_PATTERNS:
+        if re.search(pat, src, flags=re.IGNORECASE):
+            return zh_txt if zh else en_txt
+    cleaned = clean_point_snippet_for_prose(src, max_chars=70).rstrip(" ,;:.…")
+    cleaned = re.sub(r"\s*\[[^\]]*$", "", cleaned).strip()
+    if len(cleaned) <= 2:
+        return default
+    return cleaned
+
+
 def compact_explanation_text(
     text: str,
     *,
@@ -217,7 +251,9 @@ def synchronize_prose_with_frozen_ledger(
                 prose_contradicts_ledger = True
                 break
 
-    needs_sync = ledger_changed or prose_contradicts_ledger or not raw_reasoning
+    bare_reasoning = re.sub(r"^\s*\d+(?:\.\d+)?\s*/\s*\d+(?:\.\d+)?\s*[:.]?\s*", "", raw_reasoning or "").strip()
+    lacks_explanation = marks < max_q - 1e-6 and len(bare_reasoning.split()) < 3 and not re.search(r"[\u4e00-\u9fff]{4,}", bare_reasoning)
+    needs_sync = ledger_changed or prose_contradicts_ledger or not raw_reasoning or lacks_explanation
     if needs_sync:
         if marks >= max_q - 1e-6 and max_q > 0:
             badges_won = ", ".join(_format_ledger_point_badge(pt) for pt in ledger if pt.awardedMarks > 0)
@@ -234,9 +270,9 @@ def synchronize_prose_with_frozen_ledger(
             ]
             withheld = []
             for pt in ledger:
-                if pt.awardedMarks <= 0:
+                if pt.awardedMarks < pt.maxMarks - 1e-6:
                     badge = _format_ledger_point_badge(pt)
-                    why = clean_point_snippet_for_prose(pt.dependencyNote or pt.rationale or pt.requirement, max_chars=44)
+                    why = short_loss_reason(pt)
                     withheld.append(f"{badge} {why}".strip() if why else badge)
             if credited and withheld:
                 reasoning = f"{marks:g}/{max_q:g}: Credited {', '.join(credited[:4])}; missed {'; '.join(withheld[:3])}."
@@ -244,7 +280,7 @@ def synchronize_prose_with_frozen_ledger(
                 reasoning = f"{marks:g}/{max_q:g}: Missing {'; '.join(withheld[:3])}."
             else:
                 reasoning = f"{marks:g}/{max_q:g}."
-        student_comment = "" if (ledger_changed or prose_contradicts_ledger) else raw_student_comment
+        student_comment = "" if (ledger_changed or prose_contradicts_ledger or lacks_explanation) else raw_student_comment
     else:
         reasoning = compact_explanation_text(raw_reasoning, max_words=30, max_cjk_chars=56, max_sentences=2)
         student_comment = (

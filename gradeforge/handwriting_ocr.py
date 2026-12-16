@@ -174,10 +174,23 @@ def prepare_page_image_for_vision_ocr(img_bytes: bytes, *, max_side: int = 1600,
         return img_bytes
 
 
+_PUNCTUATED_QUESTION_STUB_RE = re.compile(
+    r"^\s*(?:"
+    r"q(?:uestion)?\.?\s*[1-9][0-9]?(?:\s*\([a-z0-9ivx]+\)|\s*[a-h](?![a-z]))*\s*[:.)\-]?"
+    r"|(?:[1-9][0-9]?\s*)?(?:[\(\[][a-hivx1-9]{1,4}[\)\]]\s*)+[:.\-]?"
+    r"|[1-9][0-9]?\s+[a-h]\s*[:.)\-]"
+    r"|[a-hivx]{1,4}\s*[\)\]:.]"
+    r"|[1-9][0-9]?\s*[\):.]"
+    r")\s*$",
+    re.IGNORECASE,
+)
+
+
 def is_effectively_blank_handwriting(text: str) -> bool:
     """
     Return True if a transcription is empty, only contains a bare sub-question label like '(c):',
     or only contains standalone uncertainty question marks ('?', '??', 'Answer: ?').
+    Never treats bare unpunctuated numbers ('1', '2', '1\\n2') or MCQ letters ('A'..'D') as blank.
     """
     s = (text or "").strip()
     if not s:
@@ -187,9 +200,7 @@ def is_effectively_blank_handwriting(text: str) -> bool:
         return True
     non_label_lines: list[str] = []
     for ln in lines:
-        if _BARE_QUESTION_LABEL_ONLY_RE.match(ln):
-            continue
-        if re.fullmatch(r"(?i)[\(\[]?[a-hivx1-9]{1,4}[\)\]]?\s*[:.\-]?", ln):
+        if _BARE_QUESTION_LABEL_ONLY_RE.match(ln) or _PUNCTUATED_QUESTION_STUB_RE.match(ln):
             continue
         core = re.sub(
             r"^\s*(?:(?:answer|working|ans|row\s*\d+)\s*[:.\-]?|[\(\[]?[a-hivx1-9]{1,4}[\)\]]\s*[:.\-]?)\s*",

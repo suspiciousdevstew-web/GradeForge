@@ -72,6 +72,7 @@ def extract_template_question_zones(
         rubric_token_map[nk] = set(tokenize(f"{r.criteria} {r.questionStem}"))
 
     all_lines: list[dict[str, Any]] = []
+    primary_locked_page_by_main: dict[str, int] = {}
     for p_idx, pg in enumerate(pages, start=1):
         if pg.get("isCoverPage"):
             continue
@@ -121,6 +122,9 @@ def extract_template_question_zones(
             if (not page_lock_main and pg_inf_q is not None and str(int(pg_inf_q)) in main_groups)
             else ""
         )
+        eff_single_main = page_lock_main or (page_inferred_main if len(distinct_page_mains) <= 1 else "")
+        if eff_single_main and pg.get("continuedQuestion") is None and pg.get("inferredContinuationQuestion") is None:
+            primary_locked_page_by_main.setdefault(eff_single_main, p_no)
         pg_cut_y = float(pg.get("topPrintedCutoffY") or 0.0)
         pg_vec_auth = bool(pg.get("vectorInkAuthoritative"))
         pg_glyph_strokes = [
@@ -349,9 +353,9 @@ def extract_template_question_zones(
         if next_page == s_page and next_stem_y is not None:
             # Top-grouped stem (e.g. Edexcel WFM02 '(a) ... (4)' followed by '(b) ... (6)' of the SAME main question with zero answer slot between them):
             # share the page's lower working area instead of clamping (a) to the printed prompt strip!
-            if same_main_as_next and not has_dedicated_slot and (next_stem_y - s_y) <= 0.34 and s_y <= 0.68:
+            if same_main_as_next and not has_dedicated_slot and (next_stem_y - s_y) <= 0.34 and s_y <= 0.84:
                 is_shared_top_grouped = True
-                y_end = 0.945
+                y_end = 0.992
             else:
                 anchor_bottom = mark_bracket_bottom if mark_bracket_bottom is not None else last_slice_bottom
                 padded_bottom = min(0.965, anchor_bottom + max(0.0, float(descender_buffer)))
@@ -367,7 +371,7 @@ def extract_template_question_zones(
             )
             if not has_dedicated_slot:
                 is_shared_top_grouped = bool(mark_bracket_bottom is not None or prev_same_main_shared)
-                y_end = 0.945
+                y_end = 0.992
             else:
                 anchor_bottom = mark_bracket_bottom if mark_bracket_bottom is not None else last_slice_bottom
                 padded_bottom = min(0.965, anchor_bottom + max(0.0, float(descender_buffer)))
@@ -447,11 +451,11 @@ def extract_template_question_zones(
         zone_info: dict[str, Any] = {
             "questionNumber": q_canon,
             "page": s_page,
-            "x_start": 0.03,
+            "x_start": 0.015,
             "y_start": round(y_start, 5),
             "context_y_start": round(context_y_start, 5),
-            "x_end": 0.97,
-            "y_end": round(min(0.985, y_end), 5),
+            "x_end": 0.992,
+            "y_end": round(min(0.995, y_end), 5),
             "anchoredByMarkBracket": mark_bracket_bottom is not None,
             "isSharedTopGroupedWorkspace": is_shared_top_grouped,
             "hasDedicatedSlot": has_dedicated_slot,
@@ -466,19 +470,71 @@ def extract_template_question_zones(
             if ans_y0 > y_start + 0.025:
                 zone_info["workingBox"] = {
                     "page": s_page,
-                    "x_start": 0.03,
+                    "x_start": 0.015,
                     "y_start": round(y_start, 5),
-                    "x_end": 0.97,
+                    "x_end": 0.992,
                     "y_end": round(ans_y0, 5),
                 }
             zone_info["answerLineBox"] = {
                 "page": s_page,
-                "x_start": 0.03,
+                "x_start": 0.015,
                 "y_start": round(ans_y0, 5),
-                "x_end": 0.97,
+                "x_end": 0.992,
                 "y_end": round(ans_y1, 5),
             }
         zones[norm_k] = zone_info
+
+    # Backfill missing rubric sub-parts when OCR missed a smudged sub-header on a known main-question page
+    # (e.g. single-part Q1 on WFM01, camera-smudged Q9(a)-(d) on Ancy_2024, or merged Roman sibling 1(b)(ii))
+    for r in rubric:
+        nk_r = normalize_question_key(r.questionNumber)
+        if nk_r in zones:
+            continue
+        mq_r, alpha_r, _roman_r = split_question_hierarchy(r.questionNumber)
+        if not mq_r:
+            continue
+        sib_zones = [
+            z_it for z_it in zones.values()
+            if split_question_hierarchy(str(z_it.get("questionNumber") or ""))[0] == mq_r
+        ]
+        shared_sib = next((z_it for z_it in sib_zones if z_it.get("isSharedTopGroupedWorkspace")), None)
+        if shared_sib is not None:
+            zones[nk_r] = {
+                **shared_sib,
+                "questionNumber": r.questionNumber,
+            }
+            continue
+        same_alpha_sib = next(
+            (
+                z_it for z_it in sib_zones
+                if alpha_r and split_question_hierarchy(str(z_it.get("questionNumber") or ""))[1] == alpha_r
+            ),
+            None,
+        )
+        if same_alpha_sib is not None:
+            zones[nk_r] = {
+                **same_alpha_sib,
+                "questionNumber": r.questionNumber,
+                "y_end": round(max(float(same_alpha_sib.get("y_end", 0.5)), min(0.992, float(same_alpha_sib.get("y_end", 0.5)) + 0.18)), 5),
+                "hasDedicatedSlot": False,
+            }
+            continue
+        if not sib_zones and mq_r in primary_locked_page_by_main:
+            p_locked = primary_locked_page_by_main[mq_r]
+            zones[nk_r] = {
+                "questionNumber": r.questionNumber,
+                "page": p_locked,
+                "x_start": 0.015,
+                "y_start": 0.055,
+                "context_y_start": 0.04,
+                "x_end": 0.992,
+                "y_end": 0.992,
+                "hasDedicatedSlot": False,
+                "isSharedTopGroupedWorkspace": True,
+                "hasContinuationMarker": False,
+                "printedStemText": "",
+                "preambleText": "",
+            }
 
     # Propagate main-question preamble (e.g. '5 Compound A ... Fig. 5.1') and local sub-section preambles (e.g. 'Fig. 5.2') to sibling sub-parts
     main_preamble_by_grp: dict[str, str] = {}
@@ -566,6 +622,11 @@ def crop_question_zone_images(
     rubric_by_nk = {normalize_question_key(r.questionNumber): r for r in rubric}
     pages_by_num = {int(p.get("pageNumber") or (i + 1)): p for i, p in enumerate(spatial_pages)}
     ordered_keys = list(zones.keys())
+    dedicated_zone_pages = {
+        int(z_v["page"])
+        for z_v in zones.values()
+        if z_v.get("hasDedicatedSlot") and not z_v.get("isSharedTopGroupedWorkspace")
+    }
     crops_out: dict[str, dict[str, Any]] = {}
 
     for idx, norm_k in enumerate(ordered_keys):
@@ -594,12 +655,15 @@ def crop_question_zone_images(
             prev_same_pg_y1 = float(prev_z_obj["y_start"] if prev_z_obj.get("isSharedTopGroupedWorkspace") else prev_z_obj["y_end"])
 
         # Also inspect student OCR lines inside this zone for handwritten continuation markers ('see below', '->')
+        pg_top_cut = float(pg.get("topPrintedCutoffY") or 0.0)
         student_zone_lines = [
             str(ln.get("text") or "")
             for ln in (pg.get("lines") or [])
             if (z["y_start"] - 0.02) <= float(ln.get("y", 0.0)) <= (z["y_end"] + 0.01)
+            and (pg_top_cut <= 0.05 or float(ln.get("y", 0.0)) > pg_top_cut + 0.004)
             and not ln.get("isPrintedQuestion")
             and str(ln.get("ocrLayer") or "") not in {"printed_question", "margin_boilerplate", "crossed_out"}
+            and not _is_likely_printed_question_line(str(ln.get("text") or ""))
         ]
         has_cont = bool(z.get("hasContinuationMarker")) or any(
             bool(_CONTINUATION_ARROW_OR_TEXT_RE.search(txt)) for txt in student_zone_lines
@@ -607,6 +671,16 @@ def crop_question_zone_images(
 
         eff_y0 = float(z["y_start"])
         eff_y1 = float(z["y_end"])
+        next_same_pg_y0 = (
+            float(zones[ordered_keys[idx + 1]]["y_start"]) - 0.004
+            if (
+                idx + 1 < len(ordered_keys)
+                and int(zones[ordered_keys[idx + 1]]["page"]) == p_num
+                and not z.get("isSharedTopGroupedWorkspace")
+                and not zones[ordered_keys[idx + 1]].get("isSharedTopGroupedWorkspace")
+            )
+            else 0.995
+        )
         protrude_floor = max(prev_same_pg_y1 + 0.004, eff_y0 - 0.040)
         vec_auth = bool(pg.get("vectorInkAuthoritative"))
         fh_boxes = list(pg.get("freehandInkBoxes") or [])
@@ -618,9 +692,19 @@ def crop_question_zone_images(
         fh_union = compute_boxes_union(zone_strokes)
         if fh_union is not None:
             eff_y0 = max(0.02, min(eff_y0, fh_union[1] - 0.010))
+            eff_y1 = max(eff_y1, min(min(0.995, next_same_pg_y0 + 0.024), fh_union[3] + 0.010))
+            student_zone_lines = [
+                str(ln.get("text") or "")
+                for ln in (pg.get("lines") or [])
+                if (min(float(z["y_start"]), eff_y0) - 0.02) <= float(ln.get("y", 0.0)) <= (max(float(z["y_end"]), eff_y1) + 0.01)
+                and (pg_top_cut <= 0.05 or float(ln.get("y", 0.0)) > pg_top_cut + 0.004)
+                and not ln.get("isPrintedQuestion")
+                and str(ln.get("ocrLayer") or "") not in {"printed_question", "margin_boilerplate", "crossed_out"}
+                and not _is_likely_printed_question_line(str(ln.get("text") or ""))
+            ]
 
-        # Tighten empty trailing whitespace on tall single-page math questions so exponents stay high-res
-        if zone_strokes and (eff_y1 - eff_y0) >= 0.42:
+        # Tighten empty trailing whitespace on tall single-page vector-ink math questions so exponents stay high-res
+        if vec_auth and zone_strokes and (eff_y1 - eff_y0) >= 0.42:
             max_stroke_y1 = max(b[3] for b in zone_strokes)
             eff_y1 = max(eff_y0 + 0.16, min(eff_y1, max_stroke_y1 + 0.04))
 
@@ -684,12 +768,14 @@ def crop_question_zone_images(
             "isGraphicStructureQuestion": is_chem_graphic,
             "vectorStructureTopology": topo_info,
             "onDeviceVisualScan": on_device_scan,
+            "studentZoneText": "\n".join(s.strip() for s in student_zone_lines if s.strip()),
+            "studentOcrAlnumCount": ocr_alnum_cnt,
             "isTallSplitCrop": is_tall_split,
             "cropPngBytes": crop_png,
         }
         if is_chem_graphic and ((len(zone_strokes) > 0) if vec_auth else True):
             zoom_y0 = max(0.02, (fh_union[1] - 0.018) if fh_union else eff_y0)
-            zoom_y1 = min(0.985, (fh_union[3] + 0.018) if fh_union else eff_y1)
+            zoom_y1 = min(0.995, (fh_union[3] + 0.018) if fh_union else eff_y1)
             zoom_png = _crop_png_region(pg["pngBytes"], z["x_start"], min(eff_y0, zoom_y0), z["x_end"], max(eff_y1, zoom_y1))
             entry["graphicZoomPngBytes"] = zoom_png
             pg.setdefault("graphicZoneZooms", []).append(
@@ -745,7 +831,12 @@ def crop_question_zone_images(
                     or sp.get("inferredMainQuestion")
                     or ""
                 )
-                if sp_no > 0 and sp_no != int(entry["page"]) and sp_owner == main_q_grp:
+                is_overflow_cont_pg = bool(
+                    sp.get("continuedQuestion") is not None
+                    or sp.get("inferredContinuationQuestion") is not None
+                    or sp_no not in dedicated_zone_pages
+                )
+                if sp_no > 0 and sp_no != int(entry["page"]) and sp_owner == main_q_grp and is_overflow_cont_pg:
                     cont_page_nums.append(sp_no)
                     cont_page_pngs.append(sp["pngBytes"])
             if cont_page_pngs:

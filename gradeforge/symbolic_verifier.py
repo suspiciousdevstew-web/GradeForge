@@ -202,9 +202,9 @@ def _strip_mark_scheme_role_and_notes(raw: str) -> str:
 
 def _strip_leading_assignment(raw: str) -> str:
     txt = _strip_mark_scheme_role_and_notes(raw)
-    # Strip leading sub-question labels or conclusion markers ('a) ', '(i) ', '∴ ', 'therefore ')
+    # Strip leading sub-question labels, 'both' quantifier, or conclusion markers ('a) ', '(i) ', '∴ ', 'therefore ')
     txt = re.sub(
-        r"^(?:(?:\([a-hivx1-4]{1,4}\)|[a-h]\))\s*)*(?:∴|\b(?:therefore|hence|thus|so)\b)?\s*",
+        r"^(?:(?:\([a-hivx1-4]{1,4}\)|[a-h]\))\s*)*(?:∴|\b(?:therefore|hence|thus|so|both)\b)?\s*",
         "",
         txt,
         flags=re.IGNORECASE,
@@ -517,6 +517,31 @@ def parse_math_expression(raw: str) -> Optional[Any]:
     mat = _parse_latex_or_list_matrix(txt)
     if mat is not None:
         return mat
+
+    # Multi-line ('1\n2', 'x = 1\nx = 2') or conjunctive ('both 1 and 2', '1 and 2', 'x = 1 and 2') value sets
+    raw_nb = re.sub(r"(?i)^\s*(?:(?:\([a-hivx1-4]{1,4}\)|[a-h]\))\s*)*both\s+", "", txt).strip()
+    if ("\n" in raw_nb or re.search(r"(?i)\s+and\s+", raw_nb)) and "\\begin{" not in raw_nb and not any(op in raw_nb for op in ("<", ">", "≤", "≥")):
+        segs = [sg.strip(" ;,.") for sg in re.split(r"(?i)(?:\n+|\s+and\s+)", raw_nb) if sg.strip(" ;,.")]
+        if 2 <= len(segs) <= 6:
+            var_seen: set[str] = set()
+            rhs_list: list[str] = []
+            ok_multi = True
+            for sg in segs:
+                if "=" in sg:
+                    m_sv = re.match(r"^\s*([a-zA-Zθ]|\\theta)(?:_[0-9a-zA-Z]+|\{[0-9a-zA-Z]+\})?\s*=\s*([^=]+)$", sg)
+                    if not m_sv:
+                        ok_multi = False
+                        break
+                    var_seen.add(m_sv.group(1).lstrip("\\").lower())
+                    rhs_list.append(m_sv.group(2).strip())
+                else:
+                    rhs_list.append(sg)
+            if ok_multi and len(var_seen) <= 1:
+                parsed_elems = [parse_math_expression(r_s) for r_s in rhs_list]
+                if all(isinstance(pe, (sp.Expr, sp.Tuple)) for pe in parsed_elems):
+                    return sp.FiniteSet(*parsed_elems)
+        if "\n" in txt:
+            return None
 
     pre = _preprocess_latex_to_sympy_str(txt)
     if not pre:

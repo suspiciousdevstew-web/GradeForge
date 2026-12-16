@@ -168,9 +168,9 @@ def _disambiguate_main_question_via_rubric(
 
 
 _AUTHORITATIVE_BANNER_Q_PATTERNS: tuple[re.Pattern[str], ...] = (
-    re.compile(r"[·.]\s*Q\s*([1-9][0-9]?)\b"),
     re.compile(r"第\s*([1-9][0-9]?)\s*(?:[题盟问]|[Il1rBnt]?[te]m)", re.IGNORECASE),
-    re.compile(r"(?:^|\b|(?<=[\u4e00-\u9fff0-9]))(?:[Il1rBnt]?tem|nem)\s*([1-9][0-9]?)\b.*(?:edexcel|cambridge|caie|ial|wma|wfm|may|june|jan|oct|nov|[·.]\s*Q\s*\d)", re.IGNORECASE),
+    re.compile(r"(?:^|\b|(?<=[\u4e00-\u9fff0-9]))(?:[Il1rBnt]?tem|nem)\s*([1-9][0-9]?)\b.*(?:edexcel|cambridge|caie|ial|wma|wfm|wme|wdm|may|june|jan|oct|nov|[·.]\s*Q\s*\d)", re.IGNORECASE),
+    re.compile(r"[·.]\s*Q\s*([1-9][0-9]?)\b"),
     re.compile(r"^\s*(?:MP\s*([1-9][0-9]?)\b.*(?:\b[Il1rBnt]?tem\b|[·.]\s*Q\b)|question\s+([1-9][0-9]?)\s*$)", re.IGNORECASE),
 )
 
@@ -595,7 +595,13 @@ _STUDENT_ANSWER_STARTER_RE = re.compile(
 
 
 _BARE_QUESTION_LABEL_ONLY_RE = re.compile(
-    r"^\s*(?:q(?:uestion)?\.?\s*)?(?:[1-9][0-9]?(?:\s*\([a-z0-9ivx]+\)|\s*[a-h](?![a-z]))*|(?:\([a-z0-9ivx]+\)\s*)+|[a-h]\))\s*[:.)\-]?\s*$",
+    r"^\s*(?:"
+    r"q(?:uestion)?\.?\s*(?:[1-9][0-9]?(?:\s*\([a-z0-9ivx]+\)|\s*[a-h](?![a-z]))*|(?:\([a-z0-9ivx]+\)\s*)+)\s*[:.)\-]?"
+    r"|[1-9][0-9]?(?:\s*\([a-z0-9ivx]+\)|\s*[a-h](?![a-z]))+\s*[:.)\-]?"
+    r"|[1-9][0-9]?\s*[:.)]"
+    r"|(?:\([a-z0-9ivx]+\)\s*)+[:.)\-]?"
+    r"|[a-h]\)\s*[:.\-]?"
+    r")\s*$",
     re.IGNORECASE,
 )
 
@@ -903,10 +909,21 @@ def map_student_answers_and_stems_by_question(
             _push_hard_wall(line_idx)
             continue
 
-        # Block bare printed page-footer numbers (e.g. '6', '7', '16') from hijacking cur_main
+        # Block bare printed page-footer numbers and multi-line bare numerical answers (e.g. '1' then '2')
+        # from hijacking cur_main unless followed immediately by printed question prose or '(a)'
         if re.fullmatch(r"[1-9][0-9]?", ln) and cur_main:
             next_seq = str(int(cur_main) + 1) if cur_main.isdigit() else ""
-            if just_ended_or_cont or (cur_main.isdigit() and ln != next_seq):
+            after_lns = [
+                x.strip()
+                for x in precleaned_lines[line_idx + 1 : min(len(precleaned_lines), line_idx + 4)]
+                if not x.startswith("__GF_") and x.strip()
+            ]
+            followed_by_printed_q = any(
+                _is_likely_printed_question_line(a)
+                or bool(re.match(r"^\s*(?:\([a-h]\)|[A-Z][a-z]{2,}\s+[a-z])", a))
+                for a in after_lns[:2]
+            )
+            if just_ended_or_cont or (cur_main.isdigit() and (ln != next_seq or not followed_by_printed_q)):
                 just_ended_or_cont = False
                 continue
         just_ended_or_cont = False

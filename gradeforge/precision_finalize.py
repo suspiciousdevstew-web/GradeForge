@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import math
 import re
+import sympy as sp
 from difflib import SequenceMatcher
 from typing import Any, Iterable, Literal, Optional
 from .handwriting_ocr import is_effectively_blank_handwriting
@@ -25,9 +26,11 @@ from .schemas import (
     RubricItem,
 )
 from .symbolic_verifier import (
+    CanonicalInequalitySet,
     enforce_cso_proof_gate,
     enforce_show_that_conclusion_gate,
     enforce_show_working_gate,
+    parse_math_expression,
     verify_mathematical_equivalence,
 )
 from .utils import unique_list
@@ -37,6 +40,7 @@ from .precision_prose import (
     _is_printed_stem_echo,
     _resolve_display_scanned_answer,
     clean_scanned_answer_for_display,
+    clean_point_snippet_for_prose,
     compact_explanation_text,
     synchronize_prose_with_frozen_ledger,
 )
@@ -633,6 +637,66 @@ def finalize_question_breakdown_item(
             )
         )
 
+    # Backfill rubric points the LLM never listed so every lost mark has an explicit, explained ledger row
+    backfilled_ids: set[str] = set()
+    is_optional_pool = bool(
+        item.maxSelectablePoints
+        and len(item.atomicPoints) > int(item.maxSelectablePoints)
+    )
+    if ledger and item.atomicPoints:
+        matched_rub: dict[int, int] = {}
+        for li, lpt in enumerate(ledger):
+            ridx = next((ri for ri, rp in enumerate(item.atomicPoints) if rp.pointId.upper() == lpt.pointId.upper() and ri not in matched_rub.values()), None)
+            if ridx is None:
+                ridx = next(
+                    (
+                        ri
+                        for ri, rp in enumerate(item.atomicPoints)
+                        if ri not in matched_rub.values() and str(rp.markCode or "").upper() == str(lpt.markCode or "").upper()
+                    ),
+                    None,
+                )
+            if ridx is not None:
+                matched_rub[li] = ridx
+        used_ids = {p.pointId.upper() for p in ledger}
+        running_total = sum(p.maxMarks for p in ledger)
+        new_by_rub: dict[int, PointDecision] = {}
+        for ri, rp in enumerate(item.atomicPoints):
+            if ri in matched_rub.values() or running_total + rp.maxMarks > max_q + 1e-6:
+                continue
+            nid = rp.pointId
+            while nid.upper() in used_ids:
+                nid = f"{nid}_b"
+            used_ids.add(nid.upper())
+            running_total += rp.maxMarks
+            backfilled_ids.add(nid)
+            bf_rationale = (
+                f"Additional distinct valid point required ({int(item.maxSelectablePoints or 1)} required in total)."
+                if is_optional_pool
+                else "Not seen in the script."
+            )
+            new_by_rub[ri] = PointDecision(
+                pointId=nid,
+                markCode=rp.markCode,
+                markType=rp.markType,
+                requirement=rp.requirement,
+                status="not_awarded",
+                awardedMarks=0.0,
+                maxMarks=rp.maxMarks,
+                verbatimQuote="",
+                evidenceChannel="none",
+                quoteVerified=False,
+                rationale=bf_rationale,
+            )
+        if new_by_rub:
+            if len(matched_rub) == len(ledger):
+                order: list[tuple[int, PointDecision]] = [(matched_rub[li], lpt) for li, lpt in enumerate(ledger)]
+                order.extend(new_by_rub.items())
+                order.sort(key=lambda t: t[0])
+                ledger = [p for _, p in order]
+            else:
+                ledger = [*ledger, *new_by_rub.values()]
+
     raw_awarded_before_post = {pt.pointId: pt.awardedMarks for pt in ledger}
 
     _enforce_anti_implication_and_double_counting(
@@ -725,7 +789,7 @@ def finalize_question_breakdown_item(
             if vlm_tx_valid
             else mapped_evidence_text
         )
-        scoped_promo_ev = _extract_subpart_scoped_evidence(promo_source_blob, q_num) if allow_math_rep_eq else ""
+        scoped_promo_ev = _extract_subpart_scoped_evidence(promo_source_blob, q_num) if (allow_math_rep_eq or "\n" in promo_source_blob) else ""
         stage_m_ok_so_far = True
         seen_m_in_loop = False
         used_b_expr_norms: set[str] = {
@@ -775,15 +839,20 @@ def finalize_question_breakdown_item(
             ctx_hint_str = f"{combined_question_stem} {pt.requirement} {(ref_pt.examinerNote if ref_pt else '')} {item.criteria}"
             allow_rounding = not bool(re.search(r"(?i)\b(?:not\s+awrt|exact\s+value|exact\s+form)\b", pt.requirement))
 
+            is_multiline_set_target = bool(
+                "\n" in promo_source_blob
+                and not item.requiredUnits
+                and isinstance(parse_math_expression(pt.requirement), sp.FiniteSet)
+            )
             probe_quote = pt.verbatimQuote
-            if not probe_quote and pt.awardedMarks <= 0 and allow_math_rep_eq and scoped_promo_ev:
+            if not probe_quote and pt.awardedMarks <= 0 and (allow_math_rep_eq or is_multiline_set_target) and scoped_promo_ev:
                 probe_quote = scoped_promo_ev
             if not probe_quote:
                 continue
 
             student_exprs = _extract_student_quote_math_candidates(probe_quote)
-            # If Pass 1 put an incomplete/different quote on a 0-mark math point, also check scoped_promo_ev
-            if pt.awardedMarks <= 0 and allow_math_rep_eq and scoped_promo_ev and probe_quote != scoped_promo_ev:
+            # If Pass 1 put an incomplete/different quote on a 0-mark math/multi-line-set point, also check scoped_promo_ev
+            if pt.awardedMarks <= 0 and (allow_math_rep_eq or is_multiline_set_target) and scoped_promo_ev and probe_quote != scoped_promo_ev:
                 for extra_e in _extract_student_quote_math_candidates(scoped_promo_ev):
                     if extra_e not in student_exprs:
                         student_exprs.append(extra_e)
@@ -849,7 +918,7 @@ def finalize_question_breakdown_item(
                 # Deterministic Math Equivalence Promotion: rescue undermarked equivalent representations (e.g. A(0, 7) for 7 / y = 7, or k > 18/5 for k > 3.6)
                 can_promote_math = (
                     pt.awardedMarks <= 0
-                    and allow_math_rep_eq
+                    and (allow_math_rep_eq or (is_multiline_set_target and match_r.method == "set"))
                     and not is_show_that_item
                     and not pt.dependencyNote
                     and "cso" not in mc_up.lower()
@@ -881,9 +950,73 @@ def finalize_question_breakdown_item(
                     pt.rationale = ft_note[:120]
                     sympy_notes.append(ft_note)
             elif pt.awardedMarks > 0:
-                # v4.9.0 LLM Final Reasoning Authority: never blindly revoke an LLM-reasoned mark solely because
-                # a quote snippet parsed differently from a heuristic sub-expression target; record diagnostic only.
-                if parsed_pairs:
+                # Narrow high-certainty deterministic revocations for pure inequalities and pure 2D/3D coordinate tuples
+                # (all other sub-expressions remain diagnostic-only to preserve LLM reasoning authority).
+                revoked_msg: Optional[str] = None
+                if (
+                    parsed_pairs
+                    and precision.strictness != "generous_formative"
+                    and pt.markType in {"A", "B"}
+                    and not is_ft_eligible
+                ):
+                    req_raw_s = str(pt.requirement or "").strip()
+                    req_low_s = req_raw_s.lower()
+                    # Case 1: Pure relational inequality target (e.g. '-1 <= x < 6' vs student '1 <= x <= 6' or 'x < 6';
+                    # preserve function-alias ranges such as 'g(x) <= 27/2' against 'y <= 27/2').
+                    if "or" not in req_low_s and targets:
+                        tgt_objs = [parse_math_expression(tg) for tg in targets]
+                        if tgt_objs and all(isinstance(to, CanonicalInequalitySet) for to in tgt_objs):
+                            ineq_pairs: list[tuple[CanonicalInequalitySet, CanonicalInequalitySet, Any]] = []
+                            for sc, tg_s, res_r in parsed_pairs:
+                                so = parse_math_expression(sc)
+                                to = parse_math_expression(tg_s)
+                                if isinstance(so, CanonicalInequalitySet) and isinstance(to, CanonicalInequalitySet):
+                                    ineq_pairs.append((so, to, res_r))
+                            if (
+                                ineq_pairs
+                                and all(ir.equivalent is False for _, _, ir in ineq_pairs)
+                                and all(
+                                    len(soi.clauses) != len(toi.clauses)
+                                    or (
+                                        bool(soi.clauses)
+                                        and bool(toi.clauses)
+                                        and soi.clauses[0][2] == toi.clauses[0][2]
+                                    )
+                                    for soi, toi, _ in ineq_pairs
+                                )
+                            ):
+                                revoked_msg = ineq_pairs[0][2].difference_summary
+
+                    # Case 2: Pure 2D/3D coordinate-tuple target (e.g. 'Accurate result for: (2, 7)' vs '(2, -13/2)').
+                    if revoked_msg is None and "o.e" not in req_low_s and targets:
+                        req_coord_core = re.sub(
+                            r"(?i)^(?:accuracy/result\s+for|accurate\s+result\s+for|correct\s+coordinates?)\s*:\s*",
+                            "",
+                            req_raw_s,
+                        ).strip()
+                        if re.match(r"^[A-Z]?\s*\([^()]+,[^()]+\)\.?$", req_coord_core):
+                            tgt_tup_objs = [parse_math_expression(tg) for tg in targets]
+                            if tgt_tup_objs and all(isinstance(to, sp.Tuple) and len(to) in {2, 3} for to in tgt_tup_objs):
+                                tup_pairs: list[tuple[sp.Tuple, sp.Tuple, Any]] = []
+                                for sc, tg_s, res_r in parsed_pairs:
+                                    so = parse_math_expression(sc)
+                                    to = parse_math_expression(tg_s)
+                                    if isinstance(so, sp.Tuple) and isinstance(to, sp.Tuple) and len(so) == len(to):
+                                        tup_pairs.append((so, to, res_r))
+                                if tup_pairs and all(tr.equivalent is False for _, _, tr in tup_pairs):
+                                    revoked_msg = tup_pairs[0][2].difference_summary
+
+                if revoked_msg:
+                    pt.awardedMarks = 0.0
+                    pt.status = "not_awarded"
+                    pt.dependencyNote = revoked_msg
+                    pt.rationale = f"{pt.rationale} [Revoked: {revoked_msg}]".strip()
+                    sympy_verified = True
+                    sympy_notes.append(revoked_msg)
+                    warnings.append(f"Q{q_num} [{pt.pointId}]: revoked accuracy/B mark ({revoked_msg}).")
+                elif parsed_pairs:
+                    # v4.9.0 LLM Final Reasoning Authority: never blindly revoke an LLM-reasoned mark solely because
+                    # a quote snippet parsed differently from a heuristic sub-expression target; record diagnostic only.
                     first_bad = parsed_pairs[0][2]
                     sympy_notes.append(f"Diagnostic check: {first_bad.difference_summary}")
 
@@ -1108,12 +1241,23 @@ def finalize_question_breakdown_item(
 
     # Stage 4: Freeze the ledger FIRST, then synchronize reasoning & studentComment so prose NEVER contradicts marks!
     ledger_changed_after_llm = (
-        abs(raw_marks - marks) > 1e-6
+        bool(backfilled_ids)
+        or abs(raw_marks - marks) > 1e-6
         or any(abs(raw_awarded_before_post.get(pt.pointId, pt.awardedMarks) - pt.awardedMarks) > 1e-6 for pt in ledger)
         or any(bool(pt.dependencyNote) for pt in ledger)
     )
     for pt_item in ledger:
-        if pt_item.rationale:
+        if pt_item.awardedMarks < pt_item.maxMarks - 1e-6:
+            lost_src = (pt_item.dependencyNote or "").strip() or re.sub(
+                r"(?is)^.*?\[Revoked\s*:\s*([^\]]*)\]?.*$", r"\1", pt_item.rationale or ""
+            ).strip()
+            if not lost_src:
+                lost_src = "Not seen in the script."
+            lost_src = clean_point_snippet_for_prose(lost_src, max_chars=160)
+            lost_txt = compact_explanation_text(lost_src, max_words=26, max_cjk_chars=40, max_sentences=1)
+            lost_txt = re.sub(r"\s*\[[^\]]*$", "", lost_txt).rstrip(" ,;:…")
+            pt_item.rationale = lost_txt if len(lost_txt) > 2 else "Not seen in the script."
+        elif pt_item.rationale:
             pt_item.rationale = compact_explanation_text(
                 pt_item.rationale,
                 max_words=14,

@@ -23,6 +23,7 @@ from .schemas import (
     RubricItem,
 )
 from .symbolic_verifier import (
+    _SHOW_ALL_WORKING_RE,
     parse_math_expression,
 )
 from .precision_rubric import (
@@ -230,89 +231,44 @@ _MATH_SUBJECT_RE = re.compile(
 
 _STRICT_SCIENCE_TECHNICAL_TERMS: tuple[tuple[str, tuple[str, ...]], ...] = (
     # Biology
-    ("active site", (r"\bactive\s+sites?\b",)),
-    ("enzyme-substrate complex", (r"\benzyme[\s\-]+substrate\s+complex(?:es)?\b", r"\bes\s+complex(?:es)?\b")),
-    ("water potential", (r"\bwater\s+potential\b", r"\bpsi\b")),
-    ("osmosis", (r"\bosmosis\b", r"\bosmotic\b")),
-    ("partially permeable", (r"\b(?:partially|semi|selectively)[\s\-]+permeable\b",)),
-    ("active transport", (r"\bactive\s+transport\b",)),
-    ("concentration gradient", (r"\bconcentration\s+gradients?\b",)),
-    ("denature", (r"\bdenatur(?:e|ed|es|ing|ation)\b",)),
-    ("complementary", (r"\bcomplementary\b",)),
-    ("phospholipid bilayer", (r"\bphospholipid\s+bilayers?\b",)),
-    ("peptide bond", (r"\bpeptide\s+bonds?\b",)),
-    ("glycosidic bond", (r"\bglycosidic\s+bonds?\b",)),
-    ("mitosis", (r"\bmitosis\b", r"\bmitotic\b")),
-    ("meiosis", (r"\bmeiosis\b", r"\bmeiotic\b")),
-    ("allele", (r"\balleles?\b",)),
-    ("transcription", (r"\btranscription\b",)),
-    ("translation", (r"\btranslation\b",)),
-    ("ribosome", (r"\bribosomes?\b",)),
-    ("mitochondria", (r"\bmitochondri(?:a|on|al)\b",)),
-    ("chloroplast", (r"\bchloroplasts?\b",)),
-    ("natural selection", (r"\bnatural\s+selection\b",)),
-    ("transpiration", (r"\btranspiration\b",)),
-    ("translocation", (r"\btranslocation\b",)),
-    ("homeostasis", (r"\bhomeostasis\b", r"\bhomeostatic\b")),
-    ("negative feedback", (r"\bnegative\s+feedback\b",)),
-    ("neurotransmitter", (r"\bneurotransmitters?\b", r"\bacetylcholine\b")),
-    ("synapse", (r"\bsynap(?:se|ses|tic)\b",)),
-    ("action potential", (r"\baction\s+potentials?\b",)),
-    ("depolarisation", (r"\bdepolari[sz](?:ation|e|ed|es|ing)\b",)),
-    ("phagocytosis", (r"\bphagocyt(?:osis|ic|es?)\b",)),
-    ("antibody", (r"\bantibod(?:y|ies)\b",)),
-    ("antigen", (r"\bantigens?\b",)),
+    ("active site", (r"\bactive\s+sites?\b",)), ("enzyme-substrate complex", (r"\benzyme[\s\-]+substrate\s+complex(?:es)?\b", r"\bes\s+complex(?:es)?\b")),
+    ("water potential", (r"\bwater\s+potential\b", r"\bpsi\b")), ("osmosis", (r"\bosmosis\b", r"\bosmotic\b")),
+    ("partially permeable", (r"\b(?:partially|semi|selectively)[\s\-]+permeable\b",)), ("active transport", (r"\bactive\s+transport\b",)),
+    ("concentration gradient", (r"\bconcentration\s+gradients?\b",)), ("denature", (r"\bdenatur(?:e|ed|es|ing|ation)\b",)),
+    ("complementary", (r"\bcomplementary\b",)), ("phospholipid bilayer", (r"\bphospholipid\s+bilayers?\b",)),
+    ("peptide bond", (r"\bpeptide\s+bonds?\b",)), ("glycosidic bond", (r"\bglycosidic\s+bonds?\b",)),
+    ("mitosis", (r"\bmitosis\b", r"\bmitotic\b")), ("meiosis", (r"\bmeiosis\b", r"\bmeiotic\b")),
+    ("allele", (r"\balleles?\b",)), ("transcription", (r"\btranscription\b",)), ("translation", (r"\btranslation\b",)),
+    ("ribosome", (r"\bribosomes?\b",)), ("mitochondria", (r"\bmitochondri(?:a|on|al)\b",)), ("chloroplast", (r"\bchloroplasts?\b",)),
+    ("natural selection", (r"\bnatural\s+selection\b",)), ("transpiration", (r"\btranspiration\b",)), ("translocation", (r"\btranslocation\b",)),
+    ("homeostasis", (r"\bhomeostasis\b", r"\bhomeostatic\b")), ("negative feedback", (r"\bnegative\s+feedback\b",)),
+    ("neurotransmitter", (r"\bneurotransmitters?\b", r"\bacetylcholine\b")), ("synapse", (r"\bsynap(?:se|ses|tic)\b",)),
+    ("action potential", (r"\baction\s+potentials?\b",)), ("depolarisation", (r"\bdepolari[sz](?:ation|e|ed|es|ing)\b",)),
+    ("phagocytosis", (r"\bphagocyt(?:osis|ic|es?)\b",)), ("antibody", (r"\bantibod(?:y|ies)\b",)), ("antigen", (r"\bantigens?\b",)),
     # Chemistry
-    ("activation energy", (r"\bactivation\s+energ(?:y|ies)\b", r"\bE_?a\b")),
-    ("electronegativity", (r"\belectronegativ(?:ity|e)\b",)),
-    ("hydrogen bond", (r"\bhydrogen\s+bond(?:s|ing)?\b", r"\bh[\s\-]+bond(?:s|ing)?\b")),
-    ("lone pair", (r"\blone\s+pairs?\b", r"\bnon[\s\-]+bonding\s+pairs?\b")),
-    ("nucleophile", (r"\bnucleophil(?:e|es|ic)\b",)),
-    ("electrophile", (r"\belectrophil(?:e|es|ic)\b",)),
-    ("free radical", (r"\bfree[\s\-]+radicals?\b", r"\bradicals?\b")),
-    ("homolytic", (r"\bhomolytic\b",)),
-    ("heterolytic", (r"\bheterolytic\b",)),
-    ("carbocation", (r"\bcarbocations?\b",)),
-    ("dynamic equilibrium", (r"\bdynamic\s+equilibrium\b",)),
-    ("delocalised", (r"\bdelocali[sz](?:ed|ation)\b",)),
-    ("disproportionation", (r"\bdisproportionation\b",)),
-    ("stereoisomer", (r"\bstereoisomers?(?:ism)?\b",)),
-    ("enantiomer", (r"\benantiomers?\b", r"\boptical\s+isomers?\b")),
-    ("chiral", (r"\bchiral(?:ity)?\b",)),
-    ("precipitate", (r"\bprecipitat(?:e|es|ion)\b", r"\bppt\b")),
+    ("activation energy", (r"\bactivation\s+energ(?:y|ies)\b", r"\bE_?a\b")), ("electronegativity", (r"\belectronegativ(?:ity|e)\b",)),
+    ("hydrogen bond", (r"\bhydrogen\s+bond(?:s|ing)?\b", r"\bh[\s\-]+bond(?:s|ing)?\b")), ("lone pair", (r"\blone\s+pairs?\b", r"\bnon[\s\-]+bonding\s+pairs?\b")),
+    ("nucleophile", (r"\bnucleophil(?:e|es|ic)\b",)), ("electrophile", (r"\belectrophil(?:e|es|ic)\b",)),
+    ("free radical", (r"\bfree[\s\-]+radicals?\b", r"\bradicals?\b")), ("homolytic", (r"\bhomolytic\b",)), ("heterolytic", (r"\bheterolytic\b",)),
+    ("carbocation", (r"\bcarbocations?\b",)), ("dynamic equilibrium", (r"\bdynamic\s+equilibrium\b",)),
+    ("delocalised", (r"\bdelocali[sz](?:ed|ation)\b",)), ("disproportionation", (r"\bdisproportionation\b",)),
+    ("stereoisomer", (r"\bstereoisomers?(?:ism)?\b",)), ("enantiomer", (r"\benantiomers?\b", r"\boptical\s+isomers?\b")),
+    ("chiral", (r"\bchiral(?:ity)?\b",)), ("precipitate", (r"\bprecipitat(?:e|es|ion)\b", r"\bppt\b")),
     # Physics
-    ("electromotive force", (r"\belectromotive\s+force\b", r"\be\.?m\.?f\.?\b")),
-    ("potential difference", (r"\bpotential\s+difference\b", r"\bp\.?d\.?\b")),
-    ("internal resistance", (r"\binternal\s+resistance\b",)),
-    ("superposition", (r"\bsuperposition\b",)),
-    ("coherent", (r"\bcoheren(?:t|ce)\b",)),
-    ("path difference", (r"\bpath\s+difference\b",)),
-    ("phase difference", (r"\bphase\s+difference\b",)),
-    ("diffraction", (r"\bdiffract(?:ion|ed|s)?\b",)),
-    ("refraction", (r"\brefract(?:ion|ed|s)?\b",)),
-    ("total internal reflection", (r"\btotal\s+internal\s+reflection\b", r"\bTIR\b")),
-    ("critical angle", (r"\bcritical\s+angles?\b",)),
-    ("work function", (r"\bwork\s+function\b",)),
-    ("threshold frequency", (r"\bthreshold\s+frequenc(?:y|ies)\b",)),
-    ("centripetal", (r"\bcentripetal\b",)),
-    ("resonance", (r"\bresonan(?:ce|t)\b",)),
-    ("magnetic flux", (r"\bmagnetic\s+flux\b",)),
-    ("specific heat capacity", (r"\bspecific\s+heat\s+capacit(?:y|ies)\b",)),
-    ("latent heat", (r"\blatent\s+heat\b",)),
+    ("electromotive force", (r"\belectromotive\s+force\b", r"\be\.?m\.?f\.?\b")), ("potential difference", (r"\bpotential\s+difference\b", r"\bp\.?d\.?\b")),
+    ("internal resistance", (r"\binternal\s+resistance\b",)), ("superposition", (r"\bsuperposition\b",)),
+    ("coherent", (r"\bcoheren(?:t|ce)\b",)), ("path difference", (r"\bpath\s+difference\b",)), ("phase difference", (r"\bphase\s+difference\b",)),
+    ("diffraction", (r"\bdiffract(?:ion|ed|s)?\b",)), ("refraction", (r"\brefract(?:ion|ed|s)?\b",)),
+    ("total internal reflection", (r"\btotal\s+internal\s+reflection\b", r"\bTIR\b")), ("critical angle", (r"\bcritical\s+angles?\b",)),
+    ("work function", (r"\bwork\s+function\b",)), ("threshold frequency", (r"\bthreshold\s+frequenc(?:y|ies)\b",)),
+    ("centripetal", (r"\bcentripetal\b",)), ("resonance", (r"\bresonan(?:ce|t)\b",)), ("magnetic flux", (r"\bmagnetic\s+flux\b",)),
+    ("specific heat capacity", (r"\bspecific\s+heat\s+capacit(?:y|ies)\b",)), ("latent heat", (r"\blatent\s+heat\b",)),
     # Computer Science
-    ("encapsulation", (r"\bencapsulat(?:ion|e|ed|es|ing)\b",)),
-    ("polymorphism", (r"\bpolymorphi(?:sm|c)\b",)),
-    ("inheritance", (r"\binherit(?:ance|s|ed|ing)?\b",)),
-    ("abstraction", (r"\babstract(?:ion)?\b",)),
-    ("recursion", (r"\brecursi(?:on|ve)\b",)),
-    ("virtual memory", (r"\bvirtual\s+memory\b",)),
-    ("packet switching", (r"\bpacket\s+switching\b",)),
-    ("circuit switching", (r"\bcircuit\s+switching\b",)),
-    ("primary key", (r"\bprimary\s+keys?\b",)),
-    ("foreign key", (r"\bforeign\s+keys?\b",)),
-    ("interrupt", (r"\binterrupts?\b", r"\bISR\b")),
-    ("accumulator", (r"\baccumulators?\b", r"\bACC\b")),
-    ("program counter", (r"\bprogram\s+counters?\b", r"\bPC\b")),
+    ("encapsulation", (r"\bencapsulat(?:ion|e|ed|es|ing)\b",)), ("polymorphism", (r"\bpolymorphi(?:sm|c)\b",)),
+    ("inheritance", (r"\binherit(?:ance|s|ed|ing)?\b",)), ("abstraction", (r"\babstract(?:ion)?\b",)), ("recursion", (r"\brecursi(?:on|ve)\b",)),
+    ("virtual memory", (r"\bvirtual\s+memory\b",)), ("packet switching", (r"\bpacket\s+switching\b",)), ("circuit switching", (r"\bcircuit\s+switching\b",)),
+    ("primary key", (r"\bprimary\s+keys?\b",)), ("foreign key", (r"\bforeign\s+keys?\b",)),
+    ("interrupt", (r"\binterrupts?\b", r"\bISR\b")), ("accumulator", (r"\baccumulators?\b", r"\bACC\b")), ("program counter", (r"\bprogram\s+counters?\b", r"\bPC\b")),
 )
 
 
@@ -724,6 +680,37 @@ def _extract_student_quote_math_candidates(quote_raw: str) -> list[str]:
             cands.append(s_trimmed)
         return list(dict.fromkeys(cands))
 
+    # 2b. Combine trailing multi-line / 'and'-separated standalone values or same-variable roots (e.g. '1\n2', 'x = √6\nx = -√6')
+    raw_val_lines = [
+        re.sub(r"^\s*(?:∴|hence|so|therefore)\s*", "", ln, flags=re.IGNORECASE).strip(" ;,.")
+        for ln in re.split(r"(?i)(?:\n+|\s+and\s+)", s_clean)
+        if ln.strip(" ;,.")
+    ]
+    trail_vals: list[str] = []
+    trail_vars: set[str] = set()
+    for rvl in reversed(raw_val_lines):
+        if any(op in rvl for op in ("<", ">", "≤", "≥", "=>", "->")):
+            break
+        if "=" in rvl:
+            m_rv = re.match(r"^([a-zA-Zθ]|\\theta)(?:_[0-9a-zA-Z]+|\{[0-9a-zA-Z]+\})?\s*=\s*([^=]+)$", rvl)
+            if not m_rv or m_rv.group(2).strip() == "0":
+                break
+            v_nm = m_rv.group(1).lstrip("\\").lower()
+            if trail_vars and v_nm not in trail_vars:
+                break
+            rhs_v = m_rv.group(2).strip()
+            if parse_math_expression(rhs_v) is None:
+                break
+            trail_vars.add(v_nm)
+            trail_vals.append(rhs_v)
+        elif not _BARE_SINGLE_VAR_LHS_RE.match(rvl) and isinstance(parse_math_expression(rvl), sp.Expr):
+            trail_vals.append(rvl)
+        else:
+            break
+    if 2 <= len(trail_vals) <= 6:
+        ord_vals = list(reversed(trail_vals))
+        cands.append("{" + ", ".join(ord_vals) + "}")
+
     # 3. Extract clause-by-clause expressions across `=>`, `->`, `;`, newlines, and top-level commas
     clauses = _split_top_level_clauses_outside_parens(s_clean)
     for cl in reversed(clauses):
@@ -731,8 +718,11 @@ def _extract_student_quote_math_candidates(quote_raw: str) -> list[str]:
         if not cl_trim:
             continue
         if any(op in cl_trim for op in ("<", ">", "≤", "≥")) and "=>" not in cl_trim and "->" not in cl_trim:
-            if parse_math_expression(cl_trim) is not None:
-                cands.append(cl_trim)
+            ineq_cand = cl_trim
+            if parse_math_expression(ineq_cand) is None:
+                ineq_cand = re.sub(r"^[A-Za-z][A-Za-z0-9\s\^⁻\-']{1,24}:\s*", "", cl_trim).strip()
+            if ineq_cand and parse_math_expression(ineq_cand) is not None:
+                cands.append(ineq_cand)
                 continue
         if "=" in cl_trim and not any(op in cl_trim for op in ("<=", ">=", "!=")):
             parts = [p.strip().rstrip(".") for p in cl_trim.split("=") if p.strip()]
@@ -828,10 +818,15 @@ def _extract_target_math_candidates(
     for mm_m in re.finditer(r"\\begin\{(?:p|b|v|small)?matrix\}.*?\\end\{(?:p|b|v|small)?matrix\}", req_clean, flags=re.DOTALL):
         cands.append(mm_m.group(0).strip())
         consumed_spans.append((mm_m.start(), mm_m.end()))
-    # 2. Sets {7, 9}
+    # 2. Sets {7, 9} and conjunctive multi-value targets ('both 1 and 2', '1 and 2', 'x = 1 and x = 2')
     for sm_m in re.finditer(r"\{[^{}=]{1,40},[^{}=]{1,40}\}", req_clean):
         cands.append(sm_m.group(0).strip())
         consumed_spans.append((sm_m.start(), sm_m.end()))
+    if re.search(r"(?i)\band\b", req_clean):
+        conj_core = re.sub(r"^(?:\[[A-Za-z0-9*_]+\]\s*|(?:Method(?:/working)?|Accuracy(?:\s+target\s*\d+)?|Accurate\s+result)\s+for:\s*)", "", req_clean.strip(), flags=re.I).strip(" ;:.")
+        p_conj = parse_math_expression(conj_core)
+        if isinstance(p_conj, sp.FiniteSet) and len(p_conj) >= 2:
+            cands.append(conj_core)
     # 3. Coordinate tuples (-8/3, -24)
     for tm_m in re.finditer(r"\([^()]{1,40},[^()]{1,40}\)", req_clean):
         tm = tm_m.group(0)
@@ -891,7 +886,7 @@ def _extract_target_math_candidates(
             req_scalars_only,
         ):
             tok = em.strip()
-            if tok and (len(tok) >= 2 or "." in tok or "/" in tok):
+            if tok and (len(tok) >= (1 if include_promotion_targets else 2) or "." in tok or "/" in tok):
                 cands.append(tok)
     for acc in accepted_equivalents or []:
         if acc and len(str(acc).strip()) <= 120:
@@ -1188,6 +1183,165 @@ def _enforce_symbolic_math_accuracy_guards(
                 pt.rationale = f"{pt.rationale} [Revoked: {mismatch_msg}]".strip()
                 warnings.append(f"Q{q_num} [{pt.pointId}]: revoked endpoint accuracy mark ({mismatch_msg}).")
 
+    atomic_by_id = {ap.pointId.upper(): ap for ap in (item.atomicPoints or [])}
+    ledger_quotes_tx = "\n".join(
+        p.verbatimQuote.strip()
+        for p in ledger
+        if p.awardedMarks > 0
+        and p.verbatimQuote
+        and "..." not in p.verbatimQuote
+        and "…" not in p.verbatimQuote
+    )
+    stage_ev_raw = ev_for_stages or (
+        ledger_quotes_tx if (has_mm_page and len(ledger) >= 2 and len(ledger_quotes_tx) >= 10) else ""
+    )
+    scoped_stage_ev = (
+        (_extract_subpart_scoped_evidence(stage_ev_raw, q_num) or stage_ev_raw).strip()
+        if stage_ev_raw
+        else ""
+    )
+
+    # 4. Reciprocal-Trig Calculator-Jump Guard under 'Show all stages of your working'
+    #    (e.g. solving 3sec^2θ + 7secθ - 6 = 0 -> secθ = 2/3, -3 directly to θ = 109.5°, 250.5° without writing cosθ = -1/3)
+    recip_to_prim = {"sec": "cos", "cosec": "sin", "csc": "sin", "cot": "tan"}
+    if scoped_stage_ev:
+        trig_blob = f"{scoped_stage_ev}\n{ledger_quotes_tx}"
+        for idx_pt, pt in enumerate(ledger):
+            if pt.awardedMarks <= 0:
+                continue
+            mc_up = str(pt.markCode or "").upper()
+            if pt.markType != "M" and not mc_up.startswith(("M", "DM", "DDM")):
+                continue
+            ref_pt = atomic_by_id.get(pt.pointId.upper()) or (
+                item.atomicPoints[idx_pt] if idx_pt < len(item.atomicPoints) else None
+            )
+            stage_rules_blob = f"{question_stem}\n{item.criteria}\n{ref_pt.examinerNote if ref_pt else ''}"
+            if not (
+                _SHOW_ALL_WORKING_RE.search(stage_rules_blob)
+                or re.search(
+                    r"(?i)solutions\s+(?:based|relying)(?:\s+entirely)?\s+on\s+calculator\s+technology\s+are\s+not\s+acceptable",
+                    stage_rules_blob,
+                )
+            ):
+                continue
+            rm = re.search(
+                r"(?i)(?<![A-Za-z])(sec|cosec|csc|cot)(?![A-Za-z])[^;\n]*(?:=>|->|→)[^;\n]*(?<![A-Za-z])(cos|sin|tan)(?![A-Za-z])",
+                pt.requirement or "",
+            )
+            if not rm:
+                continue
+            recip_fn = rm.group(1).lower()
+            prim_fn = rm.group(2).lower()
+            if recip_to_prim.get(recip_fn) != prim_fn:
+                continue
+            has_recip = bool(re.search(rf"(?i)(?<![A-Za-z]){recip_fn}(?![A-Za-z])", trig_blob))
+            has_numeric_angle = bool(re.search(r"(?:\d+\.\d+|\b\d{2,3}\s*(?:°|deg))", trig_blob, flags=re.IGNORECASE))
+            has_prim = bool(
+                re.search(rf"(?i)(?<![A-Za-z])(?:arc)?{prim_fn}(?![A-Za-z])", trig_blob)
+                or re.search(rf"(?i)(?:1\s*/\s*|\\frac\{{\s*1\s*\}}\{{\s*){prim_fn}(?![A-Za-z])", trig_blob)
+            )
+            if has_recip and has_numeric_angle and not has_prim:
+                pt.awardedMarks = 0.0
+                pt.status = "not_awarded"
+                pt.dependencyNote = (
+                    f"Question forbids calculator-only solutions / requires showing all working stages; "
+                    f"reciprocal '{recip_fn}' jumped straight to numerical angle(s) without converting to '{prim_fn}'."
+                )
+                pt.rationale = f"{pt.rationale} [Revoked: {pt.dependencyNote}]".strip()
+                warnings.append(
+                    f"Q{q_num} [{pt.pointId}]: revoked M/dM mark for skipping {recip_fn} -> {prim_fn} conversion under 'show all stages'."
+                )
+
+    # 5. A1* 'Show that' Mandatory Intermediate Algebraic Line Guard
+    #    (e.g. jumping directly from y - 6 = -5/16(x - 2) to printed target 16y + 5x = 106 when examiner note requires an intermediate line)
+    if scoped_stage_ev or ledger_quotes_tx:
+        clauses_src = f"{scoped_stage_ev}\n{ledger_quotes_tx}"
+        raw_eq_clauses = [
+            c.strip()
+            for c in re.split(r"(?:\n|;|,|=>|->|→|∴|\btherefore\b|\bso\b)", clauses_src, flags=re.IGNORECASE)
+            if "=" in c
+        ]
+        point_slope_re = re.compile(
+            r"(?i)(?<![A-Za-z])y\s*[+\-−]\s*\d+(?:\.\d+)?\s*=\s*[+\-−]?\s*"
+            r"(?:\d+\s*/\s*\d+|\\frac\s*\{\s*\d+\s*\}\s*\{\s*\d+\s*\})"
+            r"\s*(?:\\left)?\(\s*x\s*[+\-−]\s*\d+(?:\.\d+)?\s*(?:\\right)?\)"
+        )
+        deriv_or_fn_re = re.compile(r"(?i)(?:[fghp]\s*['′]|\bd[xy]\s*/\s*d[xy]\b|[fgh]\s*\(\s*x\s*\))")
+        c_solve_re = re.compile(r"(?i)(?<![A-Za-z])c\s*=\s*[+\-−]?\s*(?:\d+(?:\.\d+)?(?:\s*/\s*\d+)?|\\frac\s*\{)")
+        for idx_pt, pt in enumerate(ledger):
+            if pt.awardedMarks <= 0:
+                continue
+            if "*" not in (pt.markCode or "") and "*" not in (pt.requirement or ""):
+                continue
+            ref_pt = atomic_by_id.get(pt.pointId.upper()) or (
+                item.atomicPoints[idx_pt] if idx_pt < len(item.atomicPoints) else None
+            )
+            note_blob = f"{(ref_pt.examinerNote if ref_pt else '')}\n{pt.requirement}\n{item.criteria}"
+            if not re.search(
+                r"(?i)\b(?:at\s+least\s+one\s+(?:correct\s+)?intermediate\s+(?:line|step)|without\s+huge\s+jumps)\b",
+                note_blob,
+            ):
+                continue
+            req_segs = [s.strip() for s in re.split(r"(?:=>|->|→)", pt.requirement or "") if s.strip()]
+            if not req_segs:
+                continue
+            target_seg = req_segs[-1].replace("*", "").strip()
+            target_seg = re.sub(r"(?i)^(?:achieves|obtains|gives|shows)\s+", "", target_seg).strip()
+            target_seg = re.split(r"(?i)\b(?:o\.?e\.?|note\s*:)", target_seg)[0].strip()
+            if "=" not in target_seg or not (
+                re.search(r"(?<![A-Za-z])x(?![A-Za-z])", target_seg, re.I)
+                and re.search(r"(?<![A-Za-z])y(?![A-Za-z])", target_seg, re.I)
+            ):
+                continue
+
+            def _compact_eq(raw_s: str) -> str:
+                s0 = str(raw_s or "").replace("−", "-").replace("$", "")
+                s0 = re.sub(r"\\(?:left|right|quad|qquad|,|;|:)\b", "", s0)
+                return re.sub(r"\s+", "", s0).lower()
+
+            target_comp = _compact_eq(target_seg)
+            target_forms: set[str] = set()
+            if target_comp.count("=") == 1:
+                t_lhs, t_rhs = target_comp.split("=", 1)
+                lhs_alts = {t_lhs}
+                if "+" in t_lhs and not re.search(r"[()\-]", t_lhs):
+                    lhs_terms = [t for t in t_lhs.split("+") if t]
+                    if len(lhs_terms) == 2:
+                        lhs_alts.add(f"{lhs_terms[1]}+{lhs_terms[0]}")
+                for la in lhs_alts:
+                    target_forms.add(f"{la}={t_rhs}")
+                    target_forms.add(f"{t_rhs}={la}")
+
+            has_point_slope = False
+            has_printed_target = False
+            has_intermediate_line = False
+            for cl in raw_eq_clauses:
+                c_comp = _compact_eq(cl)
+                if point_slope_re.search(cl):
+                    has_point_slope = True
+                    continue
+                if target_forms and (c_comp in target_forms or any(tf in c_comp for tf in target_forms)):
+                    has_printed_target = True
+                    continue
+                if deriv_or_fn_re.search(cl):
+                    continue
+                has_x = bool(re.search(r"(?<![A-Za-z])x(?![A-Za-z])", cl, re.I))
+                has_y = bool(re.search(r"(?<![A-Za-z])y(?![A-Za-z])", cl, re.I))
+                if (has_x and has_y) or c_solve_re.search(cl):
+                    has_intermediate_line = True
+                    break
+
+            if has_point_slope and has_printed_target and not has_intermediate_line:
+                pt.awardedMarks = 0.0
+                pt.status = "not_awarded"
+                pt.dependencyNote = (
+                    "Examiner note requires at least one intermediate algebraic line before the given 'Show that' equation."
+                )
+                pt.rationale = f"{pt.rationale} [Revoked: {pt.dependencyNote}]".strip()
+                warnings.append(
+                    f"Q{q_num} [{pt.pointId}]: revoked A1* mark for missing mandatory intermediate algebraic line."
+                )
+
 
 def _enforce_conjunctive_and_gates(
     ledger: list[PointDecision],
@@ -1271,7 +1425,11 @@ def _enforce_conjunctive_and_gates(
                     ):
                         matched_cnt += 1
                 req_tok_hits = len(distinctive_toks) if len(distinctive_toks) <= 2 else max(1, math.ceil(len(distinctive_toks) * 0.55))
-                nums_ok = all(cn in combined_ev for cn in c_nums) if c_nums else True
+                nums_ok = (
+                    all(bool(re.search(rf"(?<![0-9.]){re.escape(cn)}(?![0-9.])", combined_ev)) for cn in c_nums)
+                    if c_nums
+                    else True
+                )
                 if (not distinctive_toks and nums_ok) or (distinctive_toks and matched_cnt >= req_tok_hits and nums_ok):
                     conj_ok = True
                     break

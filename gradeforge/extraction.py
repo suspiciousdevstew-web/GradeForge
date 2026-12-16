@@ -36,6 +36,7 @@ from .extraction_pdf_math import (  # noqa: F401
     _reconstruct_2d_math_in_pdf_table_rows,
     _reconstruct_2d_math_in_rect,
     _translate_pdf_symbol_pua,
+    normalize_mathtype_inequality_glyphs,
 )
 from .logging_utils import log
 from .utils import import_pymupdf as _import_pymupdf
@@ -567,10 +568,10 @@ def has_corrupted_cambria_math_glyphs(text: str) -> bool:
 
 
 def clean_corrupted_math_font_text(text: str) -> str:
-    """Normalize corrupted Cambria Math CMap glyphs (e.g. 'ቄᵆᵆ ∈ ℂ:ᶜᶜ < ᵄᵄ ᵄᵄᵆᵆ < 5ᶜᶜ ቅ') into clean ASCII/Unicode math."""
-    if not text or not has_corrupted_cambria_math_glyphs(text):
-        return text
-    s = text
+    """Normalize corrupted Cambria Math CMap and MathType inequality glyphs (`„` -> `≤`, `…` -> `≥`) into clean ASCII/Unicode math."""
+    s = normalize_mathtype_inequality_glyphs(text) if text else text
+    if not s or not has_corrupted_cambria_math_glyphs(s):
+        return s
     s = s.replace("ቄ", "{").replace("ቅ", "}")
     s = re.sub(r"ᵄ+\s*ᵄ*ᵆ+", "arg z", s)
     s = re.sub(r"ᵆ{2,}", "z", s)
@@ -755,8 +756,8 @@ def extract_pdf_freehand_ink_boxes_norm(page: Any, *, exclude_red_examiner: bool
         bh = y1 - y0
         cx = 0.5 * (x0 + x1)
         cy = 0.5 * (y0 + y1)
-        # Exclude extreme header/footer barcodes, margin stamps, and huge page frames
-        if cy < 0.055 or cy > 0.945 or cx < 0.035 or cx > 0.965:
+        # Exclude extreme header/footer barcodes, margin stamps, and huge page frames while preserving bottom-margin answers
+        if cy < 0.055 or cy > 0.988 or cx < 0.015 or cx > 0.990:
             continue
         if bw > 0.82 or bh > 0.65:
             continue

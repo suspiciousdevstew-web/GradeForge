@@ -45,6 +45,7 @@ _PDF_SYMBOL_PUA_XLATE = str.maketrans(
         "\uf0a2": "'",
         "\uf0a3": "<=",
         "\uf0a5": "∞",
+        "\uf0a7": "•",
         "\uf0ab": "<->",
         "\uf0ac": "<-",
         "\uf0ae": "->",
@@ -55,6 +56,7 @@ _PDF_SYMBOL_PUA_XLATE = str.maketrans(
         "\uf0b4": "×",
         "\uf0b5": "∝",
         "\uf0b6": "∂",
+        "\uf0b7": "•",
         "\uf0b8": "/",
         "\uf0b9": "!=",
         "\uf0ba": "≡",
@@ -68,6 +70,7 @@ _PDF_SYMBOL_PUA_XLATE = str.maketrans(
         "\uf0cf": "∉",
         "\uf0d1": "∇",
         "\uf0d6": "√",
+        "\uf0d8": "•",
         "\uf0db": "<=>",
         "\uf0dc": "<=",
         "\uf0de": "=>",
@@ -96,8 +99,56 @@ _PDF_SYMBOL_PUA_XLATE = str.maketrans(
 )
 
 
+def normalize_mathtype_inequality_glyphs(text: str) -> str:
+    """Repair MathType / Windows-1252 CP1252 inequality glyphs (`„` -> `≤` and binary math `…` -> `≥`) without disturbing decimal ellipses."""
+    s = str(text or "")
+    if not s:
+        return s
+    if "\u201e" in s:
+        # Handle both '-1„ x<6', 'x „ 15/4', and '−1\n„\nx<6'
+        s = re.sub(
+            r"(?<=[0-9A-Za-z)}\]])\s*\u201e\s*(?=[-−+\\0-9A-Za-z({\[])",
+            " ≤ ",
+            s,
+        )
+        # Also catch leading unary negative before „ (e.g. '−1 „') or wrapped '„ 15/4' inside math lines
+        s = re.sub(
+            r"(^|[\s(>\[=])\u201e(?=\s*(?:\\(?:frac|dfrac|tfrac|sqrt)\b|[-−+]?\s*\d|[A-Za-z]\b))",
+            r"\1 ≤ ",
+            s,
+        )
+        s = re.sub(
+            r"(?<=[0-9A-Za-z)}\]])\s*\u201e(?=\s*$)",
+            " ≤ ",
+            s,
+            flags=re.MULTILINE,
+        )
+        # Standalone „ on its own vertically broken MathType line (e.g. '−\n<\n„\n, [')
+        s = re.sub(r"^\s*\u201e\s*$", "≤", s, flags=re.MULTILINE)
+    if "\u2026" in s:
+        # Only convert single whitespace-flanked '…' between two math expressions (never '……' leader rules, '= …', '(-0.175...)', or '…only')
+        s = re.sub(
+            r"(?<=[0-9A-Za-z)}\]])(?<!=)\s+\u2026(?!\u2026)\s+(?=(?:\\(?:frac|dfrac|tfrac|sqrt|pi|theta|left)\b|[-−+]?\s*\d|\([0-9A-Za-z\-+\\]|[xyztkθ]\b(?![A-Za-z])))",
+            " ≥ ",
+            s,
+        )
+        # Handle vertical 2D cell wraps like 'x …\n25\n4' where '…' ends a math line
+        s = re.sub(
+            r"(?<=[0-9A-Za-z)}\]])\s+\u2026(?=\s*\n\s*(?:\\frac|[-−+]?\s*\d|[xyztkθ]\b(?![A-Za-z])))",
+            " ≥ ",
+            s,
+        )
+        # Handle 'f(x) … 5/2 x' or 'x … 25/4' even if preceded by ')'
+        s = re.sub(
+            r"(?<=\))\s+\u2026(?!\u2026)\s+(?=[-−+]?\s*(?:\\frac|\d|[xyztkθ]\b(?![A-Za-z])))",
+            " ≥ ",
+            s,
+        )
+    return s
+
+
 def _translate_pdf_symbol_pua(text: str) -> str:
-    return (text or "").translate(_PDF_SYMBOL_PUA_XLATE)
+    return normalize_mathtype_inequality_glyphs((text or "").translate(_PDF_SYMBOL_PUA_XLATE))
 
 
 def _collect_pdf_math_spans_and_bars(page: Any) -> tuple[list[dict[str, Any]], list[tuple[float, float, float]]]:
@@ -115,6 +166,7 @@ def _collect_pdf_math_spans_and_bars(page: Any) -> tuple[list[dict[str, Any]], l
     pdict = page.get_text("dict") or {}
     raw_spans: list[dict[str, Any]] = []
     tall_hook_bottoms: list[tuple[float, float]] = []
+    _mathtype_rel_fonts = {"Times New Roman", "Symbol", "MT Extra", "Cambria Math"}
     for blk in (pdict.get("blocks") or []):
         if blk.get("type") != 0:
             continue
@@ -123,6 +175,11 @@ def _collect_pdf_math_spans_and_bars(page: Any) -> tuple[list[dict[str, Any]], l
                 raw_t = str(sp.get("text") or "")
                 if not raw_t:
                     continue
+                font_name = str(sp.get("font") or "").strip()
+                if raw_t.strip() == "\u201e":
+                    raw_t = raw_t.replace("\u201e", " ≤ ")
+                elif raw_t.strip() == "\u2026" and font_name in _mathtype_rel_fonts:
+                    raw_t = raw_t.replace("\u2026", " ≥ ")
                 b = sp.get("bbox") or (0.0, 0.0, 0.0, 0.0)
                 if any(ch in raw_t for ch in ("\uf0e8", "\uf0f8", "\uf0eb", "\uf0fb", "\uf0ee")):
                     tall_hook_bottoms.append((float(b[0]), float(b[3])))

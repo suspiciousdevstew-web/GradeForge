@@ -7,7 +7,7 @@ from __future__ import annotations
 import re
 from typing import Any, Callable, Sequence
 
-from .precision import clean_point_snippet_for_prose, compact_explanation_text
+from .precision import clean_point_snippet_for_prose, compact_explanation_text, short_loss_reason
 from .rubric import split_question_hierarchy
 from .schemas import BreakdownItem, MarkingResult
 from .utils import contains_cjk, grade_band_for_percentage
@@ -120,20 +120,38 @@ def build_question_student_comment(row: BreakdownItem, *, language: str = "en") 
         if clean_point_snippet_for_prose(m, max_chars=42)
     ]
     missing_preview = "; ".join(cleaned_missing)
+    lost_pts = [p for p in (row.pointLedger or []) if p.awardedMarks < p.maxMarks - 1e-6]
+    lost_preview = "; ".join(
+        f"[{p.markCode or p.pointId}] {short_loss_reason(p, language=language)}" for p in lost_pts[:2]
+    )
+    if lost_preview and language != "zh" and len(lost_preview.split()) > 11:
+        lost_preview = f"[{lost_pts[0].markCode or lost_pts[0].pointId}] {short_loss_reason(lost_pts[0], language=language)}"
+    if lost_preview and language == "zh" and len(lost_preview) > 34:
+        lost_preview = f"[{lost_pts[0].markCode or lost_pts[0].pointId}] {short_loss_reason(lost_pts[0], language=language)}"
     extra_notes: list[str] = []
     if row.unitAndSigFigCheck and row.unitAndSigFigCheck.lower() not in {"ok", "not applicable", "n/a", ""}:
         extra_notes.append(clean_point_snippet_for_prose(row.unitAndSigFigCheck, max_chars=28))
+    if row.contradictionNote:
+        extra_notes.append(clean_point_snippet_for_prose(row.contradictionNote, max_chars=36))
+    elif row.commandWordCheck and row.commandWordCheck.lower() not in {"ok", "satisfied", "not applicable", "n/a", ""}:
+        extra_notes.append(clean_point_snippet_for_prose(row.commandWordCheck, max_chars=36))
     if row.ecfApplied:
         extra_notes.append("ECF" if language != "zh" else "ECF步骤分")
 
     if language == "zh":
         if ratio >= 0.99:
             return f"满分（{row.marks:g}/{row.maxQuestionMarks:g}）。"
+        if lost_preview:
+            return f"{row.marks:g}/{row.maxQuestionMarks:g} 分：失分 {lost_preview}。"
         if ratio > 0:
             msg = f"{row.marks:g}/{row.maxQuestionMarks:g} 分"
             if missing_preview:
                 msg += f"：待补 {missing_preview}"
-            if extra_notes:
+            elif extra_notes:
+                msg += f"：{'; '.join(extra_notes)}"
+            else:
+                msg += "：其余采分步骤或结果分未获得"
+            if missing_preview and extra_notes:
                 msg += f"（{'; '.join(extra_notes)}）"
             return msg.rstrip("。.") + "。"
         if missing_preview:
@@ -142,11 +160,17 @@ def build_question_student_comment(row: BreakdownItem, *, language: str = "en") 
 
     if ratio >= 0.99:
         return f"Full marks ({row.marks:g}/{row.maxQuestionMarks:g})."
+    if lost_preview:
+        return f"{row.marks:g}/{row.maxQuestionMarks:g}: Lost {lost_preview}."
     if ratio > 0:
         msg = f"{row.marks:g}/{row.maxQuestionMarks:g}"
         if missing_preview:
             msg += f": Missing {missing_preview}"
-        if extra_notes:
+        elif extra_notes:
+            msg += f": {'; '.join(extra_notes)}"
+        else:
+            msg += ": Remaining required mark-scheme points were not earned"
+        if missing_preview and extra_notes:
             msg += f" ({'; '.join(extra_notes)})"
         return msg.rstrip(".") + "."
     if missing_preview:

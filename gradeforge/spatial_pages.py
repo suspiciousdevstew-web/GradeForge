@@ -54,7 +54,6 @@ from .ocr_enhance import (
 )
 from .rubric import (
     _STANDALONE_PAREN_MARK_RE,
-    _is_boilerplate_line,
     _is_likely_printed_question_line,
     _is_slice_boilerplate_line,
     is_exam_cover_or_instruction_page_text,
@@ -259,7 +258,18 @@ def annotate_spatial_page_ocr_layers(
             continue
 
         if ln.get("_fromStudentInkPlane"):
-            if ly >= 0.962 or _is_slice_boilerplate_line(txt) or re.search(r"(?i)\b(?:made\s+with\s+goodnotes|goodnotes|notability|camscanner)\b", txt):
+            is_ink_footer_boiler = bool(
+                _is_slice_boilerplate_line(txt)
+                or re.search(r"(?i)\b(?:made\s+with\s+goodnotes|goodnotes|notability|camscanner)\b", txt)
+                or (
+                    ly >= 0.962
+                    and (
+                        bool(re.fullmatch(r"[A-Z0-9]{4}-[A-Z0-9]{4,}|\d+\s*/\s*\d+", txt.strip()))
+                        or not bool(re.search(r"[=+\-*/^<>≤≥]", txt))
+                    )
+                )
+            )
+            if is_ink_footer_boiler:
                 ln["text"] = txt
                 ln["ocrLayer"] = "margin_boilerplate"
                 ln["isPrintedQuestion"] = False
@@ -278,6 +288,8 @@ def annotate_spatial_page_ocr_layers(
         compact_foot = re.sub(r"[^A-Za-z0-9]", "", txt)
         is_footer_barcode = bool(
             ly >= 0.870
+            and not re.search(r"[=+\-*/^<>≤≥()]", txt)
+            and (txt.strip().upper().startswith(("P", "*P")) or ly >= 0.935)
             and re.fullmatch(r"p?\d{4,6}[a-z][0-9a-z]{2,8}", compact_foot, re.I)
         )
         in_comp_frac = any(
@@ -294,7 +306,11 @@ def annotate_spatial_page_ocr_layers(
             is_footer_barcode
             or _is_slice_boilerplate_line(txt)
             or is_corner_page_num
-            or (lx >= 0.795 and not _STANDALONE_PAREN_MARK_RE.match(txt))
+            or (
+                (lx >= 0.885 or "do not write" in txt.lower())
+                and not _STANDALONE_PAREN_MARK_RE.match(txt)
+                and not re.search(r"[=+\-*/^<>≤≥]", txt)
+            )
             or (ly <= 0.068 and re.fullmatch(r"(?:page\s*)?\d{1,2}", txt, re.I))
             or (ly <= 0.082 and (re.search(r"(?i)\b(?:mathematics|physics|chemistry|biology|homework)\b", txt) or (ly <= 0.055 and len(txt) <= 12)))
             or (ly >= 0.94 and re.fullmatch(r"[A-Z0-9]{4}-[A-Z0-9]{4,}(?:\s*\|\s*\d+\s*/\s*\d+)?", txt))
@@ -580,7 +596,7 @@ def _enrich_raw_page_with_layered_ocr(item: dict[str, Any]) -> None:
         lh = float(ln.get("h", 0.018))
         ltxt = strip_glued_margin_stamp_text(str(ln.get("text") or ""))
         above_printed_cut = cutoff_y > 0.05 and (ly + 0.5 * lh) <= (cutoff_y + 0.008)
-        if above_printed_cut or _is_boilerplate_line(ltxt) or (ly <= 0.55 and _is_likely_printed_question_line(ltxt)):
+        if above_printed_cut or _is_slice_boilerplate_line(ltxt) or (ly <= 0.55 and _is_likely_printed_question_line(ltxt)):
             ln["isCrossedOut"] = False
             continue
         if slash_zones and not ln.get("isCrossedOut") and box_overlaps_strikethrough(ln, slash_zones):
@@ -878,7 +894,7 @@ def extract_spatial_pages(
                                 pg_dict["crossedOutBoxes"] = list(strike_rects)
                             raw_pages.append(pg_dict)
                         elif needs_ocr and not is_born_digital_booklet:
-                            allow_split_pdf_page = not (len(pdf) >= 2 and float(page.rect.height) > float(page.rect.width) * 1.12)
+                            allow_split_pdf_page = True
                             ocr_pages = _orient_and_extract_ocr_pages(
                                 ocr_rgb,
                                 len(raw_pages) + 1,

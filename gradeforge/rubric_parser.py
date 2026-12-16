@@ -14,21 +14,21 @@ from .mark_budget import (
 )
 from .schemas import RubricItem
 from .rubric_patterns import (
+    _ANALYTIC_FIRST_COL_WORDS as _ANALYTIC_FIRST_COL_WORDS,
     BARE_QUESTION_WITH_MARKS_RE,
+    _MARKS_HEADER_CELL_WORDS as _MARKS_HEADER_CELL_WORDS,
     MARK_RE,
+    _PERCENT_WEIGHT_RE,
     NON_QUESTION_START_WORDS,
     QUESTION_RE,
     _ALT_IN_Q_CELL_RE,
     _ALT_SCHEME_LINE_RE,
     _AP_SUBPART_TOTAL_LINE_RE,
-    _CN_CUM_LEADER_SCORE_RE,
-    _CN_PER_ITEM_MARKS_RE,
     _CN_SECTION_BANNER_RE,
     _COMBINED_ROMAN_SUB_RE,
     _CONT_Q_CELL_RE,
     _EDEXCEL_SUBPART_TOTAL_RE,
     _GENERAL_MS_PREAMBLE_HEADER_RE,
-    _INLINE_MCQ_PAIR_RE,
     _LOR_BAND_OR_AO_LINE_RE,
     _LOR_BAND_TOP_MARK_RE,
     _MAIN_QUESTION_TOTAL_LINE_RE,
@@ -39,180 +39,21 @@ from .rubric_patterns import (
     _PIPE_TOTAL_MARKS_TAIL_RE,
     _PRIMARY_WAY1_TAG_RE,
     _cn_numeral_to_str,
+    _expand_inline_mcq_key_lines,
+    _extract_marks,
+    _extract_percentage_weight,
     _is_algebraic_false_question_token,
     _is_binary_table_data_row,
     _is_boilerplate_line,
     _is_extraction_heading,
+    _is_table_header_row,
+    _parse_table_header_metadata,
+    _preprocess_universal_exam_structures as _preprocess_universal_exam_structures,
     _round_half,
+    _split_pipe_table_cells,
     _sum_primary_mark_codes,
     keywords,
 )
-
-
-def _preprocess_universal_exam_structures(text: str) -> str:
-    """
-    Normalize compact single-line MCQ keys, Chinese Gaokao horizontal '题号/答案' grids,
-    section-level '每小题N分' defaults, '部分小题提示解析' solution notes, and right-margin
-    cumulative dotted-leader scores ('…… 1 分', '…… 3 分', '…… 5 分') into exact incremental rubric lines.
-    """
-    raw_lines = (text or "").splitlines()
-    out_lines: list[str] = []
-    section_item_marks: Optional[float] = None
-    in_cn_explanation_supplement = False
-    pending_q_row: list[str] = []
-    in_cn_free_response = False
-    current_fr_main = ""
-    prev_cum_pts = 0.0
-    sub_start_cum_pts = 0.0
-    in_fr_sub = False
-
-    idx = 0
-    while idx < len(raw_lines):
-        raw_ln = raw_lines[idx]
-        s = raw_ln.strip()
-        if not s:
-            out_lines.append(raw_ln)
-            idx += 1
-            continue
-
-        if re.match(r"^\s*(?:部分)?(?:小题|选择题|填空题)?(?:提示)?解析\s*[：:]?\s*$", s):
-            in_cn_explanation_supplement = True
-            out_lines.append("Notes:")
-            idx += 1
-            continue
-
-        if _CN_SECTION_BANNER_RE.match(s):
-            in_cn_explanation_supplement = False
-            pending_q_row = []
-            m_per = _CN_PER_ITEM_MARKS_RE.search(s)
-            section_item_marks = float(m_per.group(1)) if m_per else None
-            in_cn_free_response = bool("解答题" in s or "计算题" in s or "综合题" in s)
-            current_fr_main = ""
-            prev_cum_pts = 0.0
-            sub_start_cum_pts = 0.0
-            in_fr_sub = False
-            idx += 1
-            continue
-
-        if in_cn_explanation_supplement:
-            out_lines.append(raw_ln)
-            idx += 1
-            continue
-
-        s_no_pipe = re.sub(r"\|+", " ", s).strip()
-        if re.match(r"^题\s*号\b", s_no_pipe):
-            nums = re.findall(r"[1-9][0-9]?", s_no_pipe)
-            if nums:
-                pending_q_row = nums
-                idx += 1
-                continue
-        if pending_q_row and re.match(r"^答\s*案\b", s_no_pipe):
-            ans_tail = re.sub(r"^答\s*案\s*[:：]?\s*", "", s_no_pipe).strip()
-            opts = re.findall(r"[A-F]{1,4}", ans_tail)
-            if len(opts) == len(pending_q_row):
-                m_val = section_item_marks if section_item_marks is not None else 1.0
-                for qn_s, opt_s in zip(pending_q_row, opts):
-                    out_lines.append(f"{qn_s}: Correct option {opt_s.upper()} [{m_val:g} marks]")
-                pending_q_row = []
-                idx += 1
-                continue
-            pending_q_row = []
-
-        if not _is_table_header_row(s):
-            chunks = [c.strip() for c in re.split(r"(?:\s*[,;|]\s*|\s{2,})", s) if c.strip()]
-            if len(chunks) < 3:
-                punct_pairs = re.findall(r"(?:q\.?\s*)?([1-9][0-9]?)\s*[:.)、．]\s*\(?([A-E]{1,4})\)?(?=\s|$)", s, flags=re.I)
-                if len(punct_pairs) >= 3 and len(re.sub(r"[\s().:、．qQ]", "", s)) == sum(len(q) + len(o) for q, o in punct_pairs):
-                    nums = [int(q) for q, _ in punct_pairs]
-                    if all(nums[i + 1] > nums[i] for i in range(len(nums) - 1)):
-                        m_val = section_item_marks if section_item_marks is not None else 1.0
-                        for q, opt in punct_pairs:
-                            out_lines.append(f"{q}: Correct option {opt.upper()} [{m_val:g} marks]")
-                        idx += 1
-                        continue
-            else:
-                parsed_pairs: list[tuple[int, str]] = []
-                valid_all = True
-                for ch in chunks:
-                    m_p = _INLINE_MCQ_PAIR_RE.match(ch)
-                    if not m_p:
-                        valid_all = False
-                        break
-                    parsed_pairs.append((int(m_p.group(1)), m_p.group(2).upper()))
-                if valid_all and len(parsed_pairs) >= 3 and all(
-                    parsed_pairs[i + 1][0] > parsed_pairs[i][0] for i in range(len(parsed_pairs) - 1)
-                ):
-                    m_val = section_item_marks if section_item_marks is not None else 1.0
-                    for q_num, opt in parsed_pairs:
-                        out_lines.append(f"{q_num}: Correct option {opt} [{m_val:g} marks]")
-                    idx += 1
-                    continue
-
-        if section_item_marks is not None and not in_cn_free_response:
-            m_fill = re.match(r"^([1-9][0-9]?)\s*[.．、]\s*(.+)$", s)
-            if m_fill and _extract_marks(s) is None and "分" not in s:
-                out_lines.append(f"{m_fill.group(1)}. {m_fill.group(2)} [{section_item_marks:g} marks]")
-                idx += 1
-                continue
-
-        m_fr_q = re.match(r"^(?:第\s*)?([1-9][0-9]?)\s*(?:题\s*)?[.．、:：]\s*(?:解|解析|证明|答)?\s*[：:]?\s*(.*)$", s)
-        if m_fr_q and (in_cn_free_response or "解析" in s or "解：" in s):
-            if in_fr_sub and prev_cum_pts > sub_start_cum_pts:
-                sub_tot = prev_cum_pts - sub_start_cum_pts
-                out_lines.append(f"({sub_tot:g})")
-            elif current_fr_main and not in_fr_sub and prev_cum_pts > 0:
-                out_lines.append(f"Total {prev_cum_pts:g}")
-            in_cn_free_response = True
-            current_fr_main = m_fr_q.group(1)
-            prev_cum_pts = 0.0
-            sub_start_cum_pts = 0.0
-            in_fr_sub = False
-
-        if current_fr_main:
-            m_cn_sub = re.match(r"^[（(]([1-9])[)）]\s*(.*)$", s)
-            if m_cn_sub:
-                if in_fr_sub and prev_cum_pts > sub_start_cum_pts:
-                    sub_tot = prev_cum_pts - sub_start_cum_pts
-                    out_lines.append(f"({sub_tot:g})")
-                sub_start_cum_pts = prev_cum_pts
-                in_fr_sub = True
-                s_rewritten = f"({m_cn_sub.group(1)}) {m_cn_sub.group(2)}"
-                m_cum = _CN_CUM_LEADER_SCORE_RE.search(s_rewritten)
-                if m_cum:
-                    cum_val = float(m_cum.group(1))
-                    if cum_val > prev_cum_pts:
-                        delta = cum_val - prev_cum_pts
-                        prev_cum_pts = cum_val
-                        s_rewritten = _CN_CUM_LEADER_SCORE_RE.sub(f" [+{delta:g}分]", s_rewritten)
-                out_lines.append(s_rewritten)
-                idx += 1
-                continue
-
-            m_cum = _CN_CUM_LEADER_SCORE_RE.search(s)
-            if m_cum:
-                cum_val = float(m_cum.group(1))
-                if cum_val > prev_cum_pts:
-                    delta = cum_val - prev_cum_pts
-                    prev_cum_pts = cum_val
-                    s_step = _CN_CUM_LEADER_SCORE_RE.sub(f" [+{delta:g}分]", s)
-                    out_lines.append(s_step)
-                    idx += 1
-                    continue
-
-        out_lines.append(raw_ln)
-        idx += 1
-
-    if current_fr_main and in_fr_sub and prev_cum_pts > sub_start_cum_pts:
-        sub_tot = prev_cum_pts - sub_start_cum_pts
-        out_lines.append(f"({sub_tot:g})")
-    elif current_fr_main and not in_fr_sub and prev_cum_pts > 0:
-        out_lines.append(f"Total {prev_cum_pts:g}")
-
-    return "\n".join(out_lines)
-
-
-def _expand_inline_mcq_key_lines(text: str) -> str:
-    return _preprocess_universal_exam_structures(text)
 
 
 def _is_valid_analytic_criterion_title(title: str) -> bool:
@@ -287,72 +128,6 @@ def _match_rubric_question(line: str, *, allow_named_criterion: bool = False) ->
     return None
 
 
-_MARKS_HEADER_CELL_WORDS = {
-    "marks", "mark", "points", "pts", "point", "score", "max", "max points",
-    "max marks", "max score", "weight", "weighting", "scoring", "分值", "分数", "满分", "权重",
-}
-
-
-_ANALYTIC_FIRST_COL_WORDS = {
-    "criterion", "criteria", "dimension", "category", "rubric", "component", "aspect",
-    "reporting category", "scoring criteria", "评分项", "评分维度", "评分标准", "项目", "维度",
-}
-
-
-def _parse_table_header_metadata(line: str) -> Optional[dict[str, Any]]:
-    if "|" not in line:
-        return None
-    stripped = line.strip()
-    if re.fullmatch(r"[\s|:\-]+", stripped) and "-" in stripped:
-        return {"isSeparator": True, "marksColIdx": None, "isAnalytic": False}
-    outer_pipes = bool(stripped.startswith("|") and stripped.endswith("|"))
-    raw_cells = _split_pipe_table_cells(line, outer_pipes)
-    norm_cells = [
-        re.sub(r"[;:\s]+", " ", re.sub(r"[*_`#]+", "", c)).strip().lower()
-        for c in raw_cells
-    ]
-    ne_cells = [c for c in norm_cells if c]
-    if not ne_cells:
-        return {"isSeparator": True, "marksColIdx": None, "isAnalytic": False}
-    header_words = {
-        "question", "question number", "question no", "question no.", "q. no.", "q no", "q",
-        "problem", "exercise", "task", "item", "part", "section",
-        "answer", "answers", "model solution", "typical solution", "marking instructions",
-        "marks", "mark", "points", "pts", "score", "max", "max points", "weight", "scoring",
-        "scheme", "mark scheme", "guidance", "additional guidance", "decision rules",
-        "descriptor", "description", "criteria", "criterion", "dimension", "category",
-        "notes", "ao", "total",
-        "题号", "题目", "答案", "参考答案", "评分标准", "评分维度", "评分项", "分值", "分数", "满分", "说明",
-    }
-    first_col_words = {
-        "question", "question number", "question no", "question no.", "q. no.", "q no",
-        "q", "item", "part", "no", "no.", "problem", "exercise", "task", "section",
-        "model solution", "题号", "题目",
-        *_ANALYTIC_FIRST_COL_WORDS,
-    }
-    if len(ne_cells) >= 3 and all((len(c) == 1 and c.isalpha()) or c in {"working space", "output", "out"} for c in ne_cells):
-        return {"isSeparator": True, "marksColIdx": None, "isAnalytic": False}
-    if ne_cells[0] in first_col_words and sum(1 for c in ne_cells if c in header_words) >= 2:
-        marks_idx: Optional[int] = None
-        last_nonempty_hdr_idx = max((i for i, v in enumerate(norm_cells) if v), default=0)
-        for idx_c, c_val in enumerate(norm_cells):
-            if c_val in _MARKS_HEADER_CELL_WORDS:
-                # Only pin a middle column index (e.g. AQA 'Marks' before 'Typical Solution'); when Marks/Scoring is already the final header column, always read the row's final column
-                marks_idx = idx_c if idx_c < last_nonempty_hdr_idx else None
-                break
-        return {
-            "isSeparator": False,
-            "marksColIdx": marks_idx,
-            "isAnalytic": ne_cells[0] in _ANALYTIC_FIRST_COL_WORDS,
-            "numCols": len(raw_cells),
-        }
-    return None
-
-
-def _is_table_header_row(line: str) -> bool:
-    return _parse_table_header_metadata(line) is not None
-
-
 def _is_answer_content_table_header(raw_line: str) -> bool:
     """Detect embedded answer-content table headers (Trace Table, Data Table, Accounting Ledger) inside a question."""
     if "|" not in raw_line or _is_table_header_row(raw_line):
@@ -385,25 +160,6 @@ def _is_answer_content_table_header(raw_line: str) -> bool:
     if first_tok in col_names and re.fullmatch(r"[A-Za-z][A-Za-z0-9_()\s/%-]{0,16}", ne_cells[0]):
         return True
     return len(ne_cells) >= 3 and all(len(c) <= 18 for c in ne_cells) and not any("." in c for c in ne_cells)
-
-
-def _split_pipe_table_cells(raw_line: str, outer_pipes: Optional[bool] = None) -> list[str]:
-    """Split a pipe-delimited table row while strictly preserving an empty Column 0 ('Question Number')."""
-    raw_no_nl = (raw_line or "").rstrip("\r\n")
-    s_trim = raw_no_nl.strip()
-    use_outer = (
-        outer_pipes
-        if outer_pipes is not None
-        else (
-            not raw_no_nl.startswith(" |")
-            and s_trim.startswith("|")
-            and s_trim.endswith("|")
-            and s_trim.count("|") >= 2
-        )
-    )
-    if use_outer and s_trim.startswith("|") and s_trim.endswith("|"):
-        return [c.strip() for c in s_trim[1:-1].split("|")]
-    return [c.strip() for c in raw_no_nl.split("|")]
 
 
 def _is_numeric_or_trace_table_data_row(raw_line: str, current: Optional[dict[str, object]]) -> bool:
@@ -952,19 +708,26 @@ def parse_rubric(mark_scheme_text: str, max_marks: float) -> list[RubricItem]:
             existing_note_item = _find_item_by_q(pq_note[0]) if pq_note is not None else None
             if pq_note is not None and re.match(r"^[1-9]", pq_note[0]):
                 cand_m = re.match(r"^([1-9][0-9]?)", pq_note[0])
+                has_explicit_note_q_kw = bool(
+                    re.match(r"^\s*(?:q(?:uestion)?|problem|exercise|task)\.?\s*[1-9]", line, re.IGNORECASE)
+                )
                 allow_notes_exit = (
                     existing_note_item is None
-                    and (
-                        not seen_rubric_table_header
-                        or "|" in raw_s
-                        or bool(re.match(r"^\s*(?:q(?:uestion)?|problem|exercise|task)\.?\s*[1-9]", line, re.IGNORECASE))
-                    )
+                    and (not seen_rubric_table_header or "|" in raw_s or has_explicit_note_q_kw)
                 )
                 if cand_m and cand_m.group(1) != active_main and allow_notes_exit:
                     in_notes_section = False
                     notes_target = None
-                elif seen_rubric_table_header and "|" not in raw_s and cand_m and cand_m.group(1) != active_main and existing_note_item is None:
+                elif (
+                    seen_rubric_table_header
+                    and "|" not in raw_s
+                    and cand_m
+                    and active_main
+                    and cand_m.group(1) != active_main
+                    and not has_explicit_note_q_kw
+                ):
                     pq_note = None
+                    existing_note_item = None
             if in_notes_section:
                 if pq_note is not None and (
                     existing_note_item is not None
@@ -990,7 +753,24 @@ def parse_rubric(mark_scheme_text: str, max_marks: float) -> list[RubricItem]:
                 elif notes_target is not None and not _EDEXCEL_SUBPART_TOTAL_RE.match(line) and not _MAIN_QUESTION_TOTAL_LINE_RE.match(line):
                     cleaned_note = _strip_mark_notation(line).strip()
                     if cleaned_note:
-                        notes_target["criteria"].append(f"Examiner note: {cleaned_note}")  # type: ignore[index, union-attr]
+                        crit_list_n = notes_target["criteria"]  # type: ignore[index]
+                        is_new_note_blk = bool(
+                            re.match(
+                                r"^(?:(?:d{1,2}M|M|A|B|R|E|C|SC)[1-9](?:ft|F|cao|cso|oe|isw|dep|\*)?\s*[:\-]|(?:alt(?:ernative)?|method|way|example|special\s+case|common\s+error|unacceptable|methods\s+using)\b)",
+                                cleaned_note,
+                                re.I,
+                            )
+                        )
+                        if (
+                            crit_list_n
+                            and isinstance(crit_list_n[-1], str)
+                            and crit_list_n[-1].startswith("Examiner note: ")
+                            and len(crit_list_n[-1]) < 340
+                            and not is_new_note_blk
+                        ):
+                            crit_list_n[-1] = f"{crit_list_n[-1]} {cleaned_note}".strip()
+                        else:
+                            crit_list_n.append(f"Examiner note: {cleaned_note}")  # type: ignore[union-attr]
                 continue
 
         # Handle 'Alt (a)', 'Alt(b)', '(b) Alt (i)', 'Way 2' alternative-method blocks inside Scheme tables
@@ -1104,6 +884,14 @@ def parse_rubric(mark_scheme_text: str, max_marks: float) -> list[RubricItem]:
                 and effective_marks == pipe_total_marks
             ):
                 effective_marks = None
+            init_crit_text = _strip_mark_notation(remainder).strip()
+            if (
+                is_structured_pipe_row
+                and not pipe_col1_raw
+                and pipe_marks_col_is_bare_number
+                and re.fullmatch(r"\[?[1-9][0-9]?(?:\.[0-9]{1,2})?\]?", remainder.strip())
+            ):
+                init_crit_text = "Complete diagram, chemical structure, or graph matching mark scheme"
             current = {
                 "questionNumber": question,
                 "maxQuestionMarks": effective_marks,
@@ -1113,7 +901,7 @@ def parse_rubric(mark_scheme_text: str, max_marks: float) -> list[RubricItem]:
                 "explicitSubpartMarks": pipe_subpart_marks is not None,
                 "hasBarePipeMarksCol": bool(pipe_marks_col_is_bare_number and effective_marks == pipe_marks_col_val),
                 "fromPipeTable": bool("|" in raw_s),
-                "criteria": [_strip_mark_notation(remainder).strip()],
+                "criteria": [init_crit_text],
             }
         elif current:
             dest_item = alt_target if (in_alt_block and alt_target is not None) else current
@@ -1338,60 +1126,16 @@ def _extract_exam_directives(criteria: str) -> tuple[list[str], list[str]]:
     return list(dict.fromkeys(rejected)), list(dict.fromkeys(codes))
 
 
-_PERCENT_WEIGHT_RE = re.compile(
-    r"(?:\(|\[|\|\s*|^\s*)([1-9][0-9]?(?:\.[0-9]+)?)\s*%(?:\)|\]|\s*\||\s*$)"
-)
-
-
-def _extract_percentage_weight(line: str) -> Optional[float]:
-    if not line or "%" not in line:
-        return None
-    m = _PERCENT_WEIGHT_RE.search(line)
-    if m:
-        val = float(m.group(1))
-        if 1.0 <= val <= 100.0:
-            return val
-    return None
-
-
-def _extract_marks(line: str) -> Optional[float]:
-    if "|" in line:
-        cells = [c.strip() for c in line.split("|") if c.strip()]
-        if len(cells) >= 2:
-            last_cell = cells[-1].strip()
-            last_clean = last_cell.strip("[]()* ")
-            if re.fullmatch(r"[1-9][0-9]?(?:\.[0-9]{1,2})?", last_clean):
-                val = float(last_clean)
-                if val <= 50:
-                    return val
-            sub_m = _PIPE_SUBPART_MARKS_TAIL_RE.search(last_cell)
-            if sub_m:
-                val = float(sub_m.group(1))
-                if val <= 50:
-                    return val
-            last_no_tot = _PIPE_TOTAL_MARKS_TAIL_RE.sub("", last_cell).strip(" ;")
-            if len(cells) >= 4 and not _PIPE_MARK_CODE_CELL_RE.match(last_no_tot):
-                penult_clean = cells[-2].strip("[]()* ")
-                if re.fullmatch(r"[1-9][0-9]?(?:\.[0-9]{1,2})?", penult_clean):
-                    val = float(penult_clean)
-                    if val <= 50:
-                        return val
-    bracket_match = re.search(r"\[([0-9]+(?:\.[0-9]{1,2})?)\]\s*$", line)
-    if bracket_match:
-        return float(bracket_match.group(1))
-    max_cap_match = re.search(r"\bto\s+max(?:imum)?\s+([1-9][0-9]?)\b", line, re.IGNORECASE)
-    if max_cap_match:
-        return float(max_cap_match.group(1))
-    for grp_tuple in MARK_RE.findall(line):
-        raw = next((g for g in grp_tuple if g), "")
-        if raw:
-            try:
-                val_m = float(raw)
-                if val_m > 0:
-                    return val_m
-            except ValueError:
-                continue
-    return None
+def _normalize_wrapped_mark_code_cell(cell: str) -> str:
+    """Re-join wrapped line-break mark codes (`A 1` -> `A1`) and trailing qualifiers (`M1, A1 ; ft` -> `M1, A1FT`)."""
+    s = re.sub(r"\b(d{1,2}M|M|A|B|R|E|C|SC)\s+([1-9])\b", r"\1\2", cell or "", flags=re.IGNORECASE)
+    s = re.sub(
+        r"(\b(?:d{1,2}M|M|A|B|R|E|C|SC)[1-9])\s*(?:[;,]\s*|\s+)(ft|cao|cso|oe|isw|dep|\*)(?=\s|$|[;,/+)])",
+        r"\1\2",
+        s,
+        flags=re.IGNORECASE,
+    )
+    return s.strip()
 
 
 def _strip_mark_notation(line: str) -> str:
@@ -1403,7 +1147,20 @@ def _strip_mark_notation(line: str) -> str:
             if ap_pt_m and not re.search(r"\btotal\b", raw_pipe_cells[0], re.IGNORECASE):
                 body_ap = " ; ".join(raw_pipe_cells[:-1]).strip()
                 return re.sub(r"\s{2,}", " ", f"[+{ap_pt_m.group(1)}pt]: {body_ap}").strip(" -:;|\t")
+    preserved_thresholds: list[str] = []
+
+    def _stash_threshold(m: re.Match[str]) -> str:
+        preserved_thresholds.append(m.group(0))
+        return f" __GF_THRESH_{len(preserved_thresholds) - 1}__ "
+
+    line = re.sub(
+        r"(?i)\b(?:any\s+)?(?:one|two|three|four|[1-4])(?:\s+(?:points?|correct))?\s*(?:=|for)\s*(?:one|1)(?:\s*marks?)?\s*[,;]\s*all\s+(?:three|four|five|six|[3-6])(?:\s+(?:points?|correct))?\s*(?:=|for)\s*(?:two|three|[23])(?:\s*marks?)?",
+        _stash_threshold,
+        line,
+    )
     line = MARK_RE.sub("", line)
+    for idx_th, raw_th in enumerate(preserved_thresholds):
+        line = line.replace(f"__GF_THRESH_{idx_th}__", raw_th)
     line = _PERCENT_WEIGHT_RE.sub(" ", line)
     line = re.sub(r"\[([0-9]+(?:\.[0-9]{1,2})?)\]\s*$", "", line)
     if "|" in line:
@@ -1416,18 +1173,42 @@ def _strip_mark_notation(line: str) -> str:
             tail_cell = filtered_cells[-1]
             tail_stripped = _PIPE_TOTAL_MARKS_TAIL_RE.sub("", tail_cell).strip(" ;")
             tail_stripped = _PIPE_SUBPART_MARKS_TAIL_RE.sub("", tail_stripped).strip(" ;")
-            if tail_stripped and _PIPE_MARK_CODE_CELL_RE.match(tail_stripped):
+            tail_norm = _normalize_wrapped_mark_code_cell(tail_stripped)
+            if tail_norm and _PIPE_MARK_CODE_CELL_RE.match(tail_norm):
                 step_body = " ; ".join(filtered_cells[:-1]).strip()
-                individual_codes = re.findall(r"(?:d{1,2}M|M|A|B|R|E|C|SC)[1-9](?:ft|F|cao|cso|oe|isw|dep|\*)?", tail_stripped, flags=re.IGNORECASE)
+                individual_codes = re.findall(r"(?:d{1,2}M|M|A|B|R|E|C|SC)[1-9](?:ft|F|cao|cso|oe|isw|dep|\*)?", tail_norm, flags=re.IGNORECASE)
                 if step_body and individual_codes:
                     code_tag = "+".join(c.upper() for c in individual_codes)
                     return re.sub(r"\s{2,}", " ", f"{code_tag}: {step_body}").strip(" -:;|\t")
+            elif (
+                len(filtered_cells) == 2
+                and _match_rubric_question(filtered_cells[0]) is not None
+                and _PIPE_MARK_CODE_CELL_RE.match(_normalize_wrapped_mark_code_cell(_PIPE_SUBPART_MARKS_TAIL_RE.sub("", _PIPE_TOTAL_MARKS_TAIL_RE.sub("", filtered_cells[1]).strip(" ;")).strip(" ;")))
+            ):
+                # Handles cases where _strip_mark_notation is called directly on a 2-cell line like '7.(a) | M1 ; A1 ; A1 ; A1ft'
+                pass
             if tail_stripped != tail_cell:
                 if tail_stripped:
                     filtered_cells[-1] = tail_stripped
                 else:
                     filtered_cells = filtered_cells[:-1]
+        elif len(filtered_cells) == 1:
+            only_stripped = _PIPE_TOTAL_MARKS_TAIL_RE.sub("", filtered_cells[0]).strip(" ;")
+            only_stripped = _PIPE_SUBPART_MARKS_TAIL_RE.sub("", only_stripped).strip(" ;")
+            only_norm = _normalize_wrapped_mark_code_cell(only_stripped)
+            if only_norm and _PIPE_MARK_CODE_CELL_RE.match(only_norm):
+                individual_codes = re.findall(r"(?:d{1,2}M|M|A|B|R|E|C|SC)[1-9](?:ft|F|cao|cso|oe|isw|dep|\*)?", only_norm, flags=re.IGNORECASE)
+                if len(individual_codes) >= 2:
+                    code_tag = "+".join(c.upper() for c in individual_codes)
+                    return f"{code_tag}: Complete diagram, network, or table working values matching mark scheme"
         line = " ; ".join(filtered_cells)
+    lone_stripped = _PIPE_SUBPART_MARKS_TAIL_RE.sub("", _PIPE_TOTAL_MARKS_TAIL_RE.sub("", line).strip(" ;")).strip(" ;")
+    lone_norm = _normalize_wrapped_mark_code_cell(lone_stripped)
+    if lone_norm and _PIPE_MARK_CODE_CELL_RE.match(lone_norm):
+        individual_codes = re.findall(r"(?:d{1,2}M|M|A|B|R|E|C|SC)[1-9](?:ft|F|cao|cso|oe|isw|dep|\*)?", lone_norm, flags=re.IGNORECASE)
+        if len(individual_codes) >= 2:
+            code_tag = "+".join(c.upper() for c in individual_codes)
+            return f"{code_tag}: Complete diagram, network, or table working values matching mark scheme"
     return re.sub(r"\s{2,}", " ", line).strip(" -:;|\t")
 
 

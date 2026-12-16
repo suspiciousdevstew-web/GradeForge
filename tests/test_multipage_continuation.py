@@ -1,4 +1,4 @@
-# GradeForge v5.4.0 regression test suite:
+# GradeForge v5.5.0 regression test suite:
 # Multi-page answer detection, unheaded continuation sheets, messy upload page ordering,
 # Stage 0 main-question co-batching, cross-question hijacking prevention, and pre-AI answer reorganization.
 
@@ -42,10 +42,10 @@ def _dummy_png(color: tuple[int, int, int] = (252, 252, 250), size: tuple[int, i
 
 class V492MultiPageContinuationAndReorgTests(unittest.TestCase):
     def test_version_bumped_to_4_9_2(self) -> None:
-        self.assertEqual(__version__, "5.4.0")
-        self.assertEqual(gradeforge.__version__, "5.4.0")
+        self.assertEqual(__version__, "5.5.0")
+        self.assertEqual(gradeforge.__version__, "5.5.0")
         ui_html = "\n".join(p.read_text(encoding="utf-8") for p in sorted((Path(__file__).resolve().parent.parent / "ui").rglob("*")) if p.suffix in {".html", ".css", ".js"} and "vendor" not in p.parts)
-        self.assertIn("GradeForge v5.4.0", ui_html)
+        self.assertIn("GradeForge v5.5.0", ui_html)
 
     def test_stage0_cobatches_multipage_question_after_odd_preceding_pages(self) -> None:
         """
@@ -283,7 +283,7 @@ class V492MultiPageContinuationAndReorgTests(unittest.TestCase):
         self.assertNotIn("Reorganized Multi-Page Question", disp)
         self.assertIn("-36 <= g(x) <= 24", disp)
 
-        # Zone crop deduplication: 4 shared top-grouped crops on Page 8 + continuation Page 9 -> exactly 2 images [P8_crop, P9]!
+        # Zone crop deduplication: 4 shared top-grouped sub-questions on tall Page 8 (upper + lower split crops) + continuation Page 9 -> 3 images!
         zone_crops = crop_question_zone_images(pages_meta, rubric)
         batch_ctxs = [
             {"questionNumber": r.questionNumber, "mainQuestionGroup": "6", "rubricItem": r, "deterministicSignals": {}}
@@ -299,7 +299,7 @@ class V492MultiPageContinuationAndReorgTests(unittest.TestCase):
             zone_crops_by_q=zone_crops,
         )
         self.assertEqual(img_pages, [8, 9])
-        self.assertEqual(len(imgs), 2)
+        self.assertEqual(len(imgs), 3)
 
     def test_pass1_visual_salvage_allowed_on_active_continuation_question(self) -> None:
         item = RubricItem(

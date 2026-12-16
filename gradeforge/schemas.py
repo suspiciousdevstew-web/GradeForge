@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import Any, Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class ExtractedDocument(BaseModel):
@@ -170,6 +170,16 @@ class BreakdownItem(BaseModel):
     reviewReasons: list[str] = Field(default_factory=list)
     anchorPage: int = 1
     anchorY: float = 0.0
+
+    @field_validator("anchorPage", mode="before")
+    @classmethod
+    def _coerce_anchor_page(cls, v: Any) -> int:
+        return 1 if v is None else int(v)
+
+    @field_validator("anchorY", mode="before")
+    @classmethod
+    def _coerce_anchor_y(cls, v: Any) -> float:
+        return 0.0 if v is None else float(v)
     statusColor: Literal["green", "yellow", "red"] = "red"
     questionRegions: list[SpatialBox] = Field(default_factory=list)
     answerSegments: list[AnswerSegment] = Field(default_factory=list)

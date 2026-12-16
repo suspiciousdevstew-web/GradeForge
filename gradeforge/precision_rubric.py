@@ -325,7 +325,7 @@ def decompose_rubric_item(item: RubricItem, *, question_stem: str = "", paper_co
     ][:8]
 
     selection_rule = _detect_selection_rule(criteria, item.maxQuestionMarks)
-    max_selectable = _detect_max_selectable(criteria)
+    max_selectable = _detect_max_selectable(criteria, item.maxQuestionMarks)
     sig_info = parse_sig_fig_requirement(combined_prompt)
     sig_parts = []
     if sig_info.get("sigFigs") is not None:
@@ -383,7 +383,30 @@ def _extract_clauses(text: str, pattern: str) -> list[str]:
     return found
 
 
-def _detect_max_selectable(criteria: str) -> Optional[int]:
+def _is_point_local_choice_phrase(criteria: str, max_marks: Optional[float]) -> bool:
+    """Return True when 'any two / two of' sits inside one coded point of a multi-code rubric item (e.g. Q5(B) A1) rather than capping the whole question."""
+    if not criteria or max_marks is None or max_marks < 2.0:
+        return False
+    primary_lns = [
+        ln.strip()
+        for ln in criteria.splitlines()
+        if ln.strip() and not ln.strip().lower().startswith(("examiner note:", "alternative method:", "scoring note"))
+    ]
+    coded_lns = [ln for ln in primary_lns if MARK_CODE_PREFIX_RE.match(ln)]
+    if len(coded_lns) >= 2:
+        m = CHOICE_RULE_RE.search(criteria)
+        if m:
+            gd = m.groupdict()
+            word = (gd.get("word") or gd.get("tomax") or gd.get("upto") or "").lower()
+            val = WORD_TO_INT.get(word) if word in WORD_TO_INT else (int(word) if word.isdigit() else None)
+            if val is not None and float(val) < float(max_marks) - 0.05:
+                return True
+    return False
+
+
+def _detect_max_selectable(criteria: str, max_marks: Optional[float] = None) -> Optional[int]:
+    if _is_point_local_choice_phrase(criteria, max_marks):
+        return None
     m = CHOICE_RULE_RE.search(criteria or "")
     if not m:
         return None
@@ -413,6 +436,8 @@ def _detect_selection_rule(criteria: str, max_marks: float) -> str:
             f"Level-of-Response (LoR) Banded Rubric (0 to {max_marks:g} marks): "
             "bands are mutually exclusive — place response into the single best-fit Level first, then fine-tune the mark within that band (never sum multiple Levels)"
         )
+    if _is_point_local_choice_phrase(criteria, max_marks):
+        return f"Award up to {max_marks:g} mark(s) from all required criteria"
     m = CHOICE_RULE_RE.search(criteria or "")
     if not m:
         return f"Award up to {max_marks:g} mark(s) from all required criteria"
@@ -452,7 +477,10 @@ _RUBRIC_META_INSTRUCTION_ONLY_RE = re.compile(
     r"(?i)^\s*(?:"
     r"allow\s+ecf|ecf|owtte|isw|cao|cso"
     r"|mark\s+in\s+pairs(?:\.?|\s+max\s*\d+.*)?"
-    r"|(?:for\s+)?(?:description|explanation|benefit|expansion|advantage|disadvantage|reason|example)s?(?:\s+only)?"
+    r"|for\s+each\s+bullet\s+point(?:\.?\s*mark\s+in\s+pairs.*)?"
+    r"|(?:for\s+)?(?:corresponding\s+|matching\s+)?(?:description|explanation|benefit|expansion|advantage|disadvantage|reason|example)s?(?:\s+only|\s+examples?)?"
+    r"|for\s+identification\s+of\s+(?:a\s+)?(?:suitable\s+)?[a-z][a-z\s/]{1,28}(?:\.?\s*examples?)?"
+    r"|for\s+a\s+(?:benefit|advantage|similarity|difference|feature|description)\s+and\s+(?:for\s+)?a(?:n)?\s+(?:matching\s+|corresponding\s+)?(?:expansion|explanation|description|example)(?:\.?\s*examples?)?"
     r"|(?:1|one)\s+mark\s+for\s+(?:each\s+)?(?:benefit|advantage|point|name|identification|term|type|check|reason)(?:\s*(?:,|and|;)\s*(?:1|one)\s+mark\s+for\s+(?:each\s+)?(?:expansion|description|explanation|example))?"
     r"|for\s+(?:each\s+)?(?:benefit|advantage|name|term)(?:\s*(?:,|and|;)\s*(?:for\s+)?(?:expansion|description|explanation))?"
     r"|max(?:imum)?\s+\d+\s+(?:marks?\s+)?for\s+(?:benefits?|expansions?|descriptions?|names?|advantages?)(?:\s*(?:,|and|;)\s*max(?:imum)?\s+\d+\s+(?:marks?\s+)?for\s+(?:benefits?|expansions?|descriptions?))?"
@@ -702,10 +730,11 @@ def _build_atomic_mark_points(
     filtered: list[tuple[str, str]] = []
     for code, req in raw_segments:
         req_clean = re.sub(
-            r"(?i)^\s*(?:any\s+(?:one|two|three|four|\d+)(?:\s+from\s+\d+)?|mark\s+in\s+pairs\s*[:;.\-]?|each|examples?)\s*[:\-]?\s*",
+            r"(?i)^\s*(?:any\s+(?:one|two|three|four|\d+)(?:\s+from\s+\d+)?(?!\s+of\b)|mark\s+in\s+pairs\s*[:;.\-]?|each|examples?)\s*[:\-]?\s*",
             "",
             req,
         ).strip(" .,:;-")
+        req_clean = re.sub(r"(?i)\s*[.;]?\s*\bexamples?\s*$", "", req_clean).strip(" .,:;-")
         if not req_clean or _RUBRIC_META_INSTRUCTION_ONLY_RE.match(req_clean):
             continue
         if not code and re.match(
@@ -736,7 +765,34 @@ def _build_atomic_mark_points(
     points: list[AtomicMarkPoint] = []
     capped_filtered = filtered[:12]
     saw_m = False
-    joined_aux_note = " ; ".join(aux_note_lines)[:420] if aux_note_lines else ""
+    code_notes_map: dict[str, list[str]] = {}
+    general_binding_notes: list[str] = []
+    fallback_note_segs: list[str] = []
+    for aux_ln in aux_note_lines:
+        clean_aux = re.sub(r"^(?:Examiner\s+note|Scoring\s+note|Note)\s*:\s*", "", str(aux_ln or ""), flags=re.IGNORECASE).strip()
+        if not clean_aux:
+            continue
+        m_code_note = re.match(
+            r"^(?:b[1-9])?((?:d{1,2}M|M|A|B|R|E|C|SC)[1-9](?:ft|F|cao|cso|oe|isw|dep|\*)?)\s*[:\-]\s*(.+)$",
+            clean_aux,
+            flags=re.IGNORECASE,
+        )
+        if m_code_note:
+            c_key = m_code_note.group(1).upper()
+            code_notes_map.setdefault(c_key, []).append(clean_aux)
+            base_c = re.sub(r"(?:FT|F|CAO|CSO|OE|ISW|DEP)$", "", c_key)
+            if base_c != c_key:
+                code_notes_map.setdefault(base_c, []).append(clean_aux)
+        elif re.search(
+            r"(?i)\b(?:calculator\s+technology|intermediate\s+line|unacceptable\s+proof|without\s+(?:working|sight)|scores?\s+[mabd]|do\s+not\s+(?:accept|allow|award)|condone|must\s+(?:be|see|show|follow))\b",
+            clean_aux,
+        ):
+            general_binding_notes.append(clean_aux)
+        else:
+            fallback_note_segs.append(clean_aux)
+
+    joined_general_notes = " ; ".join(dict.fromkeys(general_binding_notes))
+    joined_fallback_notes = " ; ".join(dict.fromkeys(fallback_note_segs))
     for idx, (code, req) in enumerate(capped_filtered, start=1):
         is_step_val_only = bool(code and code.startswith("+"))
         if is_step_val_only:
@@ -757,10 +813,18 @@ def _build_atomic_mark_points(
         )
         if m_type == "M":
             saw_m = True
-        pt_note = ""
-        if joined_aux_note:
-            if idx == len(capped_filtered) or (display_code and display_code.upper() in joined_aux_note.upper()):
-                pt_note = joined_aux_note
+        pt_note_parts: list[str] = []
+        if display_code:
+            d_up = display_code.upper()
+            base_d = re.sub(r"(?:FT|F|CAO|CSO|OE|ISW|DEP)$", "", d_up)
+            matched_c_notes = list(dict.fromkeys([*(code_notes_map.get(d_up) or []), *(code_notes_map.get(base_d) or [])]))
+            if matched_c_notes:
+                pt_note_parts.append(" ; ".join(matched_c_notes))
+        if joined_general_notes:
+            pt_note_parts.append(joined_general_notes)
+        if not pt_note_parts and joined_fallback_notes and idx == len(capped_filtered):
+            pt_note_parts.append(joined_fallback_notes)
+        pt_note = " ; ".join(dict.fromkeys(pt_note_parts))[:520] if pt_note_parts else ""
         inline_eqs = extract_inline_or_equivalents(req)
         pt_eqs = list(dict.fromkeys([*inline_eqs, *(accepted_variants[:4] if idx == 1 else [])]))[:8]
         points.append(

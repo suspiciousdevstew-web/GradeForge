@@ -433,6 +433,9 @@ def grade_with_rules(
                 f"{' plus numeric evidence' if scored['numericBoost'] else ''}. "
                 f"{scored['ruleNote']}"
             )
+        elif scored.get("evidence") or scored.get("marks", 0.0) > 0:
+            evidence = list(scored.get("evidence") or [])[:12]
+            reason = f"{consensus_note} Matched {len(evidence)} numeric/symbolic criterion target(s). {scored['ruleNote']}".strip()
         else:
             evidence = []
             reason = "No clear rubric keywords were detected, so this item received a conservative estimate."

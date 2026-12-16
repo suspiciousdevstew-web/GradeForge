@@ -28,8 +28,8 @@ def _extract_active_page_student_lines(
     """Extract clean, un-crossed-out student working lines from a single spatial/router page metadata dict."""
     from .handwriting_ocr import is_effectively_blank_handwriting
     from .rubric import (
-        _is_boilerplate_line,
         _is_likely_printed_question_line,
+        _is_slice_boilerplate_line,
         strip_crossed_out_text_markup,
     )
 
@@ -89,7 +89,7 @@ def _extract_active_page_student_lines(
             if cut_y > 0.05 and (ly + 0.5 * lh) <= (cut_y + 0.004):
                 continue
             txt, _ = strip_crossed_out_text_markup(str(ln_obj.get("text") or "").strip())
-            if not txt or _is_boilerplate_line(txt) or _is_likely_printed_question_line(txt):
+            if not txt or _is_slice_boilerplate_line(txt) or _is_likely_printed_question_line(txt):
                 continue
             if not _is_crossed_line(txt):
                 out_lns.append(txt)
@@ -101,7 +101,7 @@ def _extract_active_page_student_lines(
     if p_txt:
         for r_ln in p_txt.splitlines():
             txt, _ = strip_crossed_out_text_markup(r_ln.strip())
-            if txt and not _is_boilerplate_line(txt) and not _is_likely_printed_question_line(txt) and not _is_crossed_line(txt):
+            if txt and not _is_slice_boilerplate_line(txt) and not _is_likely_printed_question_line(txt) and not _is_crossed_line(txt):
                 out_lns.append(txt)
     return out_lns
 
@@ -340,24 +340,53 @@ def _group_contexts_into_batches(
         else:
             groups.append([ctx])
 
+    def _chunk_large_main_group(grp_items: list[dict[str, Any]], cap: int) -> list[list[dict[str, Any]]]:
+        if len(grp_items) <= cap:
+            return [grp_items]
+        alpha_blocks: list[list[dict[str, Any]]] = []
+        for c_it in grp_items:
+            _mq, a_sub, _rom = split_question_hierarchy(str(c_it.get("questionNumber") or ""))
+            a_key = a_sub or str(c_it.get("questionNumber") or "")
+            if alpha_blocks and (
+                split_question_hierarchy(str(alpha_blocks[-1][0].get("questionNumber") or ""))[1]
+                or str(alpha_blocks[-1][0].get("questionNumber") or "")
+            ) == a_key and len(alpha_blocks[-1]) < cap:
+                alpha_blocks[-1].append(c_it)
+            else:
+                alpha_blocks.append([c_it])
+        chunks: list[list[dict[str, Any]]] = []
+        cur_c: list[dict[str, Any]] = []
+        for blk in alpha_blocks:
+            if cur_c and len(cur_c) + len(blk) > cap:
+                chunks.append(cur_c)
+                cur_c = []
+            cur_c.extend(blk)
+            if len(cur_c) >= cap:
+                chunks.append(cur_c)
+                cur_c = []
+        if cur_c:
+            chunks.append(cur_c)
+        return chunks
+
     if single_main_question_batches:
         out_main_batches: list[list[dict[str, Any]]] = []
         for grp in groups:
-            if len(grp) <= 5:
-                out_main_batches.append(grp)
-            else:
-                for idx_s in range(0, len(grp), max(2, batch_size)):
-                    out_main_batches.append(grp[idx_s : idx_s + max(2, batch_size)])
+            out_main_batches.extend(_chunk_large_main_group(grp, max(2, min(6, max(5, batch_size)))))
         return out_main_batches
+
+    max_grp_cap = max(5, batch_size)
+    normalized_groups: list[list[dict[str, Any]]] = []
+    for grp in groups:
+        normalized_groups.extend(_chunk_large_main_group(grp, max_grp_cap))
 
     batches: list[list[dict[str, Any]]] = []
     current: list[dict[str, Any]] = []
-    for grp in groups:
-        if current and len(current) + len(grp) > batch_size + 1:
+    for grp in normalized_groups:
+        if current and len(current) + len(grp) > max_grp_cap:
             batches.append(current)
             current = []
         current.extend(grp)
-        if len(current) >= batch_size + 2:
+        if len(current) >= max_grp_cap:
             batches.append(current)
             current = []
     if current:
@@ -460,12 +489,14 @@ def _select_images_for_batch(
     # Stage 2 Strict Per-Part Isolation: when template-anchored sub-question crops exist for single-question or single-main-question batches,
     # send each sub-question's Hybrid Zone Crop AND any non-blank booklet continuation page locked to the same main question (e.g. 'Question 6 continued'),
     # deduplicating shared top-grouped workspace crops on the same page so continuation sheets are never crowded out!
-    if zone_crops_by_q and len(batch) <= 5:
-        max_crop_slots = min(6, max(4, len(batch) + 1))
+    if zone_crops_by_q and len(batch) <= 8:
+        max_crop_slots = min(8, max(4, len(batch) + 2))
         crop_imgs: list[bytes] = []
         crop_pages: list[int] = []
+        covered_crop_pages: set[int] = set()
         seen_crop_blobs: set[int] = set()
         seen_shared_top_pages: set[tuple[int, str]] = set()
+        # Process graphic/reference-diagram items first if slots are tight, or preserve rubric order while ensuring page coverage
         for ctx in batch:
             zc = zone_crops_by_q.get(normalize_question_key(ctx.get("questionNumber")))
             if zc and zc.get("cropPngBytes"):
@@ -481,23 +512,37 @@ def _select_images_for_batch(
                         seen_shared_top_pages.add(shared_key)
                     rendered_c = _render_ctx_crop(ctx, zc)
                     blob_sig = hash(rendered_c[:512] + rendered_c[-512:] + str(len(rendered_c)).encode())
-                    if blob_sig not in seen_crop_blobs:
+                    if blob_sig not in seen_crop_blobs and len(crop_imgs) < max_crop_slots:
                         seen_crop_blobs.add(blob_sig)
                         crop_imgs.append(rendered_c)
+                        covered_crop_pages.add(p_no)
+                    elif blob_sig in seen_crop_blobs:
+                        covered_crop_pages.add(p_no)
+                    if zc.get("isTallSplitCrop") and zc.get("continuationCropPngBytes") and len(crop_imgs) < max_crop_slots:
+                        tall_b = zc["continuationCropPngBytes"]
+                        tall_sig = hash(tall_b[:512] + tall_b[-512:] + str(len(tall_b)).encode())
+                        if tall_sig not in seen_crop_blobs:
+                            seen_crop_blobs.add(tall_sig)
+                            crop_imgs.append(tall_b)
+                else:
+                    covered_crop_pages.add(p_no)
                 if p_no not in crop_pages:
                     crop_pages.append(p_no)
                 for cont_pno in zc.get("continuationPageNumbers") or []:
                     if int(cont_pno) > 0 and int(cont_pno) not in crop_pages:
                         crop_pages.append(int(cont_pno))
                 if zc.get("continuationPagesPngBytes"):
-                    for cont_b in zc["continuationPagesPngBytes"]:
+                    for idx_cp, cont_b in enumerate(zc["continuationPagesPngBytes"]):
                         if len(crop_imgs) >= max_crop_slots:
                             break
                         cont_sig = hash(cont_b[:512] + cont_b[-512:] + str(len(cont_b)).encode())
                         if cont_sig not in seen_crop_blobs:
                             seen_crop_blobs.add(cont_sig)
                             crop_imgs.append(cont_b)
-                elif zc.get("continuationCropPngBytes") and len(crop_imgs) < max_crop_slots:
+                        cp_nums = zc.get("continuationPageNumbers") or []
+                        if idx_cp < len(cp_nums):
+                            covered_crop_pages.add(int(cp_nums[idx_cp]))
+                elif (not zc.get("isTallSplitCrop")) and zc.get("continuationCropPngBytes") and len(crop_imgs) < max_crop_slots:
                     cont_b = zc["continuationCropPngBytes"]
                     cont_sig = hash(cont_b[:512] + cont_b[-512:] + str(len(cont_b)).encode())
                     if cont_sig not in seen_crop_blobs:
@@ -516,6 +561,7 @@ def _select_images_for_batch(
                                 seen_crop_blobs.add(cb_sig)
                                 crop_imgs.append(cb)
                             crop_pages.append(p_id)
+                            covered_crop_pages.add(p_id)
                             if len(crop_imgs) >= max_crop_slots:
                                 break
             elif not (ctx.get("deterministicSignals") or {}).get("answerIsBlank"):
@@ -533,8 +579,31 @@ def _select_images_for_batch(
                         if cb_sig not in seen_crop_blobs and len(crop_imgs) < max_crop_slots:
                             seen_crop_blobs.add(cb_sig)
                             crop_imgs.append(cb)
+                            covered_crop_pages.add(p_id)
+                        elif cb_sig in seen_crop_blobs:
+                            covered_crop_pages.add(p_id)
                         if p_id > 0 and p_id not in crop_pages:
                             crop_pages.append(p_id)
+        # Ensure no page referenced in crop_pages was completely omitted due to slot cap
+        for req_pno in crop_pages:
+            if req_pno not in covered_crop_pages:
+                pg_fb = next(
+                    (
+                        m_pg for m_pg in pages_meta
+                        if int(m_pg.get("globalIndex") or m_pg.get("pageNumber") or 0) == req_pno and m_pg.get("pngBytes")
+                    ),
+                    None,
+                )
+                if pg_fb is not None:
+                    fb_b = pg_fb["pngBytes"]
+                    fb_sig = hash(fb_b[:512] + fb_b[-512:] + str(len(fb_b)).encode())
+                    if fb_sig not in seen_crop_blobs:
+                        seen_crop_blobs.add(fb_sig)
+                        if len(crop_imgs) < max_crop_slots:
+                            crop_imgs.append(fb_b)
+                        elif crop_imgs:
+                            crop_imgs[-1] = fb_b
+                    covered_crop_pages.add(req_pno)
         if crop_imgs:
             return crop_imgs[:max_crop_slots], crop_pages
 
@@ -663,12 +732,12 @@ def _compress_exam_page_for_cloud_vision(img_bytes: bytes) -> bytes:
         if img_bytes[:2] == b"\xff\xd8" and len(img_bytes) <= 520_000:
             with Image.open(io.BytesIO(img_bytes)) as jc:
                 jw, jh = jc.size
-                if max(jw, jh) <= 1024:
+                if max(jw, jh) <= 1344:
                     return img_bytes
                 res_j = getattr(getattr(Image, "Resampling", Image), "LANCZOS", Image.BICUBIC)
-                sc_j = 1024.0 / float(max(jw, jh))
+                sc_j = 1344.0 / float(max(jw, jh))
                 rgb_j = jc.convert("RGB").resize((max(1, int(round(jw * sc_j))), max(1, int(round(jh * sc_j)))), res_j)
-                return encode_pil_jpeg(rgb_j, quality=76, optimize=True)
+                return encode_pil_jpeg(rgb_j, quality=80, optimize=True)
 
         with Image.open(io.BytesIO(img_bytes)) as img:
             im = ImageOps.exif_transpose(img)
@@ -676,13 +745,13 @@ def _compress_exam_page_for_cloud_vision(img_bytes: bytes) -> bytes:
             resampling = getattr(getattr(Image, "Resampling", Image), "LANCZOS", Image.BICUBIC)
             w, h = gray.size
             longest = max(w, h)
-            if longest > 960:
-                scale = 960.0 / float(longest)
+            if longest > 1344:
+                scale = 1344.0 / float(longest)
                 gray = gray.resize((max(1, int(round(w * scale))), max(1, int(round(h * scale)))), resampling)
             gray = ImageOps.autocontrast(gray, cutoff=0.4).filter(
                 ImageFilter.UnsharpMask(radius=0.85, percent=90, threshold=2)
             )
-            return encode_pil_jpeg(gray, quality=70, optimize=True)
+            return encode_pil_jpeg(gray, quality=80, optimize=True)
     except Exception:
         return _compress_image_for_gemini(img_bytes, high_detail=False)
 

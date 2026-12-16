@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from typing import Optional, Sequence
+from typing import Any, Optional, Sequence
 from .mark_budget import (
     compute_criteria_mark_code_budget,
 )
@@ -669,12 +669,23 @@ def extract_answer_evidence_text(text: str) -> tuple[str, int]:
         len([ln for ln in clean_no_cover.splitlines() if ln.strip()])
         - len([ln for ln in clean_input.splitlines() if ln.strip()]),
     )
+    non_empty_lines = [raw_line.strip() for raw_line in clean_input.splitlines() if raw_line.strip()]
     kept: list[str] = []
-    for raw_line in clean_input.splitlines():
-        line = raw_line.strip()
-        if not line:
+    for idx_ln, line in enumerate(non_empty_lines):
+        if _is_extraction_heading(line) or _is_likely_printed_question_line(line):
+            removed += 1
             continue
-        if _is_extraction_heading(line) or _is_boilerplate_line(line) or _is_likely_printed_question_line(line):
+        if re.fullmatch(r"([1-9]|[12][0-9])", line):
+            prev_ln = non_empty_lines[idx_ln - 1] if idx_ln > 0 else ""
+            next_ln = non_empty_lines[idx_ln + 1] if idx_ln + 1 < len(non_empty_lines) else ""
+            near_page_boundary = (
+                (bool(prev_ln) and (_is_extraction_heading(prev_ln) or any(p.search(prev_ln) for p in BOILERPLATE_LINE_PATTERNS)))
+                or (bool(next_ln) and (_is_extraction_heading(next_ln) or any(p.search(next_ln) for p in BOILERPLATE_LINE_PATTERNS)))
+            )
+            if near_page_boundary:
+                removed += 1
+                continue
+        elif _is_boilerplate_line(line):
             removed += 1
             continue
         kept.append(line)
@@ -699,7 +710,7 @@ def _is_meaningful_keyword(token: str) -> bool:
     lowered = str(token or "").strip().lower()
     if not lowered:
         return False
-    if lowered in STOPWORDS or lowered in BOILERPLATE_TOKENS:
+    if lowered in STOPWORDS or lowered in BOILERPLATE_TOKENS or lowered == "both":
         return False
     if re.fullmatch(r"\d+(?:\.\d+)?", lowered):
         return False
@@ -718,6 +729,12 @@ def _is_boilerplate_line(line: str) -> bool:
     if re.fullmatch(r"([1-9]|[12][0-9])", stripped):
         return True
     if _PURE_DOTS_AND_MARK_RE.match(stripped):
+        return True
+    if re.fullmatch(
+        r"(?:(?:february\s*/\s*march|may\s*/\s*june|october\s*/\s*november|january|february|march|may|june|october|november)\s+20\d{2}|published)",
+        stripped,
+        re.IGNORECASE,
+    ):
         return True
     if "|" in stripped and re.match(r"^(?:(?:q(?:uestion)?\.?\s*)?(?:[1-9][0-9]?\*?(?:\.?\s*\([a-hivx1-9]+\))+(?=\s|\|)|[1-9][0-9]?\*?(?=\s*\|))|\([a-hivx1-9]+\)|\|\s*(?:d{0,2}[MABRC]|•|[0-9]))", stripped, re.IGNORECASE):
         return False
@@ -771,3 +788,310 @@ def _is_likely_printed_question_line(line: str) -> bool:
 def _is_extraction_heading(line: str) -> bool:
     stripped = line.strip()
     return stripped.startswith("--- ") and stripped.endswith(" ---")
+
+
+_MARKS_HEADER_CELL_WORDS = {
+    "marks", "mark", "points", "pts", "point", "score", "max", "max points",
+    "max marks", "max score", "weight", "weighting", "scoring", "分值", "分数", "满分", "权重",
+}
+
+
+_ANALYTIC_FIRST_COL_WORDS = {
+    "criterion", "criteria", "dimension", "category", "rubric", "component", "aspect",
+    "reporting category", "scoring criteria", "评分项", "评分维度", "评分标准", "项目", "维度",
+}
+
+
+_PERCENT_WEIGHT_RE = re.compile(
+    r"(?:\(|\[|\|\s*|^\s*)([1-9][0-9]?(?:\.[0-9]+)?)\s*%(?:\)|\]|\s*\||\s*$)"
+)
+
+
+def _split_pipe_table_cells(raw_line: str, outer_pipes: Optional[bool] = None) -> list[str]:
+    """Split a pipe-delimited table row while strictly preserving an empty Column 0 ('Question Number')."""
+    raw_no_nl = (raw_line or "").rstrip("\r\n")
+    s_trim = raw_no_nl.strip()
+    use_outer = (
+        outer_pipes
+        if outer_pipes is not None
+        else (
+            not raw_no_nl.startswith(" |")
+            and s_trim.startswith("|")
+            and s_trim.endswith("|")
+            and s_trim.count("|") >= 2
+        )
+    )
+    if use_outer and s_trim.startswith("|") and s_trim.endswith("|"):
+        return [c.strip() for c in s_trim[1:-1].split("|")]
+    return [c.strip() for c in raw_no_nl.split("|")]
+
+
+def _parse_table_header_metadata(line: str) -> Optional[dict[str, Any]]:
+    if "|" not in line:
+        return None
+    stripped = line.strip()
+    if re.fullmatch(r"[\s|:\-]+", stripped) and "-" in stripped:
+        return {"isSeparator": True, "marksColIdx": None, "isAnalytic": False}
+    outer_pipes = bool(stripped.startswith("|") and stripped.endswith("|"))
+    raw_cells = _split_pipe_table_cells(line, outer_pipes)
+    norm_cells = [
+        re.sub(r"[;:\s]+", " ", re.sub(r"[*_`#]+", "", c)).strip().lower()
+        for c in raw_cells
+    ]
+    ne_cells = [c for c in norm_cells if c]
+    if not ne_cells:
+        return {"isSeparator": True, "marksColIdx": None, "isAnalytic": False}
+    header_words = {
+        "question", "question number", "question no", "question no.", "q. no.", "q no", "q",
+        "problem", "exercise", "task", "item", "part", "section",
+        "answer", "answers", "model solution", "typical solution", "marking instructions",
+        "marks", "mark", "points", "pts", "score", "max", "max points", "weight", "scoring",
+        "scheme", "mark scheme", "guidance", "additional guidance", "decision rules",
+        "descriptor", "description", "criteria", "criterion", "dimension", "category",
+        "notes", "ao", "total",
+        "题号", "题目", "答案", "参考答案", "评分标准", "评分维度", "评分项", "分值", "分数", "满分", "说明",
+    }
+    first_col_words = {
+        "question", "question number", "question no", "question no.", "q. no.", "q no",
+        "q", "item", "part", "no", "no.", "problem", "exercise", "task", "section",
+        "model solution", "题号", "题目",
+        *_ANALYTIC_FIRST_COL_WORDS,
+    }
+    if len(ne_cells) >= 3 and all((len(c) == 1 and c.isalpha()) or c in {"working space", "output", "out"} for c in ne_cells):
+        return {"isSeparator": True, "marksColIdx": None, "isAnalytic": False}
+    if ne_cells[0] in first_col_words and sum(1 for c in ne_cells if c in header_words) >= 2:
+        marks_idx: Optional[int] = None
+        last_nonempty_hdr_idx = max((i for i, v in enumerate(norm_cells) if v), default=0)
+        for idx_c, c_val in enumerate(norm_cells):
+            if c_val in _MARKS_HEADER_CELL_WORDS:
+                # Only pin a middle column index (e.g. AQA 'Marks' before 'Typical Solution'); when Marks/Scoring is already the final header column, always read the row's final column
+                marks_idx = idx_c if idx_c < last_nonempty_hdr_idx else None
+                break
+        return {
+            "isSeparator": False,
+            "marksColIdx": marks_idx,
+            "isAnalytic": ne_cells[0] in _ANALYTIC_FIRST_COL_WORDS,
+            "numCols": len(raw_cells),
+        }
+    return None
+
+
+def _is_table_header_row(line: str) -> bool:
+    return _parse_table_header_metadata(line) is not None
+
+
+def _extract_percentage_weight(line: str) -> Optional[float]:
+    if not line or "%" not in line:
+        return None
+    m = _PERCENT_WEIGHT_RE.search(line)
+    if m:
+        val = float(m.group(1))
+        if 1.0 <= val <= 100.0:
+            return val
+    return None
+
+
+def _extract_marks(line: str) -> Optional[float]:
+    if "|" in line:
+        cells = [c.strip() for c in line.split("|") if c.strip()]
+        if len(cells) >= 2:
+            last_cell = cells[-1].strip()
+            last_clean = last_cell.strip("[]()* ")
+            if re.fullmatch(r"[1-9][0-9]?(?:\.[0-9]{1,2})?", last_clean):
+                val = float(last_clean)
+                if val <= 50:
+                    return val
+            sub_m = _PIPE_SUBPART_MARKS_TAIL_RE.search(last_cell)
+            if sub_m:
+                val = float(sub_m.group(1))
+                if val <= 50:
+                    return val
+            last_no_tot = _PIPE_TOTAL_MARKS_TAIL_RE.sub("", last_cell).strip(" ;")
+            if len(cells) >= 4 and not _PIPE_MARK_CODE_CELL_RE.match(last_no_tot):
+                penult_clean = cells[-2].strip("[]()* ")
+                if re.fullmatch(r"[1-9][0-9]?(?:\.[0-9]{1,2})?", penult_clean):
+                    val = float(penult_clean)
+                    if val <= 50:
+                        return val
+    bracket_match = re.search(r"\[([0-9]+(?:\.[0-9]{1,2})?)\]\s*$", line)
+    if bracket_match:
+        return float(bracket_match.group(1))
+    max_cap_match = re.search(r"\bto\s+max(?:imum)?\s+([1-9][0-9]?)\b", line, re.IGNORECASE)
+    if max_cap_match:
+        return float(max_cap_match.group(1))
+    for grp_tuple in MARK_RE.findall(line):
+        raw = next((g for g in grp_tuple if g), "")
+        if raw:
+            try:
+                val_m = float(raw)
+                if val_m > 0:
+                    return val_m
+            except ValueError:
+                continue
+    return None
+
+
+def _preprocess_universal_exam_structures(text: str) -> str:
+    """
+    Normalize compact single-line MCQ keys, Chinese Gaokao horizontal '题号/答案' grids,
+    section-level '每小题N分' defaults, '部分小题提示解析' solution notes, and right-margin
+    cumulative dotted-leader scores ('…… 1 分', '…… 3 分', '…… 5 分') into exact incremental rubric lines.
+    """
+    raw_lines = (text or "").splitlines()
+    out_lines: list[str] = []
+    section_item_marks: Optional[float] = None
+    in_cn_explanation_supplement = False
+    pending_q_row: list[str] = []
+    in_cn_free_response = False
+    current_fr_main = ""
+    prev_cum_pts = 0.0
+    sub_start_cum_pts = 0.0
+    in_fr_sub = False
+
+    idx = 0
+    while idx < len(raw_lines):
+        raw_ln = raw_lines[idx]
+        s = raw_ln.strip()
+        if not s:
+            out_lines.append(raw_ln)
+            idx += 1
+            continue
+
+        if re.match(r"^\s*(?:部分)?(?:小题|选择题|填空题)?(?:提示)?解析\s*[：:]?\s*$", s):
+            in_cn_explanation_supplement = True
+            out_lines.append("Notes:")
+            idx += 1
+            continue
+
+        if _CN_SECTION_BANNER_RE.match(s):
+            in_cn_explanation_supplement = False
+            pending_q_row = []
+            m_per = _CN_PER_ITEM_MARKS_RE.search(s)
+            section_item_marks = float(m_per.group(1)) if m_per else None
+            in_cn_free_response = bool("解答题" in s or "计算题" in s or "综合题" in s)
+            current_fr_main = ""
+            prev_cum_pts = 0.0
+            sub_start_cum_pts = 0.0
+            in_fr_sub = False
+            idx += 1
+            continue
+
+        if in_cn_explanation_supplement:
+            out_lines.append(raw_ln)
+            idx += 1
+            continue
+
+        s_no_pipe = re.sub(r"\|+", " ", s).strip()
+        if re.match(r"^题\s*号\b", s_no_pipe):
+            nums = re.findall(r"[1-9][0-9]?", s_no_pipe)
+            if nums:
+                pending_q_row = nums
+                idx += 1
+                continue
+        if pending_q_row and re.match(r"^答\s*案\b", s_no_pipe):
+            ans_tail = re.sub(r"^答\s*案\s*[:：]?\s*", "", s_no_pipe).strip()
+            opts = re.findall(r"[A-F]{1,4}", ans_tail)
+            if len(opts) == len(pending_q_row):
+                m_val = section_item_marks if section_item_marks is not None else 1.0
+                for qn_s, opt_s in zip(pending_q_row, opts):
+                    out_lines.append(f"{qn_s}: Correct option {opt_s.upper()} [{m_val:g} marks]")
+                pending_q_row = []
+                idx += 1
+                continue
+            pending_q_row = []
+
+        if not _is_table_header_row(s):
+            chunks = [c.strip() for c in re.split(r"(?:\s*[,;|]\s*|\s{2,})", s) if c.strip()]
+            if len(chunks) < 3:
+                punct_pairs = re.findall(r"(?:q\.?\s*)?([1-9][0-9]?)\s*[:.)、．]\s*\(?([A-E]{1,4})\)?(?=\s|$)", s, flags=re.I)
+                if len(punct_pairs) >= 3 and len(re.sub(r"[\s().:、．qQ]", "", s)) == sum(len(q) + len(o) for q, o in punct_pairs):
+                    nums = [int(q) for q, _ in punct_pairs]
+                    if all(nums[i + 1] > nums[i] for i in range(len(nums) - 1)):
+                        m_val = section_item_marks if section_item_marks is not None else 1.0
+                        for q, opt in punct_pairs:
+                            out_lines.append(f"{q}: Correct option {opt.upper()} [{m_val:g} marks]")
+                        idx += 1
+                        continue
+            else:
+                parsed_pairs: list[tuple[int, str]] = []
+                valid_all = True
+                for ch in chunks:
+                    m_p = _INLINE_MCQ_PAIR_RE.match(ch)
+                    if not m_p:
+                        valid_all = False
+                        break
+                    parsed_pairs.append((int(m_p.group(1)), m_p.group(2).upper()))
+                if valid_all and len(parsed_pairs) >= 3 and all(
+                    parsed_pairs[i + 1][0] > parsed_pairs[i][0] for i in range(len(parsed_pairs) - 1)
+                ):
+                    m_val = section_item_marks if section_item_marks is not None else 1.0
+                    for q_num, opt in parsed_pairs:
+                        out_lines.append(f"{q_num}: Correct option {opt} [{m_val:g} marks]")
+                    idx += 1
+                    continue
+
+        if section_item_marks is not None and not in_cn_free_response:
+            m_fill = re.match(r"^([1-9][0-9]?)\s*[.．、]\s*(.+)$", s)
+            if m_fill and _extract_marks(s) is None and "分" not in s:
+                out_lines.append(f"{m_fill.group(1)}. {m_fill.group(2)} [{section_item_marks:g} marks]")
+                idx += 1
+                continue
+
+        m_fr_q = re.match(r"^(?:第\s*)?([1-9][0-9]?)\s*(?:题\s*)?[.．、:：]\s*(?:解|解析|证明|答)?\s*[：:]?\s*(.*)$", s)
+        if m_fr_q and (in_cn_free_response or "解析" in s or "解：" in s):
+            if in_fr_sub and prev_cum_pts > sub_start_cum_pts:
+                sub_tot = prev_cum_pts - sub_start_cum_pts
+                out_lines.append(f"({sub_tot:g})")
+            elif current_fr_main and not in_fr_sub and prev_cum_pts > 0:
+                out_lines.append(f"Total {prev_cum_pts:g}")
+            in_cn_free_response = True
+            current_fr_main = m_fr_q.group(1)
+            prev_cum_pts = 0.0
+            sub_start_cum_pts = 0.0
+            in_fr_sub = False
+
+        if current_fr_main:
+            m_cn_sub = re.match(r"^[（(]([1-9])[)）]\s*(.*)$", s)
+            if m_cn_sub:
+                if in_fr_sub and prev_cum_pts > sub_start_cum_pts:
+                    sub_tot = prev_cum_pts - sub_start_cum_pts
+                    out_lines.append(f"({sub_tot:g})")
+                sub_start_cum_pts = prev_cum_pts
+                in_fr_sub = True
+                s_rewritten = f"({m_cn_sub.group(1)}) {m_cn_sub.group(2)}"
+                m_cum = _CN_CUM_LEADER_SCORE_RE.search(s_rewritten)
+                if m_cum:
+                    cum_val = float(m_cum.group(1))
+                    if cum_val > prev_cum_pts:
+                        delta = cum_val - prev_cum_pts
+                        prev_cum_pts = cum_val
+                        s_rewritten = _CN_CUM_LEADER_SCORE_RE.sub(f" [+{delta:g}分]", s_rewritten)
+                out_lines.append(s_rewritten)
+                idx += 1
+                continue
+
+            m_cum = _CN_CUM_LEADER_SCORE_RE.search(s)
+            if m_cum:
+                cum_val = float(m_cum.group(1))
+                if cum_val > prev_cum_pts:
+                    delta = cum_val - prev_cum_pts
+                    prev_cum_pts = cum_val
+                    s_step = _CN_CUM_LEADER_SCORE_RE.sub(f" [+{delta:g}分]", s)
+                    out_lines.append(s_step)
+                    idx += 1
+                    continue
+
+        out_lines.append(raw_ln)
+        idx += 1
+
+    if current_fr_main and in_fr_sub and prev_cum_pts > sub_start_cum_pts:
+        sub_tot = prev_cum_pts - sub_start_cum_pts
+        out_lines.append(f"({sub_tot:g})")
+    elif current_fr_main and not in_fr_sub and prev_cum_pts > 0:
+        out_lines.append(f"Total {prev_cum_pts:g}")
+
+    return "\n".join(out_lines)
+
+
+def _expand_inline_mcq_key_lines(text: str) -> str:
+    return _preprocess_universal_exam_structures(text)
