@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- GradeForge v5.3.0 | v4.0 Local-First Hybrid Engine | Always-On Local Hybrid Vision Layer -->
+<!-- GradeForge v5.4.0 | v4.0 Local-First Hybrid Engine | Always-On Local Hybrid Vision Layer -->
 <html lang="en" data-theme="light" data-platform="macos">
 <head>
   <meta charset="utf-8">
@@ -158,10 +158,10 @@
                         </span>
                         <span class="dz-text-col">
                           <span class="dropzone-tile-title" data-i18n="markScheme">Mark Scheme</span>
-                          <span class="dropzone-tile-hint" data-i18n="markSchemeHint">Official mark scheme or rubric</span>
+                          <span class="dropzone-tile-hint" data-i18n="markSchemeHint">Optional · AI derives rubric if omitted</span>
                         </span>
                       </span>
-                      <span class="badge-mini" id="markSchemeBadge">Required</span>
+                      <span class="badge-mini" id="markSchemeBadge">Optional · AI Auto</span>
                     </div>
                     <input id="markScheme" name="markScheme" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff,.heic,.heif,.docx,.txt,.md" class="sr-only">
                     <div class="file-list" id="markSchemeList"></div>
@@ -442,10 +442,10 @@
                       </span>
                       <span class="dz-text-col">
                         <span class="dropzone-tile-title" data-i18n="markScheme">Mark Scheme</span>
-                        <span class="dropzone-tile-hint" data-i18n="batchSchemeHint">Shared class mark scheme</span>
+                        <span class="dropzone-tile-hint" data-i18n="batchSchemeHint">Optional · AI derives shared rubric</span>
                       </span>
                     </span>
-                    <span class="badge-mini" id="batchMarkSchemeBadge">Required</span>
+                    <span class="badge-mini" id="batchMarkSchemeBadge">Optional · AI Auto</span>
                   </div>
                   <input id="batchMarkScheme" name="markScheme" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.docx,.txt,.md" class="sr-only">
                   <div class="file-list" id="batchMarkSchemeList"></div>
@@ -511,7 +511,7 @@
                       </span>
                       <span class="badge-mini" id="batchMarkerSpecsBadge">Optional</span>
                     </div>
-                    <div class="dropzone-tile-hint" data-i18n="markerGuidelinesHint">Standardization notes</div>
+                    <div class="dropzone-tile-hint" data-i18n="markerGuidelinesHint">Optional · Edexcel / AP / CAIE guidance PDF</div>
                     <input id="batchMarkerSpecs" name="markerSpecs" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.docx,.txt,.md" class="sr-only">
                     <div class="file-list" id="batchMarkerSpecsList"></div>
                   </label>
@@ -917,6 +917,7 @@
             <label class="check-item tint-switch"><input id="prefShowReviewNotes" type="checkbox"><span data-i18n="prefShowReviewNotes">Show Review Notes</span></label>
             <label class="check-item tint-switch"><input id="prefAutoCollapse" type="checkbox" checked><span data-i18n="prefAutoCollapse">Auto-Hide Sidebar After Marking</span></label>
             <label class="check-item tint-switch"><input id="prefReduceMotion" type="checkbox"><span data-i18n="prefReduceMotion">Reduce Motion</span></label>
+            <label class="check-item tint-switch"><input id="prefDarkScanReverse" type="checkbox" checked><span id="prefDarkScanReverseLabel">Color-Reverse Scans in Dark Mode (Test)</span></label>
           </div>
         </div>
 

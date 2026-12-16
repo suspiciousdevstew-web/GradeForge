@@ -1,4 +1,127 @@
-// GradeForge v5.3.0 — Classic Spatial Paper & Markings Renderer, Confidence Canton & 2-Column Table
+// GradeForge v5.4.0 — Classic Spatial Paper & Markings Renderer, Confidence Canton & 2-Column Table
+
+    const DARK_SCAN_TEST_KEY = "gradeforgeDarkScanReverseTest";
+
+    function isDarkScanReverseEnabled() {
+      try {
+        const val = localStorage.getItem(DARK_SCAN_TEST_KEY);
+        return val !== "0" && val !== "false";
+      } catch (_e) {
+        return true;
+      }
+    }
+
+    function darkScanCopy(key) {
+      const zh = state && state.language === "zh";
+      const map = zh
+        ? {
+            btn: "深色卷面 (测试)",
+            tip: "测试：深色模式下反转扫描试卷与批改标记颜色",
+            pref: "深色模式反转扫描卷颜色（测试）"
+          }
+        : {
+            btn: "Dark Scan (Test)",
+            tip: "Test: Color-reverse scanned paper & markings in Dark Mode",
+            pref: "Color-Reverse Scans in Dark Mode (Test)"
+          };
+      return map[key] || "";
+    }
+
+    function _isTypedTextFileName(name) {
+      return /\.(?:txt|md|markdown|tex|csv|json|docx?|rtf|html?)$/i.test(String(name || "").trim());
+    }
+
+    function isScannedScriptResult(result) {
+      const pages = Array.isArray(result && result.scriptPages) ? result.scriptPages : [];
+      if (!pages.length) return false;
+      if (pages.some((p) => typeof (p && p.isScanned) === "boolean")) {
+        return pages.some((p) => Boolean(p && p.isScanned));
+      }
+      const docs = (Array.isArray(result && result.extractedDocuments) ? result.extractedDocuments : [])
+        .filter((d) => d && d.role === "student_paper");
+      const names = [
+        ...pages.map((p) => p && p.fileName).filter(Boolean),
+        ...docs.map((d) => d && d.fileName).filter(Boolean)
+      ];
+      const hasMediaExt = (n) => /\.(?:pdf|png|jpe?g|webp|bmp|tiff?|heic|heif)$/i.test(String(n || "").trim());
+      const hasMediaDoc = docs.some((d) => {
+        const ct = String(d.contentType || "").toLowerCase();
+        return ct.startsWith("image/") || ct === "application/pdf";
+      });
+      if ((hasMediaDoc || names.some(hasMediaExt)) && !(names.length > 0 && names.every(_isTypedTextFileName))) {
+        return true;
+      }
+      return false;
+    }
+
+    function isScannedScriptPage(pg, scriptIsScanned) {
+      if (typeof (pg && pg.isScanned) === "boolean") {
+        return Boolean(pg.isScanned || scriptIsScanned);
+      }
+      if (pg && pg.fileName && _isTypedTextFileName(pg.fileName)) {
+        return false;
+      }
+      return Boolean(scriptIsScanned);
+    }
+
+    function syncDarkScanControlsDom() {
+      const enabled = isDarkScanReverseEnabled();
+      const prefEl = $("#prefDarkScanReverse");
+      if (prefEl) prefEl.checked = enabled;
+      const prefLabel = $("#prefDarkScanReverseLabel");
+      if (prefLabel) prefLabel.textContent = darkScanCopy("pref");
+      const btn = $("#toggleDarkScanReverseBtn");
+      if (btn) {
+        btn.classList.toggle("is-switched-on", enabled);
+        btn.setAttribute("aria-pressed", String(enabled));
+        btn.textContent = darkScanCopy("btn");
+        btn.title = darkScanCopy("tip");
+      }
+    }
+
+    function setDarkScanReverseEnabled(enabled) {
+      try {
+        localStorage.setItem(DARK_SCAN_TEST_KEY, enabled ? "1" : "0");
+      } catch (_e) {}
+      const wb = $("#spatialWorkbench");
+      if (wb) {
+        const hasScanned = wb.dataset.hasScanned === "1";
+        wb.classList.toggle("is-dark-scan-reversed", Boolean(enabled && hasScanned));
+      }
+      syncDarkScanControlsDom();
+    }
+
+    function bindDarkScanTestControls() {
+      const prefEl = $("#prefDarkScanReverse");
+      if (prefEl && !prefEl.dataset.boundDarkScan) {
+        prefEl.dataset.boundDarkScan = "1";
+        prefEl.addEventListener("change", () => setDarkScanReverseEnabled(Boolean(prefEl.checked)));
+      }
+      const resetBtn = $("#prefResetBtn");
+      if (resetBtn && !resetBtn.dataset.boundDarkScan) {
+        resetBtn.dataset.boundDarkScan = "1";
+        resetBtn.addEventListener("click", () => setDarkScanReverseEnabled(true));
+      }
+      const prefLang = $("#prefLanguageSelect");
+      if (prefLang && !prefLang.dataset.boundDarkScan) {
+        prefLang.dataset.boundDarkScan = "1";
+        prefLang.addEventListener("change", () => setTimeout(syncDarkScanControlsDom, 0));
+      }
+      const langBtn = $("#langSwitchButton");
+      if (langBtn && !langBtn.dataset.boundDarkScan) {
+        langBtn.dataset.boundDarkScan = "1";
+        langBtn.addEventListener("click", () => setTimeout(syncDarkScanControlsDom, 0));
+      }
+      syncDarkScanControlsDom();
+    }
+
+    if (typeof document !== "undefined") {
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", bindDarkScanTestControls, { once: true });
+      } else {
+        bindDarkScanTestControls();
+      }
+    }
 
     function renderResult(result, { animateEntrance = true } = {}) {
       if (state.layoutRafId) {
@@ -259,6 +382,8 @@
       }).join("");
 
       let workbenchSectionHtml = "";
+      const hasScannedPages = hasSpatialPages && isScannedScriptResult(result);
+      const darkScanActive = hasScannedPages && isDarkScanReverseEnabled();
       if (hasSpatialPages) {
         const pagesHtml = scriptPages.map((pg) => {
           const pNum = Number(pg.pageNumber || 1);
@@ -339,7 +464,7 @@
           const isCover = Boolean(pg.isCoverPage || (pNum === 1 && regionHtml.length === 0 && creditHtml.length === 0 && scriptPages.length > 1));
           const pageTag = isCover ? t("coverPage") : (state.language === "zh" ? `第 ${pNum} 页` : `P${pNum}`);
           return `
-            <div class="script-page-card" data-page-num="${pNum}">
+            <div class="script-page-card ${isScannedScriptPage(pg, hasScannedPages) ? "is-scanned-page" : ""}" data-page-num="${pNum}">
               <span class="script-page-badge">${escapeHtml(pg.fileName || t("scriptShort"))} · ${escapeHtml(pageTag)}</span>
               <img class="script-page-img" src="${escapeHtml(pg.imageUrl)}" width="${pgW}" height="${pgH}" style="aspect-ratio:${pgW} / ${pgH};" alt="Page ${pNum}" loading="eager">
               <div class="page-overlays-layer">
@@ -352,7 +477,7 @@
         }).join("");
 
         workbenchSectionHtml = `
-          <div class="spatial-workbench markings-dock ${state.overlaysVisible ? "" : "hide-overlays"} ${state.prefs && !state.prefs.showUncertainSquiggles ? "hide-uncertain" : ""}" id="spatialWorkbench" data-scroll-dock>
+          <div class="spatial-workbench markings-dock ${darkScanActive ? "is-dark-scan-reversed" : ""} ${state.overlaysVisible ? "" : "hide-overlays"} ${state.prefs && !state.prefs.showUncertainSquiggles ? "hide-uncertain" : ""}" id="spatialWorkbench" data-has-scanned="${hasScannedPages ? "1" : "0"}" data-scroll-dock>
             <div class="spatial-toolbar">
               <div class="legend-group">
                 <span class="legend-item"><span class="legend-swatch sw-green"></span>${escapeHtml(t("legendGreen"))}</span>
@@ -362,6 +487,7 @@
                 <span class="legend-item"><span class="legend-squiggly"></span>${escapeHtml(t("legendUnsure"))}</span>
               </div>
               <div class="actions">
+                ${hasScannedPages ? `<button class="secondary dark-scan-test-btn ${darkScanActive ? "is-switched-on" : ""}" type="button" id="toggleDarkScanReverseBtn" aria-pressed="${darkScanActive ? "true" : "false"}" title="${escapeHtml(darkScanCopy("tip"))}" style="min-height:28px;padding:0 10px;font-size:12px;">${escapeHtml(darkScanCopy("btn"))}</button>` : ""}
                 <button class="secondary ${state.resultsStackedMode ? "is-switched-on" : ""}" type="button" id="toggleLayoutModeBtn" aria-pressed="${state.resultsStackedMode ? "true" : "false"}" style="min-height:28px;padding:0 10px;font-size:12px;">
                   ${escapeHtml(state.resultsStackedMode ? t("spatialAlignmentMode") : t("stackedCardsMode"))}
                 </button>
@@ -489,6 +615,7 @@
                 <div class="actions" style="gap:7px;margin-top:5px;">
                   <span class="grade-badge">${escapeHtml(state.language === "zh" ? `等级 ${band}` : `Grade ${band}`)}</span>
                   ${isPrevView ? `<span class="badge-mini">${escapeHtml(t("historySessionBadge"))}</span>` : ""}
+                  ${String(result.audit?.markSchemeSource || "").startsWith("autonomous") ? `<span class="badge-mini">${escapeHtml(t("aiMarkSchemeBadge"))}</span>` : ""}
                   <span class="badge-mini mono">${overallConfPct}${t("confSuffix")}</span>
                   ${notesToggleChipHtml}
                 </div>
@@ -583,6 +710,11 @@
           toggleOvBtn.textContent = state.overlaysVisible ? t("hideHighlights") : t("showHighlights");
         });
       }
+      const toggleDarkScanBtn = $("#toggleDarkScanReverseBtn");
+      if (toggleDarkScanBtn) {
+        toggleDarkScanBtn.addEventListener("click", () => setDarkScanReverseEnabled(!isDarkScanReverseEnabled()));
+      }
+      syncDarkScanControlsDom();
 
       const toggleSumBtn = $("#toggleSummaryBtn");
       if (toggleSumBtn) {

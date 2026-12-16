@@ -279,6 +279,8 @@ _BENIGN_PIPELINE_WARNING_RE = re.compile(
     r"cloud\s+model\b[^;\n]*reported\s+insufficient\s+tokens/balance[^;\n]*;\s*automatically\s+completed|"
     r"aligned\s+question\s+score\s+\([^)]+\)\s+with\s+atomic\s+point-ledger\s+sum|"
     r"report-writing\s+ai\s+failed;\s+marker-engine\s+report\s+text\s+was\s+used\s+instead|"
+    r"synthesized\s+autonomous\s+(?:deterministic\s+)?mark\s+scheme|on-device\s+mode\s+active|"
+    r"cloud\s+ai\s+not\s+configured|ai\s+scheme\s+synthesis|"
     r"universal\s+format\s+reminder|uploading\s+in\s+official\s+exam-board|通用格式提示|推荐优先按官方)"
 )
 

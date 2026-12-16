@@ -1,4 +1,4 @@
-// GradeForge v5.3.0 — Classic Jobs, Polling, API Settings, Batch, Rules & Native Export
+// GradeForge v5.4.0 — Classic Jobs, Polling, API Settings, Batch, Rules & Native Export
 
     function collectPrecisionOptions({ forBatch = false } = {}) {
       const activeFmt = (forBatch && $("#batchWorkFormatSelect") && $("#batchWorkFormatSelect").value)
@@ -254,13 +254,12 @@
         return;
       }
       if (!String(formData.get("maxMarks") || "").trim()) {
-        formData.set("maxMarks", "100");
+        formData.set("maxMarks", "auto");
       }
       formData.set("model", spec.modelParam);
       formData.set("precisionOptions", JSON.stringify(collectPrecisionOptions()));
       const studentFiles = $("#studentPaper").files;
-      const markSchemeFiles = $("#markScheme").files;
-      if (!studentFiles.length || !markSchemeFiles.length) {
+      if (!studentFiles.length) {
         showToast(t("requiredFiles"));
         return;
       }
@@ -356,7 +355,7 @@
       event.preventDefault();
       const form = event.currentTarget;
       const btn = $("#batchMarkButton");
-      if (!$("#batchStudentPapers").files.length || !$("#batchMarkScheme").files.length) {
+      if (!$("#batchStudentPapers").files.length) {
         showToast(t("requiredFiles"));
         return;
       }
@@ -370,7 +369,7 @@
       try {
         const formData = new FormData(form);
         if (!String(formData.get("maxMarks") || "").trim()) {
-          formData.set("maxMarks", "100");
+          formData.set("maxMarks", "auto");
         }
         formData.set("model", batchSpec.modelParam);
         formData.set("precisionOptions", JSON.stringify(collectPrecisionOptions({ forBatch: true })));
@@ -665,7 +664,7 @@
       if (diag) {
         const counts = status.counts || {};
         diag.innerHTML = `
-          <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagVersion"))}</div><div class="kpi-val">${escapeHtml(status.version || "5.3.0")}</div></div>
+          <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagVersion"))}</div><div class="kpi-val">${escapeHtml(status.version || "5.4.0")}</div></div>
           <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagActiveEngine"))}</div><div class="strong" style="margin-top:4px;">${escapeHtml(`${cfg.provider || "deepseek"}:${cfg.model || "deepseek-flash"}`)}</div></div>
           <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagSavedHistory"))}</div><div class="kpi-val">${Number(counts.history || 0)}</div></div>
           <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagStoredRules"))}</div><div class="kpi-val">${Number(counts.heuristics || 0)}</div></div>
@@ -997,7 +996,7 @@
       await applySavedApiConfigState(cfg);
       closeApiKeyModal();
       showToast(t("apiKeySaved"));
-      if (shouldRetry && $("#studentPaper").files.length && $("#markScheme").files.length) {
+      if (shouldRetry && $("#studentPaper").files.length) {
         $("#markForm").requestSubmit();
       }
     }

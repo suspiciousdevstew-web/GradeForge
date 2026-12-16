@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any, Callable, Optional
 
 from .ai import grade_submission
+from .auto_scheme import synthesize_autonomous_mark_scheme
 from .config import MAX_UPLOAD_MB
 from .extraction import (
     UploadedDocument,
@@ -39,8 +40,10 @@ from .schemas import (
 from .storage import HISTORY_LIMIT, heuristics_store, history_store, new_id, utc_now
 from .utils import emit_progress, env_int, grade_band_for_percentage, model_to_dict, round_half
 from .workflow import (
+    StudentScript,
     align_result_to_script,
     build_history_payload,
+    extract_question_paper_visual_context,
     extract_student_script,
     refresh_marking_confidence,
     store_new_rules,
@@ -157,12 +160,13 @@ def _clean_student_label(raw: str) -> str:
 def run_batch_marking(
     *,
     student_uploads: list[UploadedDocument],
-    mark_scheme_uploads: list[UploadedDocument],
+    mark_scheme_uploads: Optional[list[UploadedDocument]] = None,
     marker_specs_uploads: Optional[list[UploadedDocument]] = None,
     question_paper_uploads: Optional[list[UploadedDocument]] = None,
     subject: str = "General",
     paper_title: str = "Class Assessment",
     max_marks: float = 100.0,
+    max_marks_auto: bool = False,
     model: str = "api",
     manual_feedback: str = "",
     report_language: str = "auto",
@@ -170,21 +174,19 @@ def run_batch_marking(
     save_history: bool = True,
     progress_callback: Optional[Callable[[str], None]] = None,
 ) -> BatchMarkingResult:
-    """Mark an entire class of student submissions against a shared mark scheme."""
+    """Mark an entire class of student submissions against a shared or autonomously synthesized mark scheme."""
     precision = coerce_precision_options(precision_options)
     groups = group_student_uploads(student_uploads)
     if not groups:
         raise RuntimeError("No readable student files were found in the batch upload.")
-    if not mark_scheme_uploads:
-        raise RuntimeError("At least one mark scheme file is required for batch marking.")
 
+    ms_uploads = list(mark_scheme_uploads or [])
+    qp_uploads = list(question_paper_uploads or [])
     emit_progress(progress_callback, "Extracting shared mark scheme, question paper, and specifications...")
-    shared_docs = extract_many([*mark_scheme_uploads, *(marker_specs_uploads or []), *(question_paper_uploads or [])])
+    shared_docs = extract_many([*ms_uploads, *(marker_specs_uploads or []), *qp_uploads])
     mark_scheme_doc = combine_documents(shared_docs, "mark_scheme", "Mark scheme")
     marker_specs_doc = combine_documents(shared_docs, "marker_specs", "Marker specifications")
     question_paper_doc = combine_documents(shared_docs, "question_paper", "Question paper")
-    if mark_scheme_doc is None:
-        raise RuntimeError("Could not extract the shared mark scheme.")
 
     if manual_feedback.strip():
         stored_rule_count = store_new_rules(
@@ -197,21 +199,61 @@ def run_batch_marking(
             extract_heuristics_from_text(teacher_text=marker_specs_doc.text, subject=subject, source="marker_specification")
         )
     heuristics = heuristics_store.read()
-    shared_rubric = enrich_rubric_for_precision(
-        parse_rubric(mark_scheme_doc.text, max_marks),
-        question_paper_text=question_paper_doc.text if question_paper_doc else "",
-        mark_scheme_text=mark_scheme_doc.text,
-        requested_max_marks=max_marks,
-        reference_graphics=getattr(mark_scheme_doc, "referenceGraphics", None) or None,
-    )
-    # Same OCR domain vocabulary + blank-question-paper templates as single-paper marking.
+
     shared_ocr_vocabulary = extract_domain_ocr_vocabulary(
-        mark_scheme_doc.text,
+        mark_scheme_doc.text if mark_scheme_doc else "",
         question_paper_doc.text if question_paper_doc else "",
         marker_specs_doc.text if marker_specs_doc else "",
         manual_feedback,
     )
-    qp_uploads = list(question_paper_uploads or [])
+
+    pre_extracted_scripts: dict[int, StudentScript] = {}
+    effective_max_marks = max_marks
+    mark_scheme_source = "uploaded"
+    total_marks_source = "mark_scheme"
+    synthesis_warnings: list[str] = []
+
+    if mark_scheme_doc is not None:
+        shared_rubric = enrich_rubric_for_precision(
+            parse_rubric(mark_scheme_doc.text, max_marks),
+            question_paper_text=question_paper_doc.text if question_paper_doc else "",
+            mark_scheme_text=mark_scheme_doc.text,
+            requested_max_marks=max_marks,
+            reference_graphics=getattr(mark_scheme_doc, "referenceGraphics", None) or None,
+        )
+    else:
+        # Synthesize one shared autonomous mark scheme before grading any student scripts.
+        first_student_files = groups[0][1]
+        first_script = extract_student_script(
+            first_student_files,
+            precision=precision,
+            question_paper_uploads=qp_uploads,
+            ocr_vocabulary=shared_ocr_vocabulary,
+        )
+        pre_extracted_scripts[1] = first_script
+        qp_spatial, qp_images = extract_question_paper_visual_context(qp_uploads, precision=precision)
+        has_qp_text = bool(question_paper_doc and question_paper_doc.text.strip())
+        emit_progress(progress_callback, "Synthesizing autonomous mark scheme & mark budget...")
+        synth = synthesize_autonomous_mark_scheme(
+            question_paper_doc=question_paper_doc,
+            student_documents=first_script.student_docs,
+            spatial_pages=qp_spatial if has_qp_text else (qp_spatial or first_script.spatial_pages),
+            page_images=qp_images if has_qp_text else (qp_images or first_script.page_images),
+            marker_specs_doc=marker_specs_doc,
+            manual_context=manual_feedback,
+            exam_board=precision.examBoard,
+            subject=subject,
+            paper_title=paper_title,
+            user_max_marks=max_marks,
+            user_max_marks_explicit=(not max_marks_auto),
+            model=model,
+        )
+        mark_scheme_doc = synth.mark_scheme_document
+        shared_rubric = synth.rubric
+        effective_max_marks = synth.resolved_max_marks
+        mark_scheme_source = synth.mark_scheme_source
+        total_marks_source = synth.total_marks_source
+        synthesis_warnings = list(synth.warnings)
 
     total_students = len(groups)
     # GRADEFORGE_BATCH_WORKERS (1-4) wins when set; otherwise Gemini runs serially (tight per-minute quotas) and
@@ -237,14 +279,14 @@ def run_batch_marking(
         student_id = f"student_{index:03d}"
         file_names = [f.file_name for f in files]
         try:
-            # Shared with run_marking_workflow so batch gets identical OCR, cover-page, crossed-out and
-            # template-alignment handling (previously a stale copy that OCR'd every script twice).
-            script = extract_student_script(
-                files,
-                precision=precision,
-                question_paper_uploads=qp_uploads,
-                ocr_vocabulary=shared_ocr_vocabulary,
-            )
+            script = pre_extracted_scripts.get(index)
+            if script is None:
+                script = extract_student_script(
+                    files,
+                    precision=precision,
+                    question_paper_uploads=qp_uploads,
+                    ocr_vocabulary=shared_ocr_vocabulary,
+                )
             result = grade_submission(
                 student_documents=script.student_docs,
                 mark_scheme_document=mark_scheme_doc,
@@ -253,7 +295,7 @@ def run_batch_marking(
                 student_page_images=script.page_images,
                 student_pages_meta=script.pages_meta,
                 precomputed_rubric=[item.model_copy(deep=True) for item in shared_rubric],
-                max_marks=max_marks,
+                max_marks=effective_max_marks,
                 expected_total_score=None,
                 subject=subject,
                 heuristics=heuristics,
@@ -264,6 +306,10 @@ def run_batch_marking(
                 progress_callback=None,
             )
             align_result_to_script(result, script, precision=precision, subject=subject)
+            result.audit["markSchemeSource"] = mark_scheme_source
+            result.audit["totalMarksSource"] = total_marks_source
+            if synthesis_warnings:
+                result.warnings.extend(synthesis_warnings)
             refresh_marking_confidence(result, report_language=report_language)
             pct = round((result.totalAwarded / result.maxMarks * 100.0) if result.maxMarks > 0 else 0.0, 1)
             band = grade_band_for_percentage(pct)

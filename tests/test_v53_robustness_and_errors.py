@@ -21,8 +21,11 @@ from gradeforge import api_config, server
 from gradeforge.api_providers import _decode_api_response, _short_json
 from gradeforge.db import delete_job_state
 from gradeforge.errors import GradeForgeError, build_error_payload, classify_exception, redact_secrets
+from gradeforge.extraction import UploadedDocument
+from gradeforge.image_io import encode_pil_png
 from gradeforge.logging_utils import log, read_log_tail
-from gradeforge.schemas import PrecisionOptions
+from gradeforge.schemas import PrecisionOptions, ScriptPageView
+from gradeforge.spatial_pages import extract_spatial_pages
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 
@@ -39,7 +42,7 @@ class _FakeResponse:
 
 class V53RobustnessAndErrorsTests(unittest.TestCase):
     def test_version_bumped_to_530(self) -> None:
-        self.assertEqual(gradeforge.__version__, "5.3.0")
+        self.assertEqual(gradeforge.__version__, "5.4.0")
 
     def test_redact_secrets_masks_tokens_and_preserves_plain_text(self) -> None:
         sk_msg = "key sk-abcdefghijklmnopqrstuv"
@@ -196,6 +199,43 @@ class V53RobustnessAndErrorsTests(unittest.TestCase):
         self.assertIn(".error-sheet-card", base_css)
         self.assertIn(".sf-exclamation-triangle", base_css)
         self.assertTrue((ROOT_DIR / "ui" / "assets" / "sf" / "exclamation-triangle.png").exists())
+
+    def test_dark_mode_scanned_paper_color_reversal_test_feature(self) -> None:
+        from PIL import Image
+
+        png_bytes = encode_pil_png(Image.new("RGB", (120, 160), (255, 255, 255)))
+        png_doc = UploadedDocument(
+            role="student_paper",
+            file_name="scan.png",
+            content_type="image/png",
+            data=png_bytes,
+        )
+        txt_doc = UploadedDocument(
+            role="student_paper",
+            file_name="typed.txt",
+            content_type="text/plain",
+            data=b"1(a) x = 4\n",
+        )
+        png_pages = extract_spatial_pages([png_doc])
+        txt_pages = extract_spatial_pages([txt_doc])
+        self.assertTrue(png_pages)
+        self.assertTrue(txt_pages)
+        self.assertTrue(bool(png_pages[0].get("isScanned")))
+        self.assertFalse(bool(txt_pages[0].get("isScanned")))
+
+        self.assertTrue(ScriptPageView(pageNumber=1, isScanned=True).isScanned)
+        self.assertFalse(ScriptPageView(pageNumber=1).isScanned)
+
+        wb_css = (ROOT_DIR / "ui" / "styles" / "workbench.css").read_text(encoding="utf-8")
+        wb_js = (ROOT_DIR / "ui" / "js" / "workbench_renderer.js").read_text(encoding="utf-8")
+        self.assertIn(".is-dark-scan-reversed", wb_css)
+        self.assertIn("hue-rotate(180deg)", wb_css)
+        self.assertIn('[data-theme="dark"] .script-page-card', wb_css)
+        self.assertNotIn("rgb(255 59 48", wb_css)
+        self.assertNotIn("rgb(255 149 0", wb_css)
+        self.assertNotIn("rgb(52 199 89", wb_css)
+        self.assertIn("isScannedScriptResult", wb_js)
+        self.assertIn("toggleDarkScanReverseBtn", wb_js)
 
 
 if __name__ == "__main__":

@@ -432,7 +432,7 @@ def _scan_and_merge_json_objects(text: str) -> Optional[dict[str, Any]]:
     if not objs:
         return None
 
-    for container_key in ("breakdown", "segments", "moderated"):
+    for container_key in ("breakdown", "questions", "segments", "moderated"):
         merged_items: list[Any] = []
         extra_meta: dict[str, Any] = {}
         for o in objs:
@@ -460,9 +460,9 @@ def _scan_and_merge_json_objects(text: str) -> Optional[dict[str, Any]]:
 
 
 def _salvage_truncated_json(text: str) -> Optional[dict[str, Any]]:
-    """Extract all completed top-level elements from a truncated breakdown/segments/moderated array."""
+    """Extract all completed top-level elements from a truncated breakdown/questions/segments/moderated array."""
     decoder = json.JSONDecoder()
-    for key in ("breakdown", "segments", "moderated"):
+    for key in ("breakdown", "questions", "segments", "moderated"):
         m_key = re.search(rf'"{key}"\s*:\s*\[', text)
         if not m_key:
             continue

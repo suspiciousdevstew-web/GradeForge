@@ -11,7 +11,7 @@
   }
 })();
 
-// GradeForge v5.3.0 — Classic Workbench State, Bilingual i18n, Theme & Dropzone Bindings
+// GradeForge v5.4.0 — Classic Workbench State, Bilingual i18n, Theme & Dropzone Bindings
 
     const state = {
       result: null,
@@ -105,7 +105,7 @@
         switchToDark: "Switch to Dark Mode", switchLangTitle: "Switch Language (中文 / EN)",
         tabMark: "Workbench", tabBatch: "Batch", tabHistory: "History", tabApi: "API & Engine", tabHeuristics: "Rules", tabFeedback: "Feedback", tabLogs: "System",
         workbenchUploadTitle: "Marking Details", hidePanelUp: "Hide ▴", requiredShort: "Required", optional: "Optional",
-        studentPaper: "Student Paper", studentPaperHint: "PDF, photos, or DOCX", markScheme: "Mark Scheme", markSchemeHint: "Official mark scheme or rubric",
+        studentPaper: "Student Paper", studentPaperHint: "PDF, photos, or DOCX", markScheme: "Mark Scheme", markSchemeHint: "Optional · AI derives rubric if omitted",
         readyShort: "Ready", studentName: "Student", paperTitle: "Assessment", paperTitlePlaceholder: "e.g. Edexcel P3", paperDetailsAria: "Paper Details",
         subject: "Subject", subjGeneral: "General", subjMath: "Mathematics", subjSciences: "Sciences", subjCS: "Computer Science",
         subjLang: "Languages", subjHumanities: "Humanities", subjArts: "Arts", allSubjects: "All Subjects",
@@ -117,7 +117,7 @@
         manualContext: "Additional Marking Instructions", manualNotesPlaceholder: "Optional examiner notes…",
         sampleScriptAria: "Sample script", runSampleShort: "Sample", downloadSampleZipTitle: "Download sample ZIP", startMarking: "Start Marking",
         paperOptionsSummary: "Paper Details & Options", advancedCalibrationSummary: "Reference Files & Calibration",
-        blankQuestionPaper: "Blank Question Paper", markerGuidelines: "Marker Guidelines", markerGuidelinesHint: "Standardization notes",
+        blankQuestionPaper: "Blank Question Paper", markerGuidelines: "Marker Guidelines", markerGuidelinesHint: "Optional · Edexcel / AP / CAIE guidance PDF",
         teacherRefScript: "Teacher Reference Script", optDoublePass: "Pass 2 Senior Moderator", optEcf: "Error Carried Forward (ECF)",
         optUnits: "Units & Significant Figures", engineOcrRulesSummary: "Engine & OCR Rules",
         reasoningEffortLabel: "Reasoning Effort", effortXhigh: "xhigh (Chief)", effortXhighShort: "xhigh", effortHigh: "high",
@@ -126,7 +126,7 @@
         optMultimodal: "Multimodal Page & Zone Vision", optContradictions: "Penalize Contradictions",
         optCommandWords: "Enforce Command Words", optOnDeviceOcr: "On-Device Text-Only OCR", preparingPaper: "Preparing paper…",
         batchPanelTitle: "Class Batch Marking", batchScriptsTitle: "Student Scripts / ZIP", batchScriptsHint: "PDFs, images, or class .zip",
-        batchSchemeHint: "Shared class mark scheme", runBatchBtn: "Run Batch Marking", batchOptionsSummary: "Batch Options & Guidelines",
+        batchSchemeHint: "Optional · AI derives shared rubric", runBatchBtn: "Run Batch Marking", batchOptionsSummary: "Batch Options & Guidelines",
         assessmentTitle: "Assessment Title", assessmentPlaceholder: "Class Assessment", workFormatLabel: "Work Format",
         markingEngineLabel: "Marking Engine", runningBatchStage: "Running batch…", historySearchPlaceholder: "Search student or paper…",
         refreshBtn: "Refresh", clearAllBtn: "Clear All", apiPanelTitle: "AI Provider & API Configuration", checkingBadge: "Checking…",
@@ -170,7 +170,7 @@
         apiConfiguredHint: "Engine ready · Hybrid Local Vision + Multimodal Cloud AI", apiMissingHint: "API key required for selected cloud provider",
         textOnlyVisionWarning: "Note: DeepSeek V4 Pro / Reasoner uses Hybrid Vision OCR + auxiliary VLM transcription for handwritten scans. Select DeepSeek V4.1 Flash or Kimi K3 for direct native multimodal image grading.",
         selectEngineToast: "Please select a marking engine.", removeFileAria: "Remove file", loading: "Loading…", backendOffline: "Offline",
-        requiredFiles: "Please attach both a Student Paper and a Mark Scheme.", teacherFilesRequired: "Attach a teacher-marked file.",
+        requiredFiles: "Please attach a Student Paper to begin marking.", teacherFilesRequired: "Attach a teacher-marked file.",
         uploading: "Uploading documents…", processing: "Marking paper…", completeStage: "Complete", resumingStage: "Resuming…",
         markingFailed: "Marking failed.", markingCompleteBgToast: "Marking complete — click Return to Paper to view results.",
         rulesSaved: "rule(s) saved.", ruleSaved: "Rule saved.", exportWord: "DOCX", exportPdf: "PDF", exportHtml: "HTML",
@@ -190,7 +190,7 @@
         hideHighlights: "Hide Highlights", showHighlights: "Show Highlights", markingLedgerTitle: "Question-by-Question Marking Ledger",
         flaggedOnlyFilter: "Flagged / Low-Confidence Only", tableColScanned: "Original scanned answers:",
         tableColExplanation: "The marking explanations:", noWrittenAnswer: "[No written answer detected]",
-        noFlaggedQuestions: "No flagged questions in this filter.", historySessionBadge: "History Session",
+        noFlaggedQuestions: "No flagged questions in this filter.", historySessionBadge: "History Session", aiMarkSchemeBadge: "AI Mark Scheme",
         backToActiveSession: "← Active Session", closeHistorySession: "Close History ×", lessUp: "Less ▴", moreDown: "More ▾",
         showUploadPane: "Upload / New Paper", hideUploadPane: "Hide Upload Form", closeShort: "Close ×",
         pageImageUnavailable: "Page image unavailable", activeSessionPrefix: "Active Session:", keptOpenBackground: "Kept open in background",
@@ -241,7 +241,7 @@
         switchToDark: "切换至深色模式", switchLangTitle: "切换语言 (中文 / EN)",
         tabMark: "阅卷工作台", tabBatch: "批量批改", tabHistory: "历史记录", tabApi: "API 与引擎", tabHeuristics: "规则记忆", tabFeedback: "校准反馈", tabLogs: "系统诊断",
         workbenchUploadTitle: "阅卷信息与输入", hidePanelUp: "收起 ▴", requiredShort: "必填", optional: "可选",
-        studentPaper: "学生答卷", studentPaperHint: "支持 PDF、照片或 DOCX", markScheme: "评分标准 (Mark Scheme)", markSchemeHint: "官方评分标准或自定义细则",
+        studentPaper: "学生答卷", studentPaperHint: "支持 PDF、照片或 DOCX", markScheme: "评分标准 (Mark Scheme)", markSchemeHint: "可选 · 未上传时 AI 将自动解题并推导评分标准",
         readyShort: "已就绪", studentName: "学生姓名", paperTitle: "试卷名称", paperTitlePlaceholder: "例如：Edexcel P3", paperDetailsAria: "试卷信息",
         subject: "学科", subjGeneral: "通用", subjMath: "数学", subjSciences: "理科综合", subjCS: "计算机科学",
         subjLang: "语言文学", subjHumanities: "人文社科", subjArts: "艺术设计", allSubjects: "全部学科",
@@ -253,7 +253,7 @@
         manualContext: "补充阅卷说明", manualNotesPlaceholder: "可选阅卷备注或给分偏好…",
         sampleScriptAria: "示例试卷", runSampleShort: "示例", downloadSampleZipTitle: "下载示例压缩包 ZIP", startMarking: "开始批改",
         paperOptionsSummary: "试卷信息与选项", advancedCalibrationSummary: "参考文件与评分校准",
-        blankQuestionPaper: "空白原卷", markerGuidelines: "阅卷细则", markerGuidelinesHint: "统一给分说明",
+        blankQuestionPaper: "空白原卷", markerGuidelines: "阅卷细则", markerGuidelinesHint: "可选 · 可上传 Edexcel / AP / CAIE 官方阅卷指南 PDF",
         teacherRefScript: "教师标准样卷", optDoublePass: "二审高级复核 (Pass 2)", optEcf: "允许连带给分 (ECF)",
         optUnits: "单位与有效数字检查", engineOcrRulesSummary: "引擎与 OCR 规则",
         reasoningEffortLabel: "推理深度", effortXhigh: "极高 (首席阅卷)", effortXhighShort: "极高", effortHigh: "高",
@@ -262,7 +262,7 @@
         optMultimodal: "多模态页面与分区域视觉理解", optContradictions: "矛盾作答扣分机制",
         optCommandWords: "严格校验指令词 (Command Words)", optOnDeviceOcr: "仅使用本地纯文本 OCR", preparingPaper: "正在准备试卷…",
         batchPanelTitle: "班级批量批改", batchScriptsTitle: "学生答卷 / ZIP", batchScriptsHint: "支持多份 PDF、照片或班级 ZIP",
-        batchSchemeHint: "班级共用评分标准", runBatchBtn: "开始批量批改", batchOptionsSummary: "批量选项与阅卷细则",
+        batchSchemeHint: "可选 · 未上传时 AI 将自动生成统一评分标准", runBatchBtn: "开始批量批改", batchOptionsSummary: "批量选项与阅卷细则",
         assessmentTitle: "测试 / 作业名称", assessmentPlaceholder: "班级测验", workFormatLabel: "作答格式",
         markingEngineLabel: "阅卷引擎", runningBatchStage: "正在批量批改…", historySearchPlaceholder: "搜索学生姓名或试卷…",
         refreshBtn: "刷新", clearAllBtn: "清空全部", apiPanelTitle: "AI 服务商与 API 配置", checkingBadge: "检测中…",
@@ -306,7 +306,7 @@
         apiConfiguredHint: "引擎就绪 · 本地混合视觉 + 多模态云端阅卷", apiMissingHint: "当前云端模型需配置 API 密钥",
         textOnlyVisionWarning: "提示：DeepSeek V4 Pro / Reasoner 使用本地视觉 OCR + 辅助模型转录手写扫描件；若需原生端到端多模态识图阅卷，请选择 DeepSeek 4.1 Flash 或 Kimi K3。",
         selectEngineToast: "请先选择阅卷引擎。", removeFileAria: "移除文件", loading: "加载中…", backendOffline: "后端离线",
-        requiredFiles: "请同时上传学生答卷和评分标准。", teacherFilesRequired: "请上传教师批改样卷。",
+        requiredFiles: "请先上传学生答卷以开始批改。", teacherFilesRequired: "请上传教师批改样卷。",
         uploading: "正在上传文件…", processing: "正在高精度阅卷…", completeStage: "批改完成", resumingStage: "正在恢复任务…",
         markingFailed: "批改失败。", markingCompleteBgToast: "批改已完成 — 点击「返回当前试卷」查看结果。",
         rulesSaved: "条规则已保存。", ruleSaved: "规则已保存。", exportWord: "DOCX", exportPdf: "PDF", exportHtml: "HTML",
@@ -325,7 +325,7 @@
         hideHighlights: "隐藏标注", showHighlights: "显示标注", markingLedgerTitle: "逐题评分明细表",
         flaggedOnlyFilter: "仅显示存疑 / 低置信度题目", tableColScanned: "识别的学生作答：",
         tableColExplanation: "评分说明与采分点解析：", noWrittenAnswer: "[未检测到手写作答]",
-        noFlaggedQuestions: "当前筛选条件下没有存疑题目。", historySessionBadge: "历史记录回看",
+        noFlaggedQuestions: "当前筛选条件下没有存疑题目。", historySessionBadge: "历史记录回看", aiMarkSchemeBadge: "AI 自动推导评分标准",
         backToActiveSession: "← 返回当前会话", closeHistorySession: "关闭历史回看 ×", lessUp: "收起 ▴", moreDown: "展开 ▾",
         showUploadPane: "上传 / 新建批改", hideUploadPane: "收起上传栏", closeShort: "关闭 ×",
         pageImageUnavailable: "页面图像暂不可用", activeSessionPrefix: "当前会话：", keptOpenBackground: "已在后台保留结果",
@@ -1098,12 +1098,12 @@
 
     const FILE_MAPPINGS = [
       ["studentPaper", "studentPaperList", "tileStudentPaper", "studentPaperBadge", true],
-      ["markScheme", "markSchemeList", "tileMarkScheme", "markSchemeBadge", true],
+      ["markScheme", "markSchemeList", "tileMarkScheme", "markSchemeBadge", false],
       ["questionPaper", "questionPaperList", null, "questionPaperBadge", false],
       ["markerSpecs", "markerSpecsList", null, "markerSpecsBadge", false],
       ["teacherPaperForMarking", "teacherPaperForMarkingList", null, "teacherPaperForMarkingBadge", false],
       ["batchStudentPapers", "batchStudentPapersList", "tileBatchStudents", "batchStudentPapersBadge", true],
-      ["batchMarkScheme", "batchMarkSchemeList", "tileBatchScheme", "batchMarkSchemeBadge", true],
+      ["batchMarkScheme", "batchMarkSchemeList", "tileBatchScheme", "batchMarkSchemeBadge", false],
       ["batchMarkerSpecs", "batchMarkerSpecsList", null, "batchMarkerSpecsBadge", false],
       ["teacherPaper", "teacherPaperList", null, "teacherPaperBadge", true]
     ];
@@ -1168,7 +1168,7 @@
         if (badge) {
           badge.textContent = count > 0
             ? (state.language === "zh" ? `${count} 个文件` : `${count} file${count > 1 ? "s" : ""}`)
-            : t(isReq ? "requiredShort" : "optional");
+            : ((inputId === "markScheme" || inputId === "batchMarkScheme") ? (state.language === "zh" ? "可选 · AI 自动" : "Optional · AI Auto") : t(isReq ? "requiredShort" : "optional"));
         }
       });
     }

@@ -17,7 +17,7 @@ from .rubric import parse_rubric
 from .schemas import AtomicMarkPoint, RubricItem
 from .storage import SqliteListStore
 
-COMPILER_SCHEMA_VERSION = "5.3.0"
+COMPILER_SCHEMA_VERSION = "5.4.0"
 _CACHE_MAX_ENTRIES = 64
 _MEMORY_CACHE: OrderedDict[str, tuple[list[RubricItem], float, dict[str, Any]]] = OrderedDict()
 _CACHE_LOCK = RLock()

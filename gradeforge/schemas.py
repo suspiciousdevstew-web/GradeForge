@@ -81,6 +81,7 @@ class ScriptPageView(BaseModel):
     imageUrl: str = ""
     isCoverPage: bool = False
     isBlankContinuation: bool = False
+    isScanned: bool = False
 
 
 class PointDecision(BaseModel):

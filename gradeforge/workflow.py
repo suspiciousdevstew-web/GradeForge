@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Optional
 
 from .ai import grade_submission
+from .auto_scheme import synthesize_autonomous_mark_scheme
 from .config import PAGE_ASSETS_DIR
 from .extraction import (
     IMAGE_EXTENSIONS,
@@ -221,6 +222,25 @@ def refresh_marking_confidence(result: MarkingResult, *, report_language: str) -
     result.needsReview = bool(refreshed["definitelyNeedsHumanRevision"])
 
 
+def extract_question_paper_visual_context(
+    qp_uploads: list[UploadedDocument],
+    *,
+    precision: PrecisionOptions,
+) -> tuple[list[dict[str, Any]], list[bytes]]:
+    """Extract spatial layout and page images for visual question paper uploads."""
+    if qp_uploads and any(_is_visual_student_upload(u) for u in qp_uploads):
+        try:
+            pages = extract_spatial_pages(qp_uploads)
+            images: list[bytes] = []
+            if precision.multimodalPageGrading and pages:
+                pages_meta = build_multimodal_pages_meta(pages)
+                images = [bytes(m["pngBytes"]) for m in pages_meta if m.get("pngBytes")]
+            return pages, images
+        except Exception:
+            return [], []
+    return [], []
+
+
 def run_marking_workflow(
     *,
     uploads: list[UploadedDocument],
@@ -228,6 +248,7 @@ def run_marking_workflow(
     student_name: str = "Student",
     paper_title: str = "Assessment",
     max_marks: float = 100.0,
+    max_marks_auto: bool = False,
     expected_total_score: Optional[float] = None,
     model: str = "api",
     manual_feedback: str = "",
@@ -245,22 +266,55 @@ def run_marking_workflow(
     mark_scheme_doc = combine_documents(non_student_docs, "mark_scheme", "Mark scheme")
     marker_specs_doc = combine_documents(non_student_docs, "marker_specs", "Marker specifications")
     question_paper_doc = combine_documents(non_student_docs, "question_paper", "Question paper")
-    if not raw_student_uploads or not mark_scheme_doc:
-        raise RuntimeError("Student paper and mark scheme are required.")
+    if not raw_student_uploads:
+        raise RuntimeError("At least one student paper is required.")
 
+    qp_uploads = [u for u in non_student_uploads if u.role == "question_paper"]
     emit_progress(progress_callback, "Extracting student script & on-device word coordinates...")
     script = extract_student_script(
         raw_student_uploads,
         precision=precision,
-        question_paper_uploads=[u for u in non_student_uploads if u.role == "question_paper"],
+        question_paper_uploads=qp_uploads,
         ocr_vocabulary=extract_domain_ocr_vocabulary(
-            mark_scheme_doc.text,
+            mark_scheme_doc.text if mark_scheme_doc else "",
             question_paper_doc.text if question_paper_doc else "",
             marker_specs_doc.text if marker_specs_doc else "",
             manual_feedback,
         ),
     )
     student_docs = script.student_docs
+    precomputed_rubric = None
+    effective_max_marks = max_marks
+    mark_scheme_source = "uploaded"
+    total_marks_source = "mark_scheme"
+    synthesis_warnings: list[str] = []
+
+    if not mark_scheme_doc:
+        emit_progress(progress_callback, "Synthesizing autonomous mark scheme & mark budget...")
+        qp_spatial, qp_images = extract_question_paper_visual_context(qp_uploads, precision=precision)
+        has_qp_text = bool(question_paper_doc and question_paper_doc.text.strip())
+        synth = synthesize_autonomous_mark_scheme(
+            question_paper_doc=question_paper_doc,
+            student_documents=student_docs,
+            spatial_pages=qp_spatial if has_qp_text else (qp_spatial or script.spatial_pages),
+            page_images=qp_images if has_qp_text else (qp_images or script.page_images),
+            marker_specs_doc=marker_specs_doc,
+            manual_context=manual_feedback,
+            exam_board=precision.examBoard,
+            subject=subject,
+            paper_title=paper_title,
+            user_max_marks=max_marks,
+            user_max_marks_explicit=(not max_marks_auto),
+            model=model,
+        )
+        mark_scheme_doc = synth.mark_scheme_document
+        precomputed_rubric = synth.rubric
+        effective_max_marks = synth.resolved_max_marks
+        mark_scheme_source = synth.mark_scheme_source
+        total_marks_source = synth.total_marks_source
+        synthesis_warnings = list(synth.warnings)
+        non_student_docs = [mark_scheme_doc, *non_student_docs]
+
     docs = student_docs + non_student_docs
 
     emit_progress(progress_callback, "Retrieving and saving RAG marking rules.")
@@ -297,7 +351,8 @@ def run_marking_workflow(
         question_paper_document=question_paper_doc,
         student_page_images=script.page_images,
         student_pages_meta=script.pages_meta,
-        max_marks=max_marks,
+        precomputed_rubric=precomputed_rubric,
+        max_marks=effective_max_marks,
         expected_total_score=expected_total_score,
         subject=subject,
         heuristics=heuristics_store.read(),
@@ -312,6 +367,10 @@ def run_marking_workflow(
     if teacher_uploads:
         result.extractedDocuments.extend(doc for doc in docs if doc.role == "teacher_marked_paper")
     result.audit["storedRagRuleCount"] = stored_count
+    result.audit["markSchemeSource"] = mark_scheme_source
+    result.audit["totalMarksSource"] = total_marks_source
+    if synthesis_warnings:
+        result.warnings.extend(synthesis_warnings)
     if teacher_warnings:
         result.warnings.extend(teacher_warnings)
     if stored_count:

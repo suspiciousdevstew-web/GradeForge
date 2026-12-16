@@ -338,6 +338,7 @@ def align_breakdown_to_spatial_pages(
             imageUrl=str(p.get("imageUrl") or ""),
             isCoverPage=bool(p.get("isCoverPage")),
             isBlankContinuation=bool(p.get("isBlankContinuation")),
+            isScanned=bool(p.get("isScanned", False)),
         )
         for p in spatial_pages
     ]

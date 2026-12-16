@@ -708,6 +708,8 @@ def extract_spatial_pages(
                     continue
                 with fitz.open(stream=upload.data, filetype="pdf") as pdf:
                     is_student_role = (upload.role == "student_paper")
+                    pdf_raw_start = len(raw_pages)
+                    pdf_has_scanned_signal = False
                     doc_is_official_booklet = bool(
                         is_student_role
                         and len(pdf) >= 2
@@ -808,6 +810,15 @@ def extract_spatial_pages(
                             needs_ocr = False
                             has_overlay = False
                             has_graphics = False
+
+                        if (
+                            has_full_page_scan_img
+                            or has_overlay
+                            or bool(freehand_boxes)
+                            or needs_ocr
+                            or not is_born_digital_booklet
+                        ):
+                            pdf_has_scanned_signal = True
 
                         # v4.4.1 Smooth-CPU Dual-Plane PDF Extraction: preserve 100% of native printed stem lines
                         # and run ROI-cropped student-ink OCR strictly on clustered `body_freehand` bands!
@@ -959,6 +970,8 @@ def extract_spatial_pages(
                             if strike_rects:
                                 pg_dict["crossedOutBoxes"] = list(strike_rects)
                             raw_pages.append(pg_dict)
+                    for rp_entry in raw_pages[pdf_raw_start:]:
+                        rp_entry["isScanned"] = pdf_has_scanned_signal
             elif suffix in IMAGE_EXTENSIONS or ctype.startswith("image/"):
                 with Image.open(io.BytesIO(upload.data)) as im:
                     ocr_pages = _orient_and_extract_ocr_pages(
@@ -991,6 +1004,7 @@ def extract_spatial_pages(
                                 not meta_flags["isCoverPage"]
                                 and not meta_flags["isBlankContinuation"]
                             ),
+                            "isScanned": True,
                             **meta_flags,
                         }
                     )

@@ -593,9 +593,9 @@
         svg.setAttribute("viewBox", `0 0 ${stageW} ${totalH}`);
         const shouldTraceEnter = svg.childElementCount === 0;
         const strokeMap = {
-          green: "var(--conn-green, rgb(52 199 89 / 0.54))",
-          yellow: "var(--conn-yellow, rgb(255 149 0 / 0.56))",
-          red: "var(--conn-red, rgb(255 59 48 / 0.50))"
+          green: "var(--conn-green, rgb(120 120 128 / 0.30))",
+          yellow: "var(--conn-yellow, rgb(120 120 128 / 0.24))",
+          red: "var(--conn-red, rgb(120 120 128 / 0.18))"
         };
         const paths = placed.map((it, itIdx) => {
           const qKey = it.card.dataset.qKey || "";
@@ -608,7 +608,7 @@
           const midX = Math.round((x1 + x2) * 0.5);
           const stroke = isFocused ? "var(--apple-blue)" : (strokeMap[stColor] || "rgb(142 142 147 / 0.42)");
           const sw = isFocused ? "2.0" : "1.25";
-          const dash = stColor === "red" && !isFocused ? ' stroke-dasharray="3 2.5"' : "";
+          const dash = "";
           const pCls = `spatial-conn-path${isFocused ? " is-focused" : ""}${shouldTraceEnter && !isFocused ? " is-entering" : ""}`;
           return `<path class="${pCls}" pathLength="100" data-conn-q="${escapeHtml(qKey)}" d="M ${x1} ${y1} C ${midX} ${y1}, ${midX} ${y2}, ${x2} ${y2}" fill="none" stroke="${stroke}" stroke-width="${sw}"${dash}/>` +
                  `<circle class="spatial-conn-dot" data-conn-q="${escapeHtml(qKey)}" cx="${x1}" cy="${y1}" r="${isFocused ? 3.5 : 2.5}" fill="${stroke}"/>`;

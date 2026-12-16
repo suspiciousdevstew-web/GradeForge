@@ -1,4 +1,4 @@
-/* GradeForge v5.3.0 — Authentic Apple HIG & STiXzoOR/applecn Design System */
+/* GradeForge v5.4.0 — Authentic Apple HIG & STiXzoOR/applecn Design System */
 
 [hidden] { display: none !important; }
 
@@ -84,21 +84,21 @@
   --elevation-dialog: 0 22px 54px rgb(0 0 0 / 0.18), 0 0 0 0.5px rgb(0 0 0 / 0.08);
   --focus-ring: 0 0 0 3.5px color-mix(in srgb, var(--system-blue) 26%, transparent);
 
-  --q-green-bg: rgb(52 199 89 / 0.10);
-  --q-green-border: #34c759;
-  --q-green-strong: #248a3d;
-  --q-green-text: #1e7e34;
-  --q-green-pill: rgb(52 199 89 / 0.15);
-  --q-yellow-bg: rgb(255 149 0 / 0.11);
-  --q-yellow-border: #ff9500;
-  --q-yellow-strong: #c96e00;
-  --q-yellow-text: #b25e00;
-  --q-yellow-pill: rgb(255 149 0 / 0.16);
-  --q-red-bg: rgb(255 59 48 / 0.09);
-  --q-red-border: #ff3b30;
-  --q-red-strong: #d70015;
-  --q-red-text: #c41c13;
-  --q-red-pill: rgb(255 59 48 / 0.14);
+  --q-green-bg: color-mix(in srgb, var(--system-blue) 9%, transparent);
+  --q-green-border: var(--apple-blue);
+  --q-green-strong: var(--apple-blue);
+  --q-green-text: color-mix(in srgb, var(--apple-blue) 88%, var(--label));
+  --q-green-pill: color-mix(in srgb, var(--system-blue) 13%, transparent);
+  --q-yellow-bg: color-mix(in srgb, var(--system-blue) 5%, var(--fill-4));
+  --q-yellow-border: color-mix(in srgb, var(--apple-blue) 52%, var(--line-strong));
+  --q-yellow-strong: color-mix(in srgb, var(--apple-blue) 62%, var(--label-2));
+  --q-yellow-text: var(--ink-2);
+  --q-yellow-pill: var(--fill-3);
+  --q-red-bg: var(--fill-4);
+  --q-red-border: var(--line-strong);
+  --q-red-strong: var(--label-2);
+  --q-red-text: var(--label-2);
+  --q-red-pill: var(--fill-4);
 
   /* Measured Apple Motion Timing & Critically-Damped Spring Curves (applecn + HIG) */
   --duration-press: 100ms;
@@ -141,9 +141,9 @@
   --elevation-glass: 0 0 0 0.5px rgb(255 255 255 / 0.08), 0 10px 28px rgb(0 0 0 / 0.34);
   --elevation-dialog: 0 24px 60px rgb(0 0 0 / 0.60), 0 0 0 0.5px rgb(255 255 255 / 0.08);
   --focus-ring: 0 0 0 3.5px color-mix(in srgb, var(--system-blue) 34%, transparent);
-  --q-green-bg: rgb(48 209 88 / 0.14); --q-green-border: #30d158; --q-green-strong: #30d158; --q-green-text: #4ae371; --q-green-pill: rgb(48 209 88 / 0.20);
-  --q-yellow-bg: rgb(255 159 10 / 0.15); --q-yellow-border: #ff9f0a; --q-yellow-strong: #ff9f0a; --q-yellow-text: #ffb340; --q-yellow-pill: rgb(255 159 10 / 0.22);
-  --q-red-bg: rgb(255 69 58 / 0.14); --q-red-border: #ff453a; --q-red-strong: #ff453a; --q-red-text: #ff6961; --q-red-pill: rgb(255 69 58 / 0.20);
+  --q-green-bg: color-mix(in srgb, var(--system-blue) 14%, transparent); --q-green-border: var(--apple-blue); --q-green-strong: var(--apple-blue); --q-green-text: color-mix(in srgb, var(--apple-blue) 82%, #ffffff); --q-green-pill: color-mix(in srgb, var(--system-blue) 20%, transparent);
+  --q-yellow-bg: color-mix(in srgb, var(--system-blue) 7%, var(--fill-4)); --q-yellow-border: color-mix(in srgb, var(--apple-blue) 55%, var(--line-strong)); --q-yellow-strong: color-mix(in srgb, var(--apple-blue) 65%, var(--label-2)); --q-yellow-text: var(--ink-2); --q-yellow-pill: var(--fill-3);
+  --q-red-bg: var(--fill-4); --q-red-border: var(--line-strong); --q-red-strong: var(--label-2); --q-red-text: var(--label-2); --q-red-pill: var(--fill-4);
 }
 
 * { box-sizing: border-box; }
@@ -1008,11 +1008,11 @@ details.adv-details.is-open > summary::after { transform: rotate(90deg); }
   font-weight: 600;
   box-shadow: none;
 }
-.q-pill-dot { width: 5px; height: 5px; border-radius: 999px; flex: 0 0 auto; opacity: 0.55; }
-.q-pill:hover .q-pill-dot, .q-pill.active .q-pill-dot { opacity: 0.88; }
-.q-pill-dot.st-green { background: var(--q-green-border); }
-.q-pill-dot.st-yellow { background: var(--q-yellow-border); }
-.q-pill-dot.st-red { background: var(--q-red-border); }
+.q-pill-dot { width: 6px; height: 6px; border-radius: 999px; flex: 0 0 auto; opacity: 0.78; }
+.q-pill:hover .q-pill-dot, .q-pill.active .q-pill-dot { opacity: 1; }
+.q-pill-dot.st-green { background: var(--apple-blue); }
+.q-pill-dot.st-yellow { background: transparent; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--apple-blue) 75%, var(--label-2)); }
+.q-pill-dot.st-red { background: var(--label-3); opacity: 0.65; }
 .q-pill-score { font-size: calc(10px * var(--ui-scale, 1)); font-weight: 400; opacity: 0.68; }
 .q-pill.active .q-pill-score { opacity: 0.90; font-weight: 500; }
 

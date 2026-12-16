@@ -399,7 +399,7 @@ def stop_local_models_endpoint() -> dict[str, Any]:
 @app.post("/api/mark-paper")
 async def mark_paper(
     studentPaper: list[UploadFile] = File(...),
-    markScheme: list[UploadFile] = File(...),
+    markScheme: Optional[list[UploadFile]] = File(default=None),
     questionPaper: Optional[list[UploadFile]] = File(default=None),
     teacherPaper: Optional[list[UploadFile]] = File(default=None),
     teacherPaperForMarking: Optional[list[UploadFile]] = File(default=None),
@@ -407,24 +407,24 @@ async def mark_paper(
     subject: str = Form("General"),
     studentName: str = Form("Student"),
     paperTitle: str = Form("Assessment"),
-    maxMarks: str | float = Form("100.0"),
+    maxMarks: str | float = Form("auto"),
     expectedTotalScore: str = Form(""),
     model: str = Form("api"),
     reportLanguage: str = Form("auto"),
     manualFeedback: str = Form(""),
     precisionOptions: str = Form(""),
 ) -> dict[str, str]:
-    parsed_max_marks = _parse_max_marks(maxMarks)
+    parsed_max_marks, max_marks_auto = _parse_max_marks_and_auto(maxMarks)
     student_uploads = await _read_uploads(studentPaper, "student_paper")
     mark_scheme_uploads = await _read_uploads(markScheme, "mark_scheme")
     question_paper_uploads = await _read_uploads(questionPaper, "question_paper")
-    merged_teacher_files = [*(teacherPaper or []), *(teacherPaperForMarking or [])] or None
+    tp_a = teacherPaper if isinstance(teacherPaper, list) else []
+    tp_b = teacherPaperForMarking if isinstance(teacherPaperForMarking, list) else []
+    merged_teacher_files = [*tp_a, *tp_b] or None
     teacher_uploads = await _read_uploads(merged_teacher_files, "teacher_marked_paper")
     marker_spec_uploads = await _read_uploads(markerSpecs, "marker_specs")
     if not student_uploads:
         raise HTTPException(status_code=400, detail="Upload at least one student paper.")
-    if not mark_scheme_uploads:
-        raise HTTPException(status_code=400, detail="Upload at least one mark scheme file.")
 
     uploads = [*student_uploads, *mark_scheme_uploads, *question_paper_uploads, *marker_spec_uploads]
     precision = _parse_precision_json(precisionOptions)
@@ -456,6 +456,7 @@ async def mark_paper(
             manualFeedback,
             reportLanguage,
             precision,
+            max_marks_auto,
         )
     except RuntimeError as exc:
         _mark_job_failed(job_id, build_error_payload(exc))
@@ -485,7 +486,7 @@ def mark_status(job_id: str) -> dict[str, Any]:
 @app.post("/api/mark-paper-sync")
 async def mark_paper_sync(
     studentPaper: list[UploadFile] = File(...),
-    markScheme: list[UploadFile] = File(...),
+    markScheme: Optional[list[UploadFile]] = File(default=None),
     questionPaper: Optional[list[UploadFile]] = File(default=None),
     teacherPaper: Optional[list[UploadFile]] = File(default=None),
     teacherPaperForMarking: Optional[list[UploadFile]] = File(default=None),
@@ -493,24 +494,24 @@ async def mark_paper_sync(
     subject: str = Form("General"),
     studentName: str = Form("Student"),
     paperTitle: str = Form("Assessment"),
-    maxMarks: str | float = Form("100.0"),
+    maxMarks: str | float = Form("auto"),
     expectedTotalScore: str = Form(""),
     model: str = Form("api"),
     reportLanguage: str = Form("auto"),
     manualFeedback: str = Form(""),
     precisionOptions: str = Form(""),
 ) -> dict[str, Any]:
-    parsed_max_marks = _parse_max_marks(maxMarks)
+    parsed_max_marks, max_marks_auto = _parse_max_marks_and_auto(maxMarks)
     student_uploads = await _read_uploads(studentPaper, "student_paper")
     mark_scheme_uploads = await _read_uploads(markScheme, "mark_scheme")
     question_paper_uploads = await _read_uploads(questionPaper, "question_paper")
-    merged_teacher_files = [*(teacherPaper or []), *(teacherPaperForMarking or [])] or None
+    tp_a = teacherPaper if isinstance(teacherPaper, list) else []
+    tp_b = teacherPaperForMarking if isinstance(teacherPaperForMarking, list) else []
+    merged_teacher_files = [*tp_a, *tp_b] or None
     teacher_uploads = await _read_uploads(merged_teacher_files, "teacher_marked_paper")
     marker_spec_uploads = await _read_uploads(markerSpecs, "marker_specs")
     if not student_uploads:
         raise HTTPException(status_code=400, detail="Upload at least one student paper.")
-    if not mark_scheme_uploads:
-        raise HTTPException(status_code=400, detail="Upload at least one mark scheme file.")
     uploads = [*student_uploads, *mark_scheme_uploads, *question_paper_uploads, *marker_spec_uploads]
     precision = _parse_precision_json(precisionOptions)
     try:
@@ -526,6 +527,7 @@ async def mark_paper_sync(
             teacher_uploads=teacher_uploads,
             student_name=studentName,
             paper_title=paperTitle,
+            max_marks_auto=max_marks_auto,
         )
     except (RuntimeError, ValueError) as exc:
         raise HTTPException(status_code=400, detail=redact_secrets(format_exception_message(exc))) from exc
@@ -883,26 +885,24 @@ def export_report_pdf(body: dict[str, Any] = Body(...)) -> Response:
 @app.post("/api/batch-mark")
 async def batch_mark(
     studentPapers: list[UploadFile] = File(...),
-    markScheme: list[UploadFile] = File(...),
+    markScheme: Optional[list[UploadFile]] = File(default=None),
     questionPaper: Optional[list[UploadFile]] = File(default=None),
     markerSpecs: Optional[list[UploadFile]] = File(default=None),
     subject: str = Form("General"),
     paperTitle: str = Form("Class Assessment"),
-    maxMarks: str | float = Form("100.0"),
+    maxMarks: str | float = Form("auto"),
     model: str = Form("api"),
     reportLanguage: str = Form("auto"),
     manualFeedback: str = Form(""),
     precisionOptions: str = Form(""),
 ) -> dict[str, str]:
-    parsed_max_marks = _parse_max_marks(maxMarks)
+    parsed_max_marks, max_marks_auto = _parse_max_marks_and_auto(maxMarks)
     student_uploads = await _read_uploads(studentPapers, "student_paper")
     mark_scheme_uploads = await _read_uploads(markScheme, "mark_scheme")
     question_paper_uploads = await _read_uploads(questionPaper, "question_paper")
     marker_spec_uploads = await _read_uploads(markerSpecs, "marker_specs")
     if not student_uploads:
         raise HTTPException(status_code=400, detail="Upload student files or a class ZIP archive.")
-    if not mark_scheme_uploads:
-        raise HTTPException(status_code=400, detail="Upload at least one mark scheme file.")
 
     precision = _parse_precision_json(precisionOptions)
     job_id = new_id("batchjob")
@@ -922,6 +922,7 @@ async def batch_mark(
             manualFeedback,
             reportLanguage,
             precision,
+            max_marks_auto,
         )
     except RuntimeError as exc:
         _mark_job_failed(job_id, build_error_payload(exc))
@@ -932,26 +933,24 @@ async def batch_mark(
 @app.post("/api/batch-mark-sync")
 async def batch_mark_sync(
     studentPapers: list[UploadFile] = File(...),
-    markScheme: list[UploadFile] = File(...),
+    markScheme: Optional[list[UploadFile]] = File(default=None),
     questionPaper: Optional[list[UploadFile]] = File(default=None),
     markerSpecs: Optional[list[UploadFile]] = File(default=None),
     subject: str = Form("General"),
     paperTitle: str = Form("Class Assessment"),
-    maxMarks: str | float = Form("100.0"),
+    maxMarks: str | float = Form("auto"),
     model: str = Form("api"),
     reportLanguage: str = Form("auto"),
     manualFeedback: str = Form(""),
     precisionOptions: str = Form(""),
 ) -> dict[str, Any]:
-    parsed_max_marks = _parse_max_marks(maxMarks)
+    parsed_max_marks, max_marks_auto = _parse_max_marks_and_auto(maxMarks)
     student_uploads = await _read_uploads(studentPapers, "student_paper")
     mark_scheme_uploads = await _read_uploads(markScheme, "mark_scheme")
     question_paper_uploads = await _read_uploads(questionPaper, "question_paper")
     marker_spec_uploads = await _read_uploads(markerSpecs, "marker_specs")
     if not student_uploads:
         raise HTTPException(status_code=400, detail="Upload student files or a class ZIP archive.")
-    if not mark_scheme_uploads:
-        raise HTTPException(status_code=400, detail="Upload at least one mark scheme file.")
     precision = _parse_precision_json(precisionOptions)
     try:
         batch_result = run_batch_marking(
@@ -962,6 +961,7 @@ async def batch_mark_sync(
             subject=subject,
             paper_title=paperTitle,
             max_marks=parsed_max_marks,
+            max_marks_auto=max_marks_auto,
             model=model,
             manual_feedback=manualFeedback,
             report_language=reportLanguage,
@@ -1181,8 +1181,10 @@ async def _read_upload(file: UploadFile, role: str) -> UploadedDocument:
 
 
 async def _read_uploads(files: Optional[list[UploadFile]], role: str) -> list[UploadedDocument]:
+    if not isinstance(files, list):
+        return []
     uploads: list[UploadedDocument] = []
-    for file in files or []:
+    for file in files:
         if file is None or not file.filename:
             continue
         uploads.append(await _read_upload(file, role))
@@ -1207,6 +1209,8 @@ def _infer_stage_progress(stage: str, prev_progress: int = 0) -> int:
         inferred = 14
     elif "rendering scanned pages" in s or "word coordinates" in s:
         inferred = 25
+    elif "synthesizing autonomous mark scheme" in s:
+        inferred = 30
     elif "rag marking rules" in s or "retrieving" in s:
         inferred = 33
     elif "running chatgpt" in s or "high-precision marking" in s:
@@ -1268,6 +1272,7 @@ def _run_marking_job(
     manual_feedback: str,
     report_language: str,
     precision_options: PrecisionOptions,
+    max_marks_auto: bool = False,
 ) -> None:
     try:
         _set_job(job_id, status="processing", progress=10, stage="Extracting text & decomposing rubric into atomic mark points...")
@@ -1284,6 +1289,7 @@ def _run_marking_job(
             student_name=student_name,
             paper_title=paper_title,
             progress_callback=_safe_progress(job_id),
+            max_marks_auto=max_marks_auto,
         )
         _set_job(job_id, status="completed", progress=100, stage="Completed.", result=_model_to_dict(result))
         log(f"Marking job {job_id} completed with {result.totalAwarded:g}/{result.maxMarks:g} using {result.engine}.")
@@ -1310,10 +1316,12 @@ def _run_marking(
     student_name: str = "Student",
     paper_title: str = "Assessment",
     progress_callback: Optional[Any] = None,
+    max_marks_auto: bool = False,
 ):
     output = run_marking_workflow(
         uploads=uploads,
         max_marks=max_marks,
+        max_marks_auto=max_marks_auto,
         expected_total_score=expected_total_score,
         subject=subject,
         student_name=student_name,
@@ -1341,6 +1349,7 @@ def _run_batch_job(
     manual_feedback: str,
     report_language: str,
     precision_options: PrecisionOptions,
+    max_marks_auto: bool = False,
 ) -> None:
     try:
         _set_job(job_id, status="processing", progress=8, paperTitle=paper_title, subject=subject, stage="Starting class batch marking...")
@@ -1352,6 +1361,7 @@ def _run_batch_job(
             subject=subject,
             paper_title=paper_title,
             max_marks=max_marks,
+            max_marks_auto=max_marks_auto,
             model=model,
             manual_feedback=manual_feedback,
             report_language=report_language,
@@ -1412,22 +1422,28 @@ def _parse_precision_json(raw: str) -> PrecisionOptions:
     return PrecisionOptions()
 
 
-def _parse_max_marks(value: Any) -> float:
+def _parse_max_marks_and_auto(value: Any) -> tuple[float, bool]:
     if value is None:
-        return 100.0
+        return 100.0, True
     if isinstance(value, (int, float)):
         numeric = float(value)
+        auto_flag = False
     else:
         cleaned = str(value).strip()
         if not cleaned or cleaned.lower() == "auto":
-            return 100.0
+            return 100.0, True
         try:
             numeric = float(cleaned)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail="Max marks must be a valid positive number.") from exc
+        auto_flag = False
     if numeric <= 0:
         raise HTTPException(status_code=400, detail="Max marks must be greater than zero.")
-    return numeric
+    return numeric, auto_flag
+
+
+def _parse_max_marks(value: Any) -> float:
+    return _parse_max_marks_and_auto(value)[0]
 
 
 def _parse_optional_float(value: Any) -> Optional[float]:
