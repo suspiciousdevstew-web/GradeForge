@@ -11,7 +11,7 @@
   }
 })();
 
-// GradeForge v5.5.0 — Classic Workbench State, Bilingual i18n, Theme & Dropzone Bindings
+// GradeForge v5.5.1 — Classic Workbench State, Bilingual i18n, Theme & Dropzone Bindings
 
     const state = {
       result: null,
@@ -1212,7 +1212,8 @@
       if ($("#historySearchInput")) {
         $("#historySearchInput").addEventListener("input", (e) => {
           state.historyQuery = e.target.value || "";
-          renderHistory();
+          clearTimeout(state._historySearchTimer);
+          state._historySearchTimer = setTimeout(renderHistory, 120);
         });
       }
       if ($("#historySubjectFilter")) {

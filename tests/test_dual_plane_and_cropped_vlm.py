@@ -21,7 +21,7 @@ from gradeforge.spatial_layout import crop_question_zone_images, extract_spatial
 
 
 def test_v44_version_and_reference_blank_filler_detection() -> None:
-    assert gradeforge.__version__ == "5.5.0"
+    assert gradeforge.__version__ == "5.5.1"
     assert is_exam_reference_or_blank_filler_text("BLANK PAGE")
     assert is_exam_reference_or_blank_filler_text(
         "Important values, constants and standards\nmolar gas constant R = 8.31 J K^-1 mol^-1"

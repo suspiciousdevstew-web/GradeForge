@@ -1,4 +1,4 @@
-// GradeForge v5.5.0 — Classic Spatial Paper & Markings Renderer, Confidence Canton & 2-Column Table
+// GradeForge v5.5.1 — Classic Spatial Paper & Markings Renderer, Confidence Canton & 2-Column Table
 
     const DARK_SCAN_TEST_KEY = "gradeforgeDarkScanReverseTest";
 
@@ -467,7 +467,7 @@
           return `
             <div class="script-page-card ${isScannedScriptPage(pg, hasScannedPages) ? "is-scanned-page" : ""}" data-page-num="${pNum}">
               <span class="script-page-badge">${escapeHtml(pg.fileName || t("scriptShort"))} · ${escapeHtml(pageTag)}</span>
-              <img class="script-page-img" src="${escapeHtml(pg.imageUrl)}" width="${pgW}" height="${pgH}" style="aspect-ratio:${pgW} / ${pgH};" alt="Page ${pNum}" loading="eager">
+              <img class="script-page-img" src="${escapeHtml(pg.imageUrl)}" width="${pgW}" height="${pgH}" style="aspect-ratio:${pgW} / ${pgH};" alt="Page ${pNum}" loading="eager" decoding="async">
               <div class="page-overlays-layer">
                 ${regionHtml.join("")}
                 ${creditHtml.join("")}
@@ -910,7 +910,6 @@
         };
         vpScrollEl.addEventListener("wheel", markUserScrolled, { passive: true });
         vpScrollEl.addEventListener("pointerdown", markUserScrolled, { passive: true });
-        vpScrollEl.addEventListener("scroll", () => requestAnimationFrame(() => drawSpatialConnectors(false)), { passive: true });
       }
 
       if (hasSpatialPages) {

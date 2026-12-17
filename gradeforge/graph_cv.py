@@ -28,8 +28,6 @@ from typing import Any, Optional, Sequence
 
 import cv2
 import numpy as np
-from scipy.signal import savgol_filter
-from skimage.morphology import skeletonize
 
 from .ocr_enhance import suppress_ruled_lines
 
@@ -259,6 +257,7 @@ def trace_bipartite_matching_lines(
     """
     if image_or_mask is None or image_or_mask.size == 0 or not left_boxes or not right_boxes:
         return []
+    from skimage.morphology import skeletonize
 
     h, w = image_or_mask.shape[:2]
     left_norm = [_coerce_box_pixels(b, w, h) for b in left_boxes]
@@ -490,6 +489,7 @@ def analyze_plotted_curve(
             median_second_derivative=0.0,
             summary="Empty image.",
         )
+    from scipy.signal import savgol_filter
 
     h, w = image_bgr.shape[:2]
     axis_detected, det_origin, axis_lines = detect_perpendicular_axes(

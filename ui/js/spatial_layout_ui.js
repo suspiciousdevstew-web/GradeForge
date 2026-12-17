@@ -335,8 +335,9 @@
       if (typeof ResizeObserver !== "undefined") {
         const ro = new ResizeObserver(updateVar);
         ro.observe(topbar);
+      } else {
+        window.addEventListener("resize", updateVar);
       }
-      window.addEventListener("resize", updateVar);
     }
 
     function drawSpatialConnectors(force = false) {
@@ -347,19 +348,47 @@
       _initialized: false,
       _touchY: null,
       _touchX: null,
+      _ctxCache: undefined,
+      _ctxRaf: 0,
+
+      invalidate() {
+        this._ctxCache = undefined;
+      },
 
       resetForActiveView() {
         this._touchY = null;
         this._touchX = null;
+        this.invalidate();
       },
 
       _resolveTargetDock() {
+        if (this._ctxCache !== undefined) return this._ctxCache;
+        const scheduleClear = () => {
+          if (!this._ctxRaf && typeof requestAnimationFrame === "function") {
+            this._ctxRaf = requestAnimationFrame(() => {
+              this._ctxCache = undefined;
+              this._ctxRaf = 0;
+            });
+          }
+        };
         const activeView = document.querySelector("section.view.active");
-        if (!activeView) return null;
+        if (!activeView) {
+          this._ctxCache = null;
+          scheduleClear();
+          return null;
+        }
         const dockEl = activeView.querySelector("[data-scroll-dock]");
-        if (!dockEl || dockEl.offsetParent === null) return null;
+        if (!dockEl || dockEl.offsetParent === null) {
+          this._ctxCache = null;
+          scheduleClear();
+          return null;
+        }
         const inner = dockEl.querySelector("[data-scroll-inner]");
-        if (!inner || inner.clientHeight <= 0 || inner.scrollHeight <= inner.clientHeight + 2) return null;
+        if (!inner || inner.clientHeight <= 0 || inner.scrollHeight <= inner.clientHeight + 2) {
+          this._ctxCache = null;
+          scheduleClear();
+          return null;
+        }
         const topbar = document.querySelector(".topbar");
         const topbarH = topbar ? Math.max(0, Math.ceil(topbar.offsetHeight || 52)) : 52;
         const dockRect = dockEl.getBoundingClientRect();
@@ -367,7 +396,10 @@
         const maxWindowScrollY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
         const dockSnapY = Math.max(0, Math.min(maxWindowScrollY, Math.round(dockDocTop - topbarH - 8)));
         const innerMax = Math.max(0, inner.scrollHeight - inner.clientHeight);
-        return { activeView, dockEl, inner, dockSnapY, maxWindowScrollY, innerMax };
+        const ctx = { activeView, dockEl, inner, dockSnapY, maxWindowScrollY, innerMax };
+        this._ctxCache = ctx;
+        scheduleClear();
+        return ctx;
       },
 
       _shouldBypass(e, dockEl, inner, dx, dy) {

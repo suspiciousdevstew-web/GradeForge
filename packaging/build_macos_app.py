@@ -53,6 +53,16 @@ OCR_TARGET_DIR = RESOURCES_DIR / "ocr"
 LLM_TARGET_DIR = RESOURCES_DIR / "llm"
 SWIFT_SOURCE = ROOT / "packaging" / "macos" / "GradeForgeApp.swift"
 ICON_FILE_NAME = "GradeForge.icns"
+BUNDLE_PRUNE_SITE_PACKAGES = (
+    "ruff",
+    "fastembed",
+    "py_rust_stemmers",
+    "mmh3",
+    "tokenizers",
+    "huggingface_hub",
+    "hf_xet",
+    "loguru",
+)
 ICON_SOURCE_CANDIDATES = (
     ROOT / "assets" / "app_icon.png",
     ROOT / "assets" / "app_icon_source.png",
@@ -132,6 +142,7 @@ def main() -> None:
         adhoc_codesign()
 
     if not args.skip_venv:
+        smoke_import_bundled_runtime(RESOURCES_DIR / "python")
         if args.shareable:
             verify_shareable_sealed_bundle()
         else:
@@ -523,14 +534,98 @@ def relink_binary(binary: Path, *, executable_relative: bool) -> None:
         run(["install_name_tool", "-change", dependency, replacement, str(binary)], check=False)
 
 
+def _dir_size_bytes(path: Path) -> int:
+    if not path.exists():
+        return 0
+    if path.is_file() or path.is_symlink():
+        try:
+            return 0 if path.is_symlink() else path.stat().st_size
+        except OSError:
+            return 0
+    total = 0
+    for root, _dirs, files in os.walk(path, followlinks=False):
+        for fname in files:
+            fpath = Path(root) / fname
+            if not fpath.is_symlink():
+                try:
+                    total += fpath.stat().st_size
+                except OSError:
+                    pass
+    return total
+
+
+def prune_bundled_site_packages(site_dir: Path) -> None:
+    """Remove unused dev/embedding packages, ORT bloat, and nested test suites from bundled site-packages."""
+    if not site_dir.exists():
+        return
+    freed_bytes = 0
+    prune_keys: set[str] = set()
+    for pkg in BUNDLE_PRUNE_SITE_PACKAGES:
+        low = pkg.lower()
+        prune_keys.update({low, low.replace("-", "_"), low.replace("_", "-")})
+
+    def _remove_target(target: Path) -> None:
+        nonlocal freed_bytes
+        if not (target.exists() or target.is_symlink()):
+            return
+        freed_bytes += _dir_size_bytes(target)
+        if target.is_dir() and not target.is_symlink():
+            shutil.rmtree(target, ignore_errors=True)
+        else:
+            try:
+                target.unlink()
+            except OSError:
+                pass
+
+    for child in list(site_dir.iterdir()):
+        name_low = child.name.lower()
+        if name_low in prune_keys:
+            _remove_target(child)
+        elif name_low.endswith(".dist-info") and any(
+            name_low.startswith(f"{k}-") for k in prune_keys
+        ):
+            _remove_target(child)
+        elif name_low.startswith("mmh3") and name_low.endswith(".so"):
+            _remove_target(child)
+
+    for ort_sub in ("transformers", "quantization"):
+        _remove_target(site_dir / "onnxruntime" / ort_sub)
+
+    test_dirs = [p for p in site_dir.rglob("tests") if p.is_dir() and not p.is_symlink()]
+    test_dirs.sort(key=lambda p: len(p.parts), reverse=True)
+    for tdir in test_dirs:
+        if tdir.exists():
+            _remove_target(tdir)
+
+    print(f"Pruned unused packages & tests from bundled site-packages: freed {freed_bytes / (1024 * 1024):.1f} MB")
+
+
+def smoke_import_bundled_runtime(python_dir: Path) -> None:
+    """Verify critical runtime, OCR, CV, and math imports succeed inside the pruned python runtime."""
+    bundled_py = python_dir / "bin" / "python3"
+    if not bundled_py.exists():
+        raise RuntimeError(f"Bundled Python executable missing at {bundled_py}")
+    env = dict(os.environ)
+    env["PYTHONHOME"] = str(python_dir)
+    env["PYTHONNOUSERSITE"] = "1"
+    check_code = (
+        "import numpy, cv2, fitz, sympy, PIL, networkx, yaml, onnxruntime, fastapi, uvicorn, pydantic, requests; "
+        "from scipy.signal import savgol_filter; "
+        "from skimage.morphology import skeletonize; "
+        "from rapidocr_onnxruntime import RapidOCR; "
+        "print('PRUNED_RUNTIME_IMPORT_OK')"
+    )
+    run([str(bundled_py), "-B", "-c", check_code], env=env)
+
+
 def build_python_runtime(*, prefer_local_venv: bool = True) -> None:
     python_dir = RESOURCES_DIR / "python"
     py_ver = f"python{sys.version_info.major}.{sys.version_info.minor}"
     local_site_packages = ROOT / ".venv" / "lib" / py_ver / "site-packages"
+    target_site_packages = python_dir / "lib" / py_ver / "site-packages"
 
     if prefer_local_venv and local_site_packages.exists():
         run([sys.executable, "-m", "venv", "--without-pip", str(python_dir)])
-        target_site_packages = python_dir / "lib" / py_ver / "site-packages"
         target_site_packages.mkdir(parents=True, exist_ok=True)
         print(f"Seeding bundled site-packages offline from {local_site_packages}")
         shutil.copytree(
@@ -556,6 +651,8 @@ def build_python_runtime(*, prefer_local_venv: bool = True) -> None:
             run([sys.executable, "-m", "venv", str(python_dir)])
         python = python_dir / "bin" / "python3"
         run([str(python), "-m", "pip", "install", "--prefer-binary", "-r", str(PAYLOAD_DIR / "requirements.txt")])
+
+    prune_bundled_site_packages(target_site_packages)
     materialize_python_executable(python_dir)
 
 
@@ -619,7 +716,18 @@ def materialize_python_executable(python_dir: Path) -> None:
             bundled_stdlib,
             symlinks=True,
             dirs_exist_ok=True,
-            ignore=shutil.ignore_patterns("site-packages", "__pycache__", "*.pyc"),
+            ignore=shutil.ignore_patterns(
+                "site-packages",
+                "__pycache__",
+                "*.pyc",
+                "test",
+                "idlelib",
+                "ensurepip",
+                "lib2to3",
+                "pydoc_data",
+                "tkinter",
+                "turtledemo",
+            ),
         )
         dynload_dir = bundled_stdlib / "lib-dynload"
         if dynload_dir.exists():
@@ -823,23 +931,31 @@ def create_dmg(
     tmp_dmg = BUILD_DIR / f"GradeForge-{version}.tmp.dmg"
     if tmp_dmg.exists():
         tmp_dmg.unlink()
+    dmg_cmd_base = [
+        "hdiutil",
+        "create",
+        "-volname",
+        f"GradeForge {version}",
+        "-srcfolder",
+        str(dmg_root),
+        "-ov",
+    ]
     completed = subprocess.run(
-        [
-            "hdiutil",
-            "create",
-            "-volname",
-            f"GradeForge {version}",
-            "-srcfolder",
-            str(dmg_root),
-            "-ov",
-            "-format",
-            "UDZO",
-            str(tmp_dmg),
-        ],
+        [*dmg_cmd_base, "-format", "ULMO", str(tmp_dmg)],
         cwd=ROOT,
         capture_output=True,
         text=True,
     )
+    if completed.returncode != 0:
+        if tmp_dmg.exists():
+            tmp_dmg.unlink()
+        print(f"ULMO DMG creation failed ({completed.stderr.strip()}); retrying with UDZO zlib-level=9.")
+        completed = subprocess.run(
+            [*dmg_cmd_base, "-format", "UDZO", "-imagekey", "zlib-level=9", str(tmp_dmg)],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+        )
     shutil.rmtree(dmg_root, ignore_errors=True)
     if completed.returncode != 0:
         print(

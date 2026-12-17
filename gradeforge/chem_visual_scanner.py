@@ -21,7 +21,6 @@ import re
 from typing import Any, Optional, Sequence
 
 import cv2
-import networkx as nx
 import numpy as np
 
 from .chem_analyzers import (
@@ -1026,6 +1025,8 @@ def _reconstruct_single_organic_component(
     u = compute_boxes_union([s["bbox"] for s in strokes])
     if u is None:
         return {"formula": "BLANK", "details": "empty"}
+    import networkx as nx
+
     ux0, uy0, ux1, uy1 = u
 
     skeletal_segs: list[tuple[tuple[float, float], tuple[float, float]]] = []

@@ -32,8 +32,6 @@ from typing import Any, Callable, Optional
 import cv2
 import numpy as np
 from PIL import Image
-from scipy.signal import savgol_filter
-from skimage.morphology import skeletonize
 
 from .graph_cv import (
     analyze_argand_or_polar_rays,
@@ -211,6 +209,8 @@ def analyze_calibrated_curve_on_device(image_bytes: bytes) -> Optional[dict[str,
                 xs_m.append((float(u) - u0) / sx)
                 ys_m.append((v0 - float(np.median(vs))) / sy)
         if len(xs_m) >= 25:
+            from scipy.signal import savgol_filter
+
             x_arr = np.asarray(xs_m, dtype=np.float64)
             y_raw = np.asarray(ys_m, dtype=np.float64)
             win = min(21, len(y_raw) if len(y_raw) % 2 == 1 else len(y_raw) - 1)
@@ -313,6 +313,8 @@ def analyze_bipartite_matching_on_device(image_bytes: bytes) -> Optional[dict[st
     red_mask = (r_ch > 135) & ((r_ch - g_ch) > 38) & ((r_ch - b_ch) > 32)
     clean_gray = gray.copy()
     clean_gray[red_mask] = 255
+
+    from skimage.morphology import skeletonize
 
     skel = skeletonize(clean_gray < 215)
     ys_seed = np.where(skel[:, x_start : min(w, x_start + 7)])[0]
