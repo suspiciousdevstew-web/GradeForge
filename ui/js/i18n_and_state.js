@@ -11,7 +11,7 @@
   }
 })();
 
-// GradeForge v5.5.1 — Classic Workbench State, Bilingual i18n, Theme & Dropzone Bindings
+// GradeForge v5.5.2 — Classic Workbench State, Bilingual i18n, Theme & Dropzone Bindings
 
     const state = {
       result: null,
@@ -100,7 +100,7 @@
 
     const I18N = {
       en: {
-        bootInitializing: "Initializing local marking workspace…", navSectionsAria: "GradeForge Sections", moreSections: "More",
+        bootInitializing: "Loading", navSectionsAria: "GradeForge Sections", moreSections: "More",
         quickEngineAria: "Quick Marking Engine", toggleAppearanceAria: "Toggle Appearance", switchToLight: "Switch to Light Mode",
         switchToDark: "Switch to Dark Mode", switchLangTitle: "Switch Language (中文 / EN)",
         tabMark: "Workbench", tabBatch: "Batch", tabHistory: "History", tabApi: "API & Engine", tabHeuristics: "Rules", tabFeedback: "Feedback", tabLogs: "System",
@@ -236,7 +236,7 @@
         obTrySampleBtn: "Open Sample", obGetStartedBtn: "Get Started"
       },
       zh: {
-        bootInitializing: "正在初始化本地阅卷工作区…", navSectionsAria: "功能导航", moreSections: "更多",
+        bootInitializing: "加载中", navSectionsAria: "功能导航", moreSections: "更多",
         quickEngineAria: "快捷切换阅卷引擎", toggleAppearanceAria: "切换深浅外观", switchToLight: "切换至浅色模式",
         switchToDark: "切换至深色模式", switchLangTitle: "切换语言 (中文 / EN)",
         tabMark: "阅卷工作台", tabBatch: "批量批改", tabHistory: "历史记录", tabApi: "API 与引擎", tabHeuristics: "规则记忆", tabFeedback: "校准反馈", tabLogs: "系统诊断",
@@ -420,23 +420,23 @@
       bindForms();
       renderResult(null);
       renderBatchResult(null);
-      const dismissBootSplash = () => {
+      let bootDone = false;
+      const revealWorkspace = () => {
+        if (bootDone) return;
+        bootDone = true;
         const sp = $("#appBootSplash");
-        if (sp && !sp.classList.contains("is-ready")) {
-          sp.classList.add("is-ready");
-        }
+        if (sp) sp.classList.add("is-ready");
+        document.body.classList.remove("is-booting");
+        document.body.classList.add("is-boot-revealing");
+        setTimeout(() => document.body.classList.remove("is-boot-revealing"), 620);
+        if (typeof maybeShowStartupOnboarding === "function") maybeShowStartupOnboarding();
       };
-      const splashFallback = setTimeout(dismissBootSplash, 900);
-      checkAuthAndRecoverJobs()
-        .then(() => refreshAll())
-        .then(() => {
-          if (typeof maybeShowStartupOnboarding === "function") maybeShowStartupOnboarding();
-        })
-        .catch(() => {})
-        .finally(() => {
-          clearTimeout(splashFallback);
-          requestAnimationFrame(dismissBootSplash);
-        });
+      const splashFallback = setTimeout(revealWorkspace, 4800);
+      checkAuthAndRecoverJobs().then(() => refreshAll()).catch(() => {}).finally(() => {
+        clearTimeout(splashFallback);
+        if (typeof window.__gfFinishBootSplash === "function") window.__gfFinishBootSplash(revealWorkspace);
+        else requestAnimationFrame(revealWorkspace);
+      });
       setInterval(() => {
         if (!document.hidden) refreshStatus().catch(() => {});
       }, 15000);
@@ -489,6 +489,7 @@
         if (p.reduceMotion) root.setAttribute("data-reduce-motion", "true");
         else if (typeof root.removeAttribute === "function") root.removeAttribute("data-reduce-motion");
       }
+      try { window.webkit?.messageHandlers?.gradeforgeSetTheme?.postMessage({ theme: state.theme || "light", themeMode: p.themeMode || "auto", accent: p.accent || "blue", vibrance: p.highlightIntensity || "balanced" }); } catch (_err) {}
       const wb = $("#spatialWorkbench");
       if (wb) wb.classList.toggle("hide-uncertain", !p.showUncertainSquiggles);
       $$(".q-pills").forEach((el) => el.classList.toggle("is-single-row", Boolean(p.singleRowPills)));
@@ -703,7 +704,8 @@
         toggleBtn.setAttribute("aria-label", label);
       }
       try {
-        window.webkit?.messageHandlers?.gradeforgeSetTheme?.postMessage(state.theme);
+        const p = state.prefs || DEFAULT_USER_PREFS;
+        window.webkit?.messageHandlers?.gradeforgeSetTheme?.postMessage({ theme: state.theme, themeMode: p.themeMode || "auto", accent: p.accent || "blue", vibrance: p.highlightIntensity || "balanced" });
       } catch (_err) {}
     }
 
@@ -1071,6 +1073,8 @@
         if (moreBtn) {
           moreBtn.classList.toggle("is-secondary-active", ["api", "heuristics", "feedback", "logs"].includes(tabName));
         }
+        const tabOrder = ["mark", "batch", "history", "api", "heuristics", "feedback", "logs"];
+        targetView.style.setProperty("--view-shift-x", tabOrder.indexOf(tabName) >= tabOrder.indexOf(state.activeTab) ? "10px" : "-10px");
         targetView.classList.add("active");
         state.activeTab = tabName;
         document.body.setAttribute("data-active-tab", tabName);

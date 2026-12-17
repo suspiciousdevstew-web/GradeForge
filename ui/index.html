@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- GradeForge v5.5.1 | v4.0 Local-First Hybrid Engine | Always-On Local Hybrid Vision Layer -->
+<!-- GradeForge v5.5.2 | v4.0 Local-First Hybrid Engine | Always-On Local Hybrid Vision Layer -->
 <html lang="en" data-theme="light" data-platform="macos">
 <head>
   <meta charset="utf-8">
@@ -26,14 +26,52 @@
     })();
   </script>
 </head>
-<body data-active-tab="mark">
+<body data-active-tab="mark" class="is-booting">
   <div class="app-boot-splash" id="appBootSplash" aria-live="polite">
-    <div class="boot-splash-inner">
-      <div class="swing-bar-track" aria-hidden="true">
-        <div class="swing-bar-fill"></div>
-      </div>
-      <p class="boot-splash-sub" id="bootSplashStage" data-i18n="bootInitializing">Initializing local marking workspace…</p>
+    <div class="boot-splash-inner" id="bootSplashInner">
+      <p class="boot-splash-sub sr-only" id="bootSplashStage" data-i18n="bootInitializing">Loading</p>
     </div>
+    <script>(function () {
+      var sp = document.getElementById("appBootSplash"), host = document.getElementById("bootSplashInner");
+      if (!sp || !host || !document.createElementNS) return;
+      var NS = "http://www.w3.org/2000/svg";
+      var D1 = "M20.0,71.0 C23.3,68.7 30.0,69.0 31.0,63.0 C32.0,57.0 48.0,54.0 53.0,55.0 C48.0,54.0 32.0,57.0 31.0,63.0 C30.0,69.0 36.0,78.7 41.0,78.0 C46.0,77.3 51.0,61.0 53.0,55.0 C50.0,69.0 46.3,111.3 42.0,113.0 C37.7,114.7 33.0,106.0 34.0,98.0 C35.0,90.0 62.0,56.7 66.0,48.0 C67.0,50.0 73.7,51.7 76.0,52.0 C74.7,58.0 71.3,77.7 75.0,78.0 C78.7,78.3 87.0,69.0 88.0,63.0 C89.0,57.0 104.0,54.0 109.0,55.0 C104.0,54.0 89.0,57.0 88.0,63.0 C87.0,69.0 92.5,78.7 97.5,78.0 C102.5,77.3 107.0,61.0 109.0,55.0 C107.3,62.3 104.3,77.7 108.0,78.0 C111.7,78.3 120.0,69.0 121.0,63.0 C122.0,57.0 137.0,54.0 142.0,55.0 C137.0,54.0 122.0,57.0 121.0,63.0 C120.0,69.0 125.5,78.7 130.5,78.0 C135.5,77.3 142.7,59.3 145.0,48.0 C147.3,36.7 150.3,24.3 152.0,17.0 C149.7,26.3 138.7,77.0 143.0,78.0 C147.3,79.0 166.3,65.3 169.0,60.0 C171.7,54.7 163.7,49.0 159.0,50.0 C154.3,51.0 151.3,62.0 152.0,68.0 C152.7,74.0 164.3,78.7 171.0,77.0";
+      var D2 = "M193.0,74.0 C197.0,68.7 216.7,32.3 218.0,25.0 C219.3,17.7 213.0,12.3 210.0,17.0 C207.0,21.7 202.7,59.3 200.0,74.0 C197.3,88.7 192.7,111.0 196.0,113.0 C199.3,115.0 206.7,102.0 207.0,94.0 C207.3,86.0 204.3,71.3 202.0,68.0 C206.7,67.0 218.0,69.0 219.0,63.0 C220.0,57.0 235.0,54.0 240.0,55.0 C235.0,54.0 220.0,57.0 219.0,63.0 C218.0,69.0 223.5,78.7 228.5,78.0 C233.5,77.3 238.7,60.0 240.0,54.0 C242.0,57.3 245.7,61.3 248.0,60.0 C250.3,58.7 254.3,52.0 256.0,48.0 C257.0,50.0 263.7,51.7 266.0,52.0 C264.7,58.0 261.3,77.7 265.0,78.0 C268.7,78.3 277.0,69.0 278.0,63.0 C279.0,57.0 294.0,54.0 299.0,55.0 C294.0,54.0 279.0,57.0 278.0,63.0 C277.0,69.0 282.5,78.7 287.5,78.0 C292.5,77.3 297.0,61.0 299.0,55.0 C296.0,69.0 292.3,111.3 288.0,113.0 C283.7,114.7 279.0,106.0 280.0,98.0 C281.0,90.0 317.7,65.3 321.0,60.0 C324.3,54.7 315.7,49.0 311.0,50.0 C306.3,51.0 303.3,62.0 304.0,68.0 C304.7,74.0 315.7,79.3 323.0,78.0 C330.3,76.7 336.7,73.3 342.0,71.0";
+      function E(t, a, p) { var n = document.createElementNS(NS, t); if (a) for (var k in a) n.setAttribute(k, a[k]); if (p) p.appendChild(n); return n; }
+      var sv = E("svg", { "class": "boot-write-svg", viewBox: "4 4 356 126", "aria-hidden": "true" }), df = E("defs", 0, sv), bg = E("linearGradient", { id: "gfBarrelGrad", x1: "-3.3", y1: "0", x2: "3.3", y2: "0", gradientUnits: "userSpaceOnUse" }, df), ng = E("linearGradient", { id: "gfNibGrad", x1: "-3.1", y1: "0", x2: "3.1", y2: "0", gradientUnits: "userSpaceOnUse" }, df);
+      [["0%","gf-b-s1"],["28%","gf-b-s2"],["56%","gf-b-s3"],["84%","gf-b-s4"],["100%","gf-b-s5"]].forEach(function (s) { E("stop", { offset: s[0], "class": s[1] }, bg); }); [["0%","gf-n-s1"],["35%","gf-n-s2"],["100%","gf-n-s3"]].forEach(function (s) { E("stop", { offset: s[0], "class": s[1] }, ng); });
+      var ig = E("g", { id: "gfInkGroup" }, sv), sg = E("g", { transform: "translate(1.2,2.6)" }, ig), s1 = E("path", { id: "gfShadowGrade", "class": "boot-ink-shadow-path", d: D1 }, sg), s2 = E("path", { id: "gfShadowForge", "class": "boot-ink-shadow-path", d: D2 }, sg), g1 = E("path", { id: "gfInkGrade", "class": "boot-ink-path", d: D1 }, ig), g2 = E("path", { id: "gfInkForge", "class": "boot-ink-path", d: D2 }, ig);
+      var psh = E("g", { id: "gfPenShadow", transform: "translate(21.5,72.5)" }, sv), psr = E("g", { transform: "rotate(74)" }, psh), pen = E("g", { id: "gfPenBody", transform: "translate(20,71)" }, sv), prt = E("g", { transform: "rotate(38)" }, pen);
+      E("path", { "class": "boot-pen-cast", d: "M0,0 L-3.6,-12 L-3.6,-52 A3.6,3.6 0 0,1 3.6,-52 L3.6,-12 Z" }, psr); E("path", { fill: "url(#gfNibGrad)", d: "M0,0 L-3.1,-11.2 Q0,-12.2 3.1,-11.2 Z" }, prt); E("path", { fill: "url(#gfBarrelGrad)", d: "M-3.25,-11.2 L-3.25,-51 A3.25,3.25 0 0,1 3.25,-51 L3.25,-11.2 Z" }, prt); E("rect", { x: "-3.25", y: "-12.5", width: "6.5", height: "1.7", rx: "0.4", "class": "boot-pen-collar" }, prt); E("circle", { cx: "0", cy: "-0.4", r: "0.95", "class": "boot-pen-tip" }, prt);
+      host.insertBefore(sv, host.firstChild);
+      var L1 = g1.getTotalLength(), L2 = g2.getTotalLength(), red = (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) || document.documentElement.getAttribute("data-reduce-motion") === "true";
+      g1.style.strokeDasharray = s1.style.strokeDasharray = String(L1); g2.style.strokeDasharray = s2.style.strokeDasharray = String(L2);
+      var p1E = g1.getPointAtLength(L1), p2S = g2.getPointAtLength(0), p2E = g2.getPointAtLength(L2), hm = (location.hash || "").match(/t0=(\d+)/), t0 = hm ? Number(hm[1]) : Date.now(), est = 3600;
+      try { est = Number(localStorage.getItem("gfBootEstMs")) || 3600; } catch (_e) {}
+      var TAU = hm ? 2700 : Math.min(6500, Math.max(2400, est)) * 0.75, curP = 0, fast = null, holdAt = 0;
+      if (hm) { sp.classList.add("is-handoff"); if (window.history && history.replaceState) { try { history.replaceState(null, "", location.pathname + location.search); } catch (_e) {} } }
+      setTimeout(function () { document.body.classList.remove("is-booting"); }, 7000);
+      var ease = function (u) { return u - 0.055 * Math.sin(6.283185 * u); };
+      function renderAt(P) {
+        var x = p2E.x, y = p2E.y, lift = 0, a = 1, tilt = 0;
+        if (P < 0.45) { var d = L1 * ease(P / 0.45), pt = g1.getPointAtLength(d), pr = g1.getPointAtLength(Math.max(0, d - 2.5)); g1.style.strokeDashoffset = s1.style.strokeDashoffset = String(L1 - d); g2.style.strokeDashoffset = s2.style.strokeDashoffset = String(L2); x = pt.x; y = pt.y; tilt = Math.max(-5, Math.min(5, (pt.y - pr.y) * 1.4)); if (P < 0.03) a = P / 0.03; }
+        else if (P < 0.52) { var u = (P - 0.45) / 0.07, sm = u * u * (3 - 2 * u); g1.style.strokeDashoffset = s1.style.strokeDashoffset = "0"; g2.style.strokeDashoffset = s2.style.strokeDashoffset = String(L2); x = p1E.x + (p2S.x - p1E.x) * sm; y = p1E.y + (p2S.y - p1E.y) * sm; lift = Math.sin(3.14159 * u); tilt = -3.5 * lift; }
+        else if (P < 0.96) { var d2 = L2 * ease((P - 0.52) / 0.44), pt2 = g2.getPointAtLength(d2), pr2 = g2.getPointAtLength(Math.max(0, d2 - 2.5)); g1.style.strokeDashoffset = s1.style.strokeDashoffset = "0"; g2.style.strokeDashoffset = s2.style.strokeDashoffset = String(L2 - d2); x = pt2.x; y = pt2.y; tilt = Math.max(-5, Math.min(5, (pt2.y - pr2.y) * 1.4)); }
+        else { var uf = Math.min(1, (P - 0.96) / 0.04); g1.style.strokeDashoffset = s1.style.strokeDashoffset = g2.style.strokeDashoffset = s2.style.strokeDashoffset = "0"; x = p2E.x + uf * 9; y = p2E.y - uf * 4; lift = uf * 1.25; tilt = -4 * uf; a = Math.max(0, 1 - uf); }
+        ig.style.opacity = "1"; pen.style.opacity = a.toFixed(3); psh.style.opacity = (a * (0.20 - 0.09 * Math.min(1, lift))).toFixed(3);
+        pen.setAttribute("transform", "translate(" + x.toFixed(2) + "," + (y - lift * 7.5).toFixed(2) + ") rotate(" + tilt.toFixed(2) + ")"); psh.setAttribute("transform", "translate(" + (x + 1.5 + lift * 5.5).toFixed(2) + "," + (y + 1.5 + lift * 4.0).toFixed(2) + ") scale(" + (1 + lift * 0.14).toFixed(3) + ")");
+      }
+      if (red) { curP = 1; renderAt(1); }
+      window.__gfFinishBootSplash = function (doneCb) { var el = Math.max(120, Date.now() - t0); try { if (!hm) localStorage.setItem("gfBootEstMs", String(Math.min(6500, Math.max(2400, el)))); } catch (_e) {} if (red || curP >= 0.999) { requestAnimationFrame(function () { if (doneCb) doneCb(); }); return; } var remP = Math.max(0.02, 1 - curP), vAvg = Math.max(curP / el, 0.00018), vInst = Math.max(0.00008, (0.88 - curP) / TAU), vFinish = Math.max(0.00028, (0.7 * vAvg + 0.3 * vInst) * 1.45), dur = Math.max(380, Math.min(1650, Math.round(remP / vFinish))); fast = { t: Date.now(), p0: curP, rem: remP, dur: dur, m0: Math.min(0.95, Math.max(0.45, (vInst * dur) / remP)), m1: 0.55, cb: doneCb }; };
+      function tick() {
+        if (sp.classList.contains("is-ready")) return;
+        var now = Date.now();
+        if (!fast) { curP = Math.max(curP, 0.88 * (1 - Math.exp(-Math.max(0, now - t0) / TAU))); renderAt(curP); }
+        else { var s = Math.min(1, (now - fast.t) / fast.dur), h = (fast.m0 + fast.m1 - 2) * s * s * s + (3 - 2 * fast.m0 - fast.m1) * s * s + fast.m0 * s; curP = fast.p0 + fast.rem * h; renderAt(curP); if (s >= 1) { if (!holdAt) holdAt = now + 110; if (now >= holdAt) { var cb = fast.cb; fast.cb = null; if (cb) cb(); return; } } }
+        requestAnimationFrame(tick);
+      }
+      if (!red) requestAnimationFrame(tick);
+    })();</script>
   </div>
 
   <header class="topbar">

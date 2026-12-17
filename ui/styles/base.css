@@ -1,4 +1,4 @@
-/* GradeForge v5.5.1 — Authentic Apple HIG & STiXzoOR/applecn Design System */
+/* GradeForge v5.5.2 — Authentic Apple HIG & STiXzoOR/applecn Design System */
 
 [hidden] { display: none !important; }
 
@@ -165,25 +165,52 @@ body {
 
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
-/* Native macOS Startup Splash */
-.app-boot-splash {
-  position: fixed; inset: 0; z-index: 120;
-  background: var(--bg);
-  display: grid; place-items: center;
-  transition: opacity 280ms var(--easing-standard), visibility 280ms var(--easing-standard);
+/* Native macOS Monochrome Atmospheric Haze & Sculpted 3D Startup Splash */
+.app-boot-splash { position: fixed; inset: 0; z-index: 120; overflow: hidden; background: color-mix(in srgb, var(--system-blue) var(--vibrance-canvas-mix, 2%), var(--bg)); display: grid; place-items: center; transition: opacity 480ms cubic-bezier(0.22, 1, 0.36, 1), visibility 480ms cubic-bezier(0.22, 1, 0.36, 1); }
+.app-boot-splash::before {
+  content: ""; position: absolute; inset: -18%; pointer-events: none;
+  background: radial-gradient(42% 38% at 34% 36%, rgb(0 0 0 / 0.085), transparent 72%), radial-gradient(46% 40% at 67% 64%, rgb(0 0 0 / 0.065), transparent 74%), radial-gradient(34% 30% at 50% 48%, rgb(255 255 255 / 0.95), transparent 70%);
+  filter: blur(28px); will-change: transform; animation: gfHazeDrift 7.2s ease-in-out infinite alternate;
 }
+[data-theme="dark"] .app-boot-splash::before {
+  background: radial-gradient(42% 38% at 34% 36%, rgb(255 255 255 / 0.11), transparent 72%), radial-gradient(46% 40% at 67% 64%, rgb(255 255 255 / 0.07), transparent 74%), radial-gradient(34% 30% at 50% 48%, rgb(255 255 255 / 0.05), transparent 68%);
+}
+.app-boot-splash::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 48%, transparent 32%, rgb(0 0 0 / 0.05) 100%); }
+[data-theme="dark"] .app-boot-splash::after { background: radial-gradient(circle at 50% 48%, transparent 28%, rgb(0 0 0 / 0.62) 100%); }
 .app-boot-splash.is-ready { opacity: 0; visibility: hidden; pointer-events: none; }
-.boot-splash-inner { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; padding: 24px; transition: transform 280ms var(--easing-apple-fluid); }
-.app-boot-splash.is-ready .boot-splash-inner { transform: scale(1.015); }
-.app-boot-splash.is-ready .swing-bar-fill { animation: none; }
-.swing-bar-track { width: 196px; height: 3.5px; border-radius: var(--corner-capsule); background: var(--fill-2); overflow: hidden; position: relative; }
-.swing-bar-fill { width: 42%; height: 100%; border-radius: inherit; background: var(--apple-blue); will-change: transform, opacity; animation: gfSwingBar 1.7s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
-@keyframes gfSwingBar {
-  0% { transform: translateX(-112%); opacity: 0.55; }
-  20%, 80% { opacity: 1; }
-  100% { transform: translateX(250%); opacity: 0.55; }
-}
-.boot-splash-sub { margin: 0; font-size: calc(13px * var(--ui-scale, 1)); color: var(--label-2); }
+.boot-splash-inner { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 16px; padding: 24px; animation: gfSplashIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both; transition: transform 500ms cubic-bezier(0.22, 1, 0.36, 1), filter 440ms cubic-bezier(0.22, 1, 0.36, 1), opacity 380ms cubic-bezier(0.22, 1, 0.36, 1); }
+.app-boot-splash.is-handoff .boot-splash-inner { animation: none; }
+.app-boot-splash.is-ready .boot-splash-inner { transform: translate3d(0, -6px, 0) scale(1.048); filter: blur(7px); opacity: 0; }
+.app-boot-splash.is-ready::before, .app-boot-splash.is-ready * { animation-play-state: paused !important; }
+body.is-booting .topbar { opacity: 0; transform: translate3d(0, -10px, 0); }
+body.is-booting main { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.988); }
+body.is-boot-revealing .topbar { animation: gfBootTopbarIn 460ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+body.is-boot-revealing .workbench-left-col { animation: gfBootColIn 500ms cubic-bezier(0.22, 1, 0.36, 1) 25ms both; }
+body.is-boot-revealing .workbench-right-col { animation: gfBootColIn 540ms cubic-bezier(0.22, 1, 0.36, 1) 70ms both; }
+body.is-boot-revealing main > .view.active:not(#view-mark) { animation: gfBootColIn 500ms cubic-bezier(0.22, 1, 0.36, 1) 30ms both; }
+@keyframes gfSplashIn { from { opacity: 0; transform: scale(0.986); } to { opacity: 1; transform: none; } }
+@keyframes gfBootTopbarIn { from { opacity: 0; transform: translate3d(0, -10px, 0); } to { opacity: 1; transform: none; } }
+@keyframes gfBootColIn { from { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.99); } to { opacity: 1; transform: none; } }
+.boot-write-svg { width: min(336px, 82vw); height: auto; overflow: visible; display: block; filter: drop-shadow(0 8px 20px rgb(0 0 0 / 0.04)); }
+.boot-ink-path { fill: none; stroke: #18181b; stroke-width: 2.75; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1200; stroke-dashoffset: 1200; }
+[data-theme="dark"] .boot-ink-path { stroke: #f2f2f5; }
+.boot-ink-shadow-path { fill: none; stroke: rgb(0 0 0 / 0.13); stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1200; stroke-dashoffset: 1200; filter: blur(1.1px); }
+[data-theme="dark"] .boot-ink-shadow-path { stroke: rgb(0 0 0 / 0.65); }
+.boot-pen-cast { fill: rgb(0 0 0 / 0.85); filter: blur(2.2px); }
+[data-theme="dark"] .boot-pen-cast { fill: rgb(0 0 0 / 0.95); filter: blur(2.6px); }
+.gf-b-s1 { stop-color: #525258; } .gf-b-s2 { stop-color: #ffffff; } .gf-b-s3 { stop-color: #dcdce2; } .gf-b-s4 { stop-color: #8a8a92; } .gf-b-s5 { stop-color: #bebec6; }
+[data-theme="dark"] .gf-b-s1 { stop-color: #3a3a40; } [data-theme="dark"] .gf-b-s2 { stop-color: #e8e8ee; } [data-theme="dark"] .gf-b-s3 { stop-color: #8c8c96; } [data-theme="dark"] .gf-b-s4 { stop-color: #202024; } [data-theme="dark"] .gf-b-s5 { stop-color: #56565e; }
+.gf-n-s1 { stop-color: #6e6e76; } .gf-n-s2 { stop-color: #f4f4f7; } .gf-n-s3 { stop-color: #3a3a40; }
+[data-theme="dark"] .gf-n-s1 { stop-color: #56565e; } [data-theme="dark"] .gf-n-s2 { stop-color: #ffffff; } [data-theme="dark"] .gf-n-s3 { stop-color: #1c1c20; }
+.boot-pen-collar { fill: #2c2c30; }
+[data-theme="dark"] .boot-pen-collar { fill: #d8d8df; }
+.boot-pen-tip { fill: #141416; }
+[data-theme="dark"] .boot-pen-tip { fill: #ffffff; }
+@keyframes gfHazeDrift { 0% { transform: translate3d(-2.5%, -1.5%, 0) scale(1); } 100% { transform: translate3d(2.5%, 1.8%, 0) scale(1.05); } }
+@keyframes gfSwingBar { 0% { transform: translateX(-112%); opacity: 0.55; } 20%, 80% { opacity: 1; } 100% { transform: translateX(250%); opacity: 0.55; } }
+.boot-splash-sub { margin: 0; font-size: calc(11px * var(--ui-scale, 1)); font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: rgb(0 0 0 / 0.40); }
+[data-theme="dark"] .boot-splash-sub { color: rgb(255 255 255 / 0.44); }
+html[lang^="zh"] .boot-splash-sub { letter-spacing: 0.08em; text-transform: none; }
 
 button, input, select, textarea { font-family: inherit; font-size: inherit; color: inherit; }
 button:not(:disabled):active { opacity: 0.82; transform: none; }
@@ -432,12 +459,8 @@ main {
 .view {
   display: none;
 }
-.view.active {
-  display: block;
-  animation: gfViewEnter 180ms var(--easing-apple-fluid) both;
-}
-
-@keyframes gfViewEnter { from { opacity: 0; transform: translate3d(0, 2px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+.view.active { display: block; animation: gfViewEnter 250ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes gfViewEnter { from { opacity: 0; transform: translate3d(var(--view-shift-x, 0px), 5px, 0) scale(0.996); } to { opacity: 1; transform: none; } }
 @keyframes gfPaneReveal { from { opacity: 0; transform: translate3d(-8px, 0, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
 @keyframes gfCardCascade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes gfChipPop { from { opacity: 0; transform: scale(0.92); } to { opacity: 1; transform: scale(1); } }

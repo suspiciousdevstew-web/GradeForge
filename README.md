@@ -1,14 +1,14 @@
 # GradeForge — AI Paper Marking Workbench
 
 [![CI](https://github.com/suspiciousdevstew-web/GradeForge/actions/workflows/ci.yml/badge.svg)](https://github.com/suspiciousdevstew-web/GradeForge/actions/workflows/ci.yml)
-[![Release v5.5.1](https://img.shields.io/badge/release-v5.5.1-007AFF.svg)](https://github.com/suspiciousdevstew-web/GradeForge/releases/tag/v5.5.1)
+[![Release v5.5.2](https://img.shields.io/badge/release-v5.5.2-007AFF.svg)](https://github.com/suspiciousdevstew-web/GradeForge/releases/tag/v5.5.2)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](./LICENSE)
 
 ## Download macOS App
 
-- **Direct Sealed macOS Installer (`.dmg`, Apple Silicon & Intel)**: [`GradeForge-5.5.1.dmg`](https://github.com/suspiciousdevstew-web/GradeForge/releases/download/v5.5.1/GradeForge-5.5.1.dmg) (`164 MB`, SHA-256: `2fe3bd4a5750610142cf4f961c59129397bb2ecb26a96d60f707a930b5d74ad7`)
+- **Direct Sealed macOS Installer (`.dmg`, Apple Silicon & Intel)**: [`GradeForge-5.5.2.dmg`](https://github.com/suspiciousdevstew-web/GradeForge/releases/download/v5.5.2/GradeForge-5.5.2.dmg) (`164 MB`, SHA-256: `7620bb9437ac092275625547d5df37fd80392e3cebebaee000566114710bebe5`)
 - **All Releases**: [github.com/suspiciousdevstew-web/GradeForge/releases](https://github.com/suspiciousdevstew-web/GradeForge/releases)
-- **Version Release Notes & Download Issues**: [Release Issues (`v3.2.0` → `v5.5.1`)](https://github.com/suspiciousdevstew-web/GradeForge/issues?q=label%3Arelease)
+- **Version Release Notes & Download Issues**: [Release Issues (`v3.2.0` → `v5.5.2`)](https://github.com/suspiciousdevstew-web/GradeForge/issues?q=label%3Arelease)
 
 GradeForge marks scanned or typed student exam scripts against an uploaded mark scheme — or **autonomously synthesizes an exam-board atomic mark scheme (`M1` / `dM1` / `A1` / `B1`)** when the Mark Scheme is omitted, guided by official Edexcel/CAIE/AP/IB rules and optional uploaded Marker Guidelines PDFs. It OCRs handwritten and printed pages on-device, grades each point with your chosen AI provider plus deterministic checks (SymPy maths equivalence, OpenCV graph checks, examiner gates), and presents an Apple HIG spatial side-by-side review workbench with semantic Apple annotations, light/dark appearance with dark-mode scanned script smart-invert, dynamic macOS accents, live text size & vibrance controls, bilingual **English / 简体中文** UI, and one-click PDF / Word / HTML export.
 

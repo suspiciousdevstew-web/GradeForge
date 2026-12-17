@@ -1,4 +1,4 @@
-# GradeForge v5.5.1 regression tests for UI lag removal, lazy imports & bundle slimming.
+# GradeForge v5.5.2 regression tests for UI lag removal, lazy imports & bundle slimming.
 
 from __future__ import annotations
 
@@ -45,6 +45,31 @@ class PerfAndSlimV551Tests(unittest.TestCase):
         self.assertIn('"ruff"', builder_py)
         self.assertIn('"ULMO"', builder_py)
         self.assertIn("PRUNED_RUNTIME_IMPORT_OK", builder_py)
+
+    def test_monochrome_3d_haze_boot_splash_minimal_copy(self) -> None:
+        index_html = (ROOT / "ui" / "index.html").read_text(encoding="utf-8")
+        base_css = (ROOT / "ui" / "styles" / "base.css").read_text(encoding="utf-8")
+        i18n_js = (ROOT / "ui" / "js" / "i18n_and_state.js").read_text(encoding="utf-8")
+        swift_src = (ROOT / "packaging" / "macos" / "GradeForgeApp.swift").read_text(encoding="utf-8")
+
+        for hook in ("boot-write-svg", "gfInkGrade", "gfInkForge", "gfPenBody", "gfPenShadow", "getPointAtLength"):
+            self.assertIn(hook, index_html)
+            self.assertIn(hook, swift_src)
+        for removed in ("boot-orb-ring-tilt", "#0071e3", "% 2400"):
+            self.assertNotIn(removed, index_html)
+            self.assertNotIn(removed, swift_src)
+        self.assertIn("Math.exp(", index_html)
+        self.assertIn("Math.exp(", swift_src)
+        self.assertIn("__gfFinishBootSplash", index_html)
+        self.assertIn("__gfFinishBootSplash", i18n_js)
+        for cls in ("is-booting", "is-boot-revealing", "gfBootColIn", "var(--vibrance-canvas-mix, 2%), var(--bg)"):
+            self.assertIn(cls, base_css)
+        self.assertIn("resolvedBackgroundStyle", swift_src)
+        self.assertNotIn("Starting local engine", swift_src)
+        self.assertNotIn("Preparing OCR & hybrid vision engine", swift_src)
+        self.assertIn('bootInitializing: "Loading"', i18n_js)
+        self.assertIn('bootInitializing: "加载中"', i18n_js)
+        self.assertIn("@keyframes gfSwingBar", base_css)
 
 
 if __name__ == "__main__":
