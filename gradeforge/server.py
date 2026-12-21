@@ -31,6 +31,7 @@ from .api_config import (
     masked_api_config,
     save_api_config,
     select_active_model,
+    sync_cc_switch_config_to_gradeforge,
     sync_codex_config_to_gradeforge,
     test_api_connection,
 )
@@ -350,6 +351,18 @@ def sync_codex_endpoint(body: Optional[dict[str, Any]] = Body(default=None)) -> 
         model=str(opts.get("model") or "").strip() or None,
         reasoning_effort=str(opts.get("reasoningEffort") or "").strip().lower() or None,
     )
+
+
+@app.post("/api/api-config/sync-cc-switch")
+def sync_cc_switch_endpoint(body: Optional[dict[str, Any]] = Body(default=None)) -> dict[str, Any]:
+    opts = body if isinstance(body, dict) else {}
+    try:
+        return sync_cc_switch_config_to_gradeforge(
+            model=str(opts.get("model") or "").strip() or None,
+            reasoning_effort=str(opts.get("reasoningEffort") or "").strip().lower() or None,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.post("/api/api-config/test")

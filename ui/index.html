@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- GradeForge v5.5.4 | v4.0 Local-First Hybrid Engine | Always-On Local Hybrid Vision Layer -->
+<!-- GradeForge v5.5.5 | v4.0 Local-First Hybrid Engine | Always-On Local Hybrid Vision Layer -->
 <html lang="en" data-theme="light" data-platform="macos">
 <head>
   <meta charset="utf-8">
@@ -135,7 +135,7 @@
             <option value="kimi:kimi-k3.1-pro">Hybrid + Kimi K3.1 Pro</option>
             <option value="kimi:kimi-k2.6">Hybrid + Kimi K2.6</option>
             <option value="gemini:gemini-3.8-flash">Hybrid + Gemini 3.8 Flash</option>
-            <option value="vsapi:gpt-6.1-sol">Hybrid + GPT-6.1 Sol</option>
+            <option value="vsapi:gpt-6.3-astra">GPT · GPT-6.3 Astra</option>
             <option value="local_vlm:qwen3-vl-2b">Offline Qwen3-VL 2B</option>
             <option value="local_vlm:qwen3-vl-4b">Offline Qwen3-VL 4B</option>
             <option value="local_vlm:glm-ocr-0.9b">Offline GLM-OCR 0.9B</option>
@@ -280,7 +280,7 @@
                           <option value="kimi:kimi-k2.6">Hybrid + Kimi K2.6</option>
                           <option value="gemini:gemini-3.8-flash">Hybrid + Gemini 3.8 Flash</option>
                           <option value="gemini:gemini-4-hydrogen">Hybrid + Gemini 4 Hydrogen</option>
-                          <option value="vsapi:gpt-6.1-sol">Hybrid + GPT-6.1 Sol</option>
+                          <option value="vsapi:gpt-6.3-astra">GPT · GPT-6.3 Astra</option>
                           <option value="local_vlm:qwen3-vl-2b">Offline · Qwen3-VL 2B</option>
                           <option value="local_vlm:qwen3-vl-4b">Offline · Qwen3-VL 4B</option>
                           <option value="local_vlm:glm-ocr-0.9b">Offline · GLM-OCR 0.9B</option>
@@ -532,7 +532,7 @@
                         <option value="kimi:kimi-k3">Hybrid + Kimi K3</option>
                         <option value="kimi:kimi-k3.1-pro">Hybrid + Kimi K3.1 Pro</option>
                         <option value="gemini:gemini-3.8-flash">Hybrid + Gemini 3.8 Flash</option>
-                        <option value="vsapi:gpt-6.1-sol">Hybrid + GPT-6.1 Sol</option>
+                        <option value="vsapi:gpt-6.3-astra">GPT · GPT-6.3 Astra</option>
                         <option value="local_vlm:qwen3-vl-2b">Offline Qwen3-VL 2B</option>
                         <option value="__custom__" data-i18n="customModelOpt">Custom model ID…</option>
                       </select>
@@ -636,7 +636,7 @@
                     <option value="deepseek" data-i18n="provDeepseek">Official DeepSeek API (Default · V4.1 Flash)</option>
                     <option value="kimi" data-i18n="provKimi">Moonshot Kimi (K3 / K3.1 Pro Multimodal)</option>
                     <option value="gemini" data-i18n="provGemini">Google Gemini (3.8 Flash / 4 Hydrogen)</option>
-                    <option value="vsapi" data-i18n="provCodex">ChatGPT / Codex (~/.codex/auth.json)</option>
+                    <option value="vsapi" data-i18n="provCodex">ChatGPT via CC Switch (Responses API)</option>
                     <option value="openai" data-i18n="provOpenai">OpenAI Official</option>
                     <option value="anthropic" data-i18n="provAnthropic">Anthropic Claude</option>
                     <option value="local_vlm" data-i18n="provLocalVlm">v4.0 Local-First Hybrid Engine (Offline VLM)</option>
@@ -704,7 +704,7 @@
                     </label>
                   </div>
                   <div class="actions">
-                    <button class="secondary" id="syncCodexConfigButton" type="button" data-i18n="syncCodexBtn">Sync ~/.codex</button>
+                    <button class="secondary" id="syncCcSwitchConfigButton" type="button" data-i18n="syncCcSwitchBtn">Sync CC Switch</button>
                     <button class="danger" id="clearApiKeyButton" type="button">
                       <span data-i18n="clearApiKey">Clear Key</span>
                     </button>
@@ -1003,7 +1003,7 @@
             <option value="deepseek" data-i18n="modalProvDeepseek">Official DeepSeek API</option>
             <option value="kimi" data-i18n="modalProvKimi">Moonshot Kimi</option>
             <option value="gemini" data-i18n="modalProvGemini">Google Gemini</option>
-            <option value="vsapi" data-i18n="modalProvCodex">ChatGPT / Codex</option>
+            <option value="vsapi" data-i18n="modalProvCodex">ChatGPT via CC Switch</option>
             <option value="openai" data-i18n="provOpenai">OpenAI Official</option>
             <option value="anthropic" data-i18n="provAnthropic">Anthropic Claude</option>
             <option value="local_vlm" data-i18n="modalProvLocalVlm">Offline Apple Silicon VLM</option>
@@ -1026,7 +1026,7 @@
             </label>
             <div class="actions" style="justify-content:space-between;">
               <button class="ghost" id="modalOpenFullConfigButton" type="button" data-i18n="fullApiSettingsBtn">Full API Settings →</button>
-              <button class="ghost" id="modalSyncCodexButton" type="button" data-i18n="syncCodexBtn">Sync ~/.codex</button>
+              <button class="ghost" id="modalSyncCcSwitchButton" type="button" data-i18n="syncCcSwitchBtn">Sync CC Switch</button>
             </div>
           </div>
         </details>

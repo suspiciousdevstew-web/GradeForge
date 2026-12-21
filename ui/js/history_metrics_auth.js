@@ -1,4 +1,4 @@
-// GradeForge v5.5.4 — Classic History, Rules, Feedback & Auth Recovery
+// GradeForge v5.5.5 — Classic History, Rules, Feedback & Auth Recovery
 
     function highlightEvidenceInText(rawText, terms) {
       const source = String(rawText || "");
@@ -818,6 +818,7 @@
       deepseek: { baseUrl: "https://api.deepseek.com/v1", model: "deepseek-flash", wireApi: "chat_completions", hintKey: "obHintDeepseek" },
       gemini: { baseUrl: "https://generativelanguage.googleapis.com/v1beta", model: "gemini-3.8-flash", wireApi: "chat_completions", hintKey: "obHintGemini" },
       kimi: { baseUrl: "https://api.moonshot.cn/v1", model: "kimi-k3", wireApi: "chat_completions", hintKey: "obHintKimi" },
+      vsapi: { baseUrl: "https://api.openai.com/v1", model: "gpt-6.3-astra", wireApi: "responses", hintKey: "obHintCodex" },
       openai: { baseUrl: "https://api.openai.com/v1", model: "gpt-6.1-sol", wireApi: "responses", hintKey: "obHintOpenai" },
       anthropic: { baseUrl: "https://api.anthropic.com/v1", model: "claude-sonnet-4-20250514", wireApi: "chat_completions", hintKey: "obHintAnthropic" },
       local_vlm: { baseUrl: "http://127.0.0.1", model: "qwen3-vl-2b", wireApi: "chat_completions", hintKey: "obHintLocal" }

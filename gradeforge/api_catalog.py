@@ -95,11 +95,11 @@ PROVIDER_PRESETS: dict[str, dict[str, str]] = {
         "reasoningEffort": "high",
     },
     "vsapi": {
-        "label": "ChatGPT / Codex (~/.codex/auth.json)",
+        "label": "ChatGPT-compatible · CC Switch / Responses API",
         "baseUrl": "https://api.openai.com/v1",
-        "model": "gpt-6.1-sol",
+        "model": "gpt-6.3-astra",
         "wireApi": "responses",
-        "reasoningEffort": "xhigh",
+        "reasoningEffort": "high",
     },
     "openai": {
         "label": "OpenAI (Official API)",
@@ -145,12 +145,25 @@ PROVIDER_PRESETS: dict[str, dict[str, str]] = {
     },
 }
 
-VSAPI_MODEL_SUGGESTIONS: tuple[dict[str, Any], ...] = (
-    {"id": "gpt-6.1-sol", "label": "Hybrid Vision + GPT-6.1 Sol (475k Context · ~/.codex)", "contextWindow": 475000},
-    {"id": "gpt-6.1-terra", "label": "Hybrid Vision + GPT-6.1 Terra (High-Precision Marker)", "contextWindow": 475000},
-    {"id": "gpt-5.6-terra", "label": "Hybrid Vision + GPT-5.6 Terra (High-Precision Marker)", "contextWindow": 272000},
-    {"id": "gpt-5.6-sol", "label": "Hybrid Vision + GPT-5.6 Sol", "contextWindow": 272000},
-    {"id": "gpt-5.6-luna", "label": "Hybrid Vision + GPT-5.6 Luna (Fast / Lightweight)", "contextWindow": 272000},
+VSAPI_MODEL_SUGGESTIONS: tuple[dict[str, Any], ...] = tuple(
+    {"id": model_id, "label": f"GPT · {model_id} (Responses API)"}
+    for model_id in (
+        "gpt-5.3-codex-spark",
+        "gpt-5.4",
+        "gpt-5.4-mini",
+        "gpt-5.6",
+        "gpt-5.6-luna",
+        "gpt-5.6-sol",
+        "gpt-5.6-terra",
+        "gpt-6-astra",
+        "gpt-6-luna",
+        "gpt-6-sol",
+        "gpt-6.1-sol",
+        "gpt-6.1-terra",
+        "gpt-6.2-astra",
+        "gpt-6.2-sol",
+        "gpt-6.3-astra",
+    )
 )
 
 GEMINI_MODEL_SUGGESTIONS: tuple[dict[str, Any], ...] = (
@@ -423,6 +436,58 @@ def _validate_http_url(url: str) -> None:
     parsed = urlparse(url)
     if parsed.scheme not in {"http", "https"} or not parsed.netloc:
         raise ValueError("API Base URL must start with http:// or https:// and include a host.")
+
+
+def _sanitize_vsapi_profile(value: Any) -> dict[str, str]:
+    """Keep only non-secret, validated Responses gateway settings."""
+    if not isinstance(value, dict):
+        return {}
+    profile: dict[str, str] = {}
+    base_url = str(value.get("baseUrl") or "").strip().rstrip("/")
+    if base_url:
+        try:
+            _validate_http_url(base_url)
+        except ValueError:
+            base_url = ""
+        if base_url:
+            profile["baseUrl"] = base_url
+    wire_api = str(value.get("wireApi") or "").strip().lower()
+    if wire_api in WIRE_API_MODES:
+        profile["wireApi"] = wire_api
+    model = str(value.get("model") or "").strip()
+    if model and len(model) <= 200 and not any(ord(char) < 32 for char in model):
+        profile["model"] = model
+    effort = str(value.get("reasoningEffort") or "").strip().lower()
+    if effort in REASONING_EFFORT_LEVELS:
+        profile["reasoningEffort"] = effort
+    return profile
+
+
+def _vsapi_profile_for_save(
+    current: Any,
+    incoming: Any,
+    existing: dict[str, Any],
+    *,
+    existing_provider: str,
+    provider: str,
+    provider_changed: bool,
+    base_url: str,
+    wire_api: str,
+    model: str,
+    reasoning_effort: str,
+) -> dict[str, str]:
+    profile = _sanitize_vsapi_profile(current)
+    if isinstance(incoming, dict):
+        profile.update(_sanitize_vsapi_profile(incoming))
+    if existing_provider == "vsapi" and provider_changed:
+        profile = _sanitize_vsapi_profile({
+            "baseUrl": existing.get("baseUrl"), "wireApi": existing.get("wireApi") or "responses",
+            "model": existing.get("model"), "reasoningEffort": existing.get("reasoningEffort") or "high",
+        })
+    return _sanitize_vsapi_profile({
+        **profile,
+        **({"baseUrl": base_url, "wireApi": wire_api, "model": model, "reasoningEffort": reasoning_effort} if provider == "vsapi" else {}),
+    })
 
 
 def _clamp_float(value: Any, *, minimum: float, maximum: float, default: float) -> float:

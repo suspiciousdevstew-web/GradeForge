@@ -61,6 +61,24 @@ full-fidelity option for downstream analysis.
 * The test package sets both variables to a temp directory before importing `gradeforge`, so tests never touch
   real user data. Run tests with `make test` (`python -m unittest discover -s tests -t .`).
 
+### Responses gateway and CC Switch
+
+`vsapi` is the OpenAI Responses API transport used by ChatGPT-compatible gateways. In the macOS app,
+**Sync CC Switch** reads the current Codex provider from CC Switch's SQLite database in read-only mode. It copies
+the endpoint, wire format, model, reasoning setting, and API credential into GradeForge. Provider credentials are
+stored through the platform secret backend, which is macOS Keychain in the installed app. The sync response is the
+normal masked API configuration and never includes the credential.
+
+For `vsapi` requests, a saved GradeForge provider credential takes precedence over legacy Codex CLI or environment
+credentials. This prevents an unrelated stale `~/.env`, `OPENAI_API_KEY`, or Codex profile value from shadowing the
+credential explicitly saved for the gateway. Legacy Codex credential discovery remains a fallback for existing
+configurations that have not saved a provider credential.
+
+Model choices are fetched from `<configured endpoint>/models` using the provider credential. Results are cached for
+five minutes, with the last successful response retained for up to one hour during temporary gateway failures. A
+curated built-in list remains available when the gateway cannot be reached or has no saved key. Newly returned model
+IDs are selectable without a release, so the list follows the configured gateway's current catalog.
+
 ## Provider failover
 
 `api_config.call_api_chat` calls the configured provider. When it fails, it hands off to

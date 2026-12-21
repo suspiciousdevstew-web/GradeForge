@@ -1,4 +1,4 @@
-// GradeForge v5.5.4 — Classic Jobs, Polling, API Settings, Batch, Rules & Native Export
+// GradeForge v5.5.5 — Classic Jobs, Polling, API Settings, Batch, Rules & Native Export
 
     function collectPrecisionOptions({ forBatch = false } = {}) {
       const activeFmt = (forBatch && $("#batchWorkFormatSelect") && $("#batchWorkFormatSelect").value)
@@ -45,8 +45,8 @@
       renderStatus();
     }
 
-    async function syncCodexConfig(closeModal = false) {
-      const cfg = await api("/api/api-config/sync-codex", {
+    async function syncCcSwitchConfig(closeModal = false) {
+      const cfg = await api("/api/api-config/sync-cc-switch", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({})
@@ -658,11 +658,21 @@
         "deepseek-v4-pro": "Hybrid + DeepSeek V4 Pro",
         "deepseek-reasoner": "Hybrid + DeepSeek R1",
         "deepseek-chat": "Hybrid + DeepSeek Chat",
-        "gpt-6.1-sol": "Hybrid + GPT-6.1 Sol",
-        "gpt-6.1-terra": "Hybrid + GPT-6.1 Terra",
-        "gpt-5.6-terra": "Hybrid + GPT-5.6 Terra",
-        "gpt-5.6-sol": "Hybrid + GPT-5.6 Sol",
-        "gpt-5.6-luna": "Hybrid + GPT-5.6 Luna",
+        "gpt-5.3-codex-spark": "GPT-5.3 Codex Spark",
+        "gpt-5.4": "GPT-5.4",
+        "gpt-5.4-mini": "GPT-5.4 Mini",
+        "gpt-5.6": "GPT-5.6",
+        "gpt-5.6-luna": "GPT-5.6 Luna",
+        "gpt-5.6-sol": "GPT-5.6 Sol",
+        "gpt-5.6-terra": "GPT-5.6 Terra",
+        "gpt-6-astra": "GPT-6 Astra",
+        "gpt-6-luna": "GPT-6 Luna",
+        "gpt-6-sol": "GPT-6 Sol",
+        "gpt-6.1-sol": "GPT-6.1 Sol",
+        "gpt-6.1-terra": "GPT-6.1 Terra",
+        "gpt-6.2-astra": "GPT-6.2 Astra",
+        "gpt-6.2-sol": "GPT-6.2 Sol",
+        "gpt-6.3-astra": "GPT-6.3 Astra",
       };
       const baseLabel = map[m] || m || t("engineLabel");
       if (state.language !== "zh") return baseLabel;
@@ -690,7 +700,7 @@
       if (diag) {
         const counts = status.counts || {};
         diag.innerHTML = `
-          <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagVersion"))}</div><div class="kpi-val">${escapeHtml(status.version || "5.5.4")}</div></div>
+          <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagVersion"))}</div><div class="kpi-val">${escapeHtml(status.version || "5.5.5")}</div></div>
           <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagActiveEngine"))}</div><div class="strong" style="margin-top:4px;">${escapeHtml(`${cfg.provider || "deepseek"}:${cfg.model || "deepseek-flash"}`)}</div></div>
           <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagSavedHistory"))}</div><div class="kpi-val">${Number(counts.history || 0)}</div></div>
           <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagStoredRules"))}</div><div class="kpi-val">${Number(counts.heuristics || 0)}</div></div>

@@ -10,7 +10,7 @@
     document.documentElement.setAttribute("data-theme", "light");
   }
 })();
-// GradeForge v5.5.4 — Classic Workbench State, Bilingual i18n, Theme & Dropzone Bindings
+// GradeForge v5.5.5 — Classic Workbench State, Bilingual i18n, Theme & Dropzone Bindings
     const state = {
       result: null,
       currentSession: null,
@@ -129,13 +129,13 @@
         refreshBtn: "Refresh", clearAllBtn: "Clear All", apiPanelTitle: "AI Provider & API Configuration", checkingBadge: "Checking…",
         providerLabel: "Provider", provDeepseek: "Official DeepSeek API (Default · V4.1 Flash)",
         provKimi: "Moonshot Kimi (K3 / K3.1 Pro Multimodal)", provGemini: "Google Gemini (3.8 Flash / 4 Hydrogen)",
-        provCodex: "ChatGPT / Codex (~/.codex/auth.json)", provOpenai: "OpenAI Official", provAnthropic: "Anthropic Claude",
+        provCodex: "ChatGPT via CC Switch (Responses API)", provOpenai: "OpenAI Official", provAnthropic: "Anthropic Claude",
         provLocalVlm: "v4.0 Local-First Hybrid Engine (Offline VLM)", modalProvDeepseek: "Official DeepSeek API",
-        modalProvKimi: "Moonshot Kimi", modalProvGemini: "Google Gemini", modalProvCodex: "ChatGPT / Codex",
+        modalProvKimi: "Moonshot Kimi", modalProvGemini: "Google Gemini", modalProvCodex: "ChatGPT via CC Switch",
         modalProvLocalVlm: "Offline Apple Silicon VLM", apiKeyLabel: "API Key", modelLabel: "Model",
         connAdvancedSummary: "Connection, Vision & Advanced Protocol", endpointLabel: "Endpoint",
         enableVisionOcrLabel: "Enable Multimodal Vision OCR & Local Hybrid Layer", wireFormatLabel: "Wire Format",
-        defaultReasoningLabel: "Default Reasoning", temperatureLabel: "Temperature", timeoutLabel: "Timeout (s)", syncCodexBtn: "Sync ~/.codex",
+        defaultReasoningLabel: "Default Reasoning", temperatureLabel: "Temperature", timeoutLabel: "Timeout (s)", syncCcSwitchBtn: "Sync CC Switch",
         offlineModelsSummary: "Offline On-Device Models (Apple Silicon)",
         localEngineTitle: "v4.0 Local-First Hybrid Engine (Apple Silicon VLM + OpenCV + SymPy)",
         localEngineSubtitle: "100% offline Apple Silicon GGUF models for local grading or automatic quota fallback.",
@@ -228,7 +228,7 @@
         obHintDeepseek: "Create a key at platform.deepseek.com → API Keys, then paste it above.",
         obHintGemini: "Free-tier keys available at aistudio.google.com → Get API key.",
         obHintKimi: "Create a key at platform.moonshot.cn → API Key Management.",
-        obHintOpenai: "Create a key at platform.openai.com → API Keys.",
+        obHintCodex: "Use your CC Switch endpoint.", obHintOpenai: "Create a key at platform.openai.com → API Keys.",
         obHintAnthropic: "Create a key at console.anthropic.com → API Keys.",
         obHintLocal: "Runs 100% offline on Apple Silicon — no API key needed. Download models in API & Engine.",
         obStep3Title: "Mark Your First Paper", obStep3Sub: "Everything happens in one clean two-column workbench.",
@@ -270,13 +270,13 @@
         refreshBtn: "刷新", clearAllBtn: "清空全部", apiPanelTitle: "AI 服务商与 API 配置", checkingBadge: "检测中…",
         providerLabel: "服务商", provDeepseek: "DeepSeek 官方接口 (默认 · V4.1 Flash)",
         provKimi: "月之暗面 Kimi (K3 / K3.1 Pro 多模态)", provGemini: "Google Gemini (3.8 Flash / 4 Hydrogen)",
-        provCodex: "ChatGPT / Codex (~/.codex/auth.json)", provOpenai: "OpenAI 官方接口", provAnthropic: "Anthropic Claude",
+        provCodex: "ChatGPT（CC Switch · Responses API）", provOpenai: "OpenAI 官方接口", provAnthropic: "Anthropic Claude",
         provLocalVlm: "v4.0 本地混合视觉引擎 (离线 VLM)", modalProvDeepseek: "DeepSeek 官方接口",
-        modalProvKimi: "月之暗面 Kimi", modalProvGemini: "Google Gemini", modalProvCodex: "ChatGPT / Codex",
+        modalProvKimi: "月之暗面 Kimi", modalProvGemini: "Google Gemini", modalProvCodex: "ChatGPT（CC Switch）",
         modalProvLocalVlm: "Apple Silicon 离线视觉模型", apiKeyLabel: "API 密钥", modelLabel: "模型名称",
         connAdvancedSummary: "接口地址、视觉开关与高级协议", endpointLabel: "接口地址",
         enableVisionOcrLabel: "启用多模态视觉 OCR 与本地混合分层", wireFormatLabel: "协议格式",
-        defaultReasoningLabel: "默认推理深度", temperatureLabel: "采样温度", timeoutLabel: "超时时间 (秒)", syncCodexBtn: "同步 ~/.codex",
+        defaultReasoningLabel: "默认推理深度", temperatureLabel: "采样温度", timeoutLabel: "超时时间 (秒)", syncCcSwitchBtn: "同步 CC Switch",
         offlineModelsSummary: "本地离线模型管理 (Apple Silicon)",
         localEngineTitle: "v4.0 本地优先混合引擎 (Apple Silicon VLM + OpenCV + SymPy)",
         localEngineSubtitle: "100% 本地离线 GGUF 视觉模型，支持完全断网阅卷或云端额度兜底。",
@@ -368,7 +368,7 @@
         obHintDeepseek: "前往 platform.deepseek.com → API Keys 创建密钥并粘贴在上方。",
         obHintGemini: "可前往 aistudio.google.com → Get API key 免费获取密钥。",
         obHintKimi: "前往 platform.moonshot.cn → API Key 管理创建密钥。",
-        obHintOpenai: "前往 platform.openai.com → API Keys 创建密钥。",
+        obHintCodex: "使用 CC Switch 接口。", obHintOpenai: "前往 platform.openai.com → API Keys 创建密钥。",
         obHintAnthropic: "前往 console.anthropic.com → API Keys 创建密钥。",
         obHintLocal: "在 Apple Silicon 本地纯离线运行，无需密钥（可在“API 与引擎”中下载模型）。",
         obStep3Title: "三步开始智能阅卷", obStep3Sub: "所有操作均在简洁的双栏工作台中完成。",
@@ -731,7 +731,7 @@
         DeepSeek: "DeepSeek",
         Kimi: "月之暗面 Kimi",
         Gemini: "Google Gemini",
-        "ChatGPT / Codex": "ChatGPT / Codex",
+        "ChatGPT-compatible · CC Switch / Responses API": "ChatGPT · CC Switch / Responses API",
         "Offline Apple Silicon": "Apple Silicon 本地离线"
       };
       return map[g] || g;
@@ -1232,8 +1232,8 @@
       if ($("#checkUpdatesButton")) $("#checkUpdatesButton").addEventListener("click", () => checkUpdates().catch((error) => showToast(error.message || String(error))));
       if ($("#runSampleButton")) $("#runSampleButton").addEventListener("click", () => runSelectedSample().catch((error) => showToast(error.message || String(error))));
       if ($("#downloadSampleButton")) $("#downloadSampleButton").addEventListener("click", () => downloadSelectedSample());
-      if ($("#syncCodexConfigButton")) $("#syncCodexConfigButton").addEventListener("click", () => syncCodexConfig().catch((error) => showToast(error.message || String(error))));
-      if ($("#modalSyncCodexButton")) $("#modalSyncCodexButton").addEventListener("click", () => syncCodexConfig(true).catch((error) => showToast(error.message || String(error))));
+      if ($("#syncCcSwitchConfigButton")) $("#syncCcSwitchConfigButton").addEventListener("click", () => syncCcSwitchConfig().catch((error) => showToast(error.message || String(error))));
+      if ($("#modalSyncCcSwitchButton")) $("#modalSyncCcSwitchButton").addEventListener("click", () => syncCcSwitchConfig(true).catch((error) => showToast(error.message || String(error))));
 
       if ($("#apiProviderInput")) {
         $("#apiProviderInput").addEventListener("change", () => applyPresetToInputs($("#apiProviderInput").value, "#apiBaseUrlInput", "#apiModelInput", "#apiWireInput", "#apiReasoningEffortInput"));

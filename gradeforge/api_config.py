@@ -54,6 +54,8 @@ from .api_catalog import (
     _is_unit_test_process,
     _parse_bool,
     _sanitize_provider_keys,
+    _sanitize_vsapi_profile,
+    _vsapi_profile_for_save,
     _validate_http_url,
     is_deepseek_vision_model,
     is_insufficient_tokens_or_quota_error,
@@ -80,6 +82,7 @@ from .api_providers import (
     _strip_closed_think_tags,
 )
 from .config import API_CONFIG_FILE, ROOT_DIR, ensure_data_files, load_local_env
+from .cc_switch import sync_cc_switch_config_to_gradeforge
 from .keychain import (
     backend_name as keychain_backend_name,
     delete_secret,
@@ -96,6 +99,7 @@ from .local_vlm import (
     is_local_vlm_profile_ready,
     resolve_llama_server_binary,
 )
+from .model_discovery import fetch_vsapi_model_suggestions
 
 _API_CONFIG_LOCK = Lock()
 _KIMI_STATE_LOCK = Lock()
@@ -218,6 +222,7 @@ def load_api_config() -> dict[str, Any]:
     file_key = str(file_data.get("apiKey") or "").strip()
     bundled_seed_keys = _read_bundled_provider_keys()
     provider_keys = {**bundled_seed_keys, **_sanitize_provider_keys(file_data.get("providerKeys"))}
+    vsapi_profile = _sanitize_vsapi_profile(file_data.get("vsapiProfile"))
     cleared_providers = {str(p or "").strip().lower() for p in (file_data.get("clearedProviders") or [])}
     for cp in cleared_providers:
         provider_keys.pop(cp, None)
@@ -229,13 +234,13 @@ def load_api_config() -> dict[str, Any]:
         or (detected_env_key if detected_env_provider == provider or not raw_provider else "")
     )
     codex_key = "" if explicitly_cleared else str(prof.get("apiKey") or "").strip()
+    vault_key = provider_keys.get(provider, "")
     use_codex_auth = (
         not explicitly_cleared
         and provider in {"vsapi", "openai", "openai-compatible"}
         and bool(codex_key)
-        and (bool(file_data.get("useCodexAuth")) or not file_key or file_key == codex_key)
+        and (bool(file_data.get("useCodexAuth")) or (not file_key and not vault_key) or file_key == codex_key)
     )
-    vault_key = provider_keys.get(provider, "")
 
     if provider == "local_vlm":
         base_url = "http://127.0.0.1"
@@ -335,6 +340,7 @@ def load_api_config() -> dict[str, Any]:
         "codexAuthPath": str(prof.get("authPath") or _codex_auth_path()),
         "apiKey": api_key,
         "providerKeys": provider_keys,
+        "vsapiProfile": vsapi_profile,
         "baseUrl": base_url.rstrip("/"),
         "wireApi": wire_api,
         "model": model,
@@ -388,16 +394,17 @@ def resolve_provider_profile(target_provider: str, target_model: Optional[str] =
         codex_key = str(prof.get("apiKey") or "").strip()
         vault_key = str(provider_keys.get("vsapi") or "").strip()
         env_key = os.environ.get("OPENAI_API_KEY", "").strip()
-        api_key = codex_key or vault_key or env_key
+        api_key = vault_key or codex_key or env_key
         source = (
-            str(prof.get("source") or str(_codex_auth_path()))
-            if codex_key
-            else ("macos-keychain (vsapi)" if vault_key else ("env" if env_key else "unset"))
+            "macos-keychain (vsapi)"
+            if vault_key
+            else (str(prof.get("source") or str(_codex_auth_path())) if codex_key else ("env" if env_key else "unset"))
         )
-        base_url = str(prof.get("baseUrl") or preset["baseUrl"]).strip()
-        wire_api = str(prof.get("wireApi") or preset["wireApi"]).strip().lower()
-        model = str(target_model or prof.get("model") or preset["model"]).strip()
-        effort = str(prof.get("reasoningEffort") or preset["reasoningEffort"]).strip().lower()
+        saved_profile = _sanitize_vsapi_profile(cfg.get("vsapiProfile"))
+        base_url = str(saved_profile.get("baseUrl") or prof.get("baseUrl") or preset["baseUrl"]).strip()
+        wire_api = str(saved_profile.get("wireApi") or prof.get("wireApi") or preset["wireApi"]).strip().lower()
+        model = str(target_model or saved_profile.get("model") or prof.get("model") or preset["model"]).strip()
+        effort = str(saved_profile.get("reasoningEffort") or prof.get("reasoningEffort") or preset["reasoningEffort"]).strip().lower()
     else:
         vault_key = str(provider_keys.get(prov) or "").strip()
         env_key = _detect_env_key_for_provider(prov)
@@ -469,7 +476,8 @@ def list_selectable_marking_models() -> list[dict[str, Any]]:
     ds_ids = {item["id"] for item in DEEPSEEK_MODEL_SUGGESTIONS}
     kimi_ids = {item["id"] for item in KIMI_MODEL_SUGGESTIONS}
     gem_ids = {item["id"] for item in GEMINI_MODEL_SUGGESTIONS}
-    vs_ids = {item["id"] for item in VSAPI_MODEL_SUGGESTIONS}
+    vsapi_model_suggestions = fetch_vsapi_model_suggestions(resolve_provider_profile("vsapi"), VSAPI_MODEL_SUGGESTIONS)
+    vs_ids = {item["id"] for item in vsapi_model_suggestions}
 
     ds_group = "Hybrid Vision + DeepSeek · Official API (Default)"
     if active_provider == "deepseek" and active_model and active_model not in ds_ids:
@@ -489,7 +497,7 @@ def list_selectable_marking_models() -> list[dict[str, Any]]:
         _add("gemini", item["id"], item["label"], "Hybrid Vision + Google Gemini · Free Tier", gem_ready, context_window=item.get("contextWindow"))
 
     if active_provider == "vsapi" and active_model and active_model not in vs_ids:
-        _add("vsapi", active_model, f"Hybrid Vision + {active_model} (Custom Codex)", "ChatGPT / Codex · ~/.codex/auth.json", codex_ready)
+        _add("vsapi", active_model, f"GPT · {active_model} (Custom Responses API)", "ChatGPT-compatible · CC Switch / Responses API", codex_ready)
 
     llama_avail = resolve_llama_server_binary() is not None
     for item in LOCAL_VLM_MODEL_SUGGESTIONS:
@@ -513,8 +521,8 @@ def list_selectable_marking_models() -> list[dict[str, Any]]:
         ram_badge="CPU <50MB",
     )
 
-    for item in VSAPI_MODEL_SUGGESTIONS:
-        _add("vsapi", item["id"], item["label"], "ChatGPT / Codex · ~/.codex/auth.json", codex_ready, context_window=item.get("contextWindow"))
+    for item in vsapi_model_suggestions:
+        _add("vsapi", item["id"], item["label"], "ChatGPT-compatible · CC Switch / Responses API", codex_ready, context_window=item.get("contextWindow"))
 
     for prov in ("openai", "anthropic", "openai-compatible"):
         preset = PROVIDER_PRESETS[prov]
@@ -576,7 +584,11 @@ def select_active_model(choice_id: str) -> dict[str, Any]:
     }
     if prov == "vsapi":
         codex_prof = load_codex_runtime_profile()
-        payload["useCodexAuth"] = bool(codex_prof.get("apiKey"))
+        payload["useCodexAuth"] = (
+            bool(cfg.get("useCodexAuth"))
+            if cfg["provider"] == "vsapi"
+            else bool(codex_prof.get("apiKey") and not (cfg.get("providerKeys") or {}).get("vsapi"))
+        )
         payload["reasoningEffort"] = resolved.get("reasoningEffort") or "xhigh"
     elif prov == "gemini":
         payload["reasoningEffort"] = cfg["reasoningEffort"] if cfg["provider"] == "gemini" else "medium"
@@ -599,12 +611,23 @@ def masked_api_config() -> dict[str, Any]:
     kimi_prof = resolve_provider_profile("kimi")
     deepseek_prof = resolve_provider_profile("deepseek")
     vsapi_prof = resolve_provider_profile("vsapi")
+    presets = {key: dict(value) for key, value in PROVIDER_PRESETS.items()}
+    if vsapi_prof.get("apiKey"):
+        presets["vsapi"].update(
+            {
+                "baseUrl": vsapi_prof["baseUrl"],
+                "wireApi": vsapi_prof["wireApi"],
+                "model": cfg["model"] if cfg["provider"] == "vsapi" else vsapi_prof["model"],
+                "reasoningEffort": vsapi_prof["reasoningEffort"],
+            }
+        )
     file_preview = {
         "provider": cfg["provider"],
         "useCodexAuth": cfg["useCodexAuth"],
         "enableProviderFailover": cfg["enableProviderFailover"],
         "apiKey": masked if api_key else "",
         "providerKeys": provider_keys_masked,
+        "vsapiProfile": dict(cfg.get("vsapiProfile") or {}),
         "baseUrl": cfg["baseUrl"],
         "wireApi": cfg["wireApi"],
         "model": cfg["model"],
@@ -645,10 +668,10 @@ def masked_api_config() -> dict[str, Any]:
         "secretBackend": keychain_backend_name(ephemeral=_secret_scope_and_mode()[1]),
         "configPath": str(API_CONFIG_FILE),
         "envFilePath": str(ROOT_DIR / ".env.local"),
-        "presets": PROVIDER_PRESETS,
+        "presets": presets,
         "wireApiModes": list(WIRE_API_MODES),
         "localModelSuggestions": list(LOCAL_VLM_MODEL_SUGGESTIONS),
-        "modelSuggestions": list(VSAPI_MODEL_SUGGESTIONS),
+        "modelSuggestions": fetch_vsapi_model_suggestions(resolve_provider_profile("vsapi"), VSAPI_MODEL_SUGGESTIONS),
         "geminiModelSuggestions": list(GEMINI_MODEL_SUGGESTIONS),
         "kimiModelSuggestions": list(KIMI_MODEL_SUGGESTIONS),
         "deepseekModelSuggestions": list(DEEPSEEK_MODEL_SUGGESTIONS),
@@ -679,6 +702,7 @@ def save_api_config(payload: dict[str, Any]) -> dict[str, Any]:
     codex_key = str(load_codex_runtime_profile().get("apiKey") or "").strip()
     with _API_CONFIG_LOCK:
         existing = _read_json_unlocked()
+        existing_provider = str(existing.get("provider") or "").strip().lower()
         provider = str(payload.get("provider") or existing.get("provider") or DEFAULT_CONFIG["provider"]).strip().lower()
         if provider not in PROVIDER_PRESETS:
             provider = "openai-compatible"
@@ -705,6 +729,7 @@ def save_api_config(payload: dict[str, Any]) -> dict[str, Any]:
         existing_key = str(existing.get("apiKey") or "").strip()
         explicitly_cleared = bool(existing.get("apiKeyCleared"))
         use_codex_auth = bool(existing.get("useCodexAuth", (not existing_key) and provider == "vsapi"))
+        use_provider_key = "useCodexAuth" in payload and not _parse_bool(payload.get("useCodexAuth"), default=use_codex_auth)
         if "useCodexAuth" in payload:
             use_codex_auth = _parse_bool(payload.get("useCodexAuth"), default=use_codex_auth)
 
@@ -729,7 +754,7 @@ def save_api_config(payload: dict[str, Any]) -> dict[str, Any]:
                 or (vault_masked and candidate_key == vault_masked)
             ):
                 api_key = "" if provider_changed else existing_key
-            elif codex_key and candidate_key == codex_key and provider in {"vsapi", "openai", "openai-compatible"}:
+            elif not use_provider_key and codex_key and candidate_key == codex_key and provider in {"vsapi", "openai", "openai-compatible"}:
                 api_key = ""
                 explicitly_cleared = False
                 use_codex_auth = True
@@ -779,6 +804,12 @@ def save_api_config(payload: dict[str, Any]) -> dict[str, Any]:
         ).strip().lower()
         reasoning_effort = effort_in if effort_in in REASONING_EFFORT_LEVELS else "xhigh"
 
+        vsapi_profile = _vsapi_profile_for_save(
+            existing.get("vsapiProfile"), payload.get("vsapiProfile"), existing,
+            existing_provider=existing_provider, provider=provider, provider_changed=provider_changed,
+            base_url=base_url, wire_api=wire_api, model=model, reasoning_effort=reasoning_effort,
+        )
+
         raw_disable_store = payload.get("disableResponseStorage", existing.get("disableResponseStorage", True))
         disable_storage = _parse_bool(raw_disable_store, default=True)
         enable_failover = _parse_bool(
@@ -816,6 +847,7 @@ def save_api_config(payload: dict[str, Any]) -> dict[str, Any]:
             "enableProviderFailover": enable_failover,
             "apiKey": "" if use_codex_auth else api_key,
             "providerKeys": provider_keys,
+            "vsapiProfile": vsapi_profile,
             "baseUrl": base_url.rstrip("/"),
             "wireApi": wire_api,
             "model": model,
@@ -1774,6 +1806,7 @@ __all__ = [
     "save_api_config",
     "save_raw_api_config",
     "select_active_model",
+    "sync_cc_switch_config_to_gradeforge",
     "sync_codex_config_to_gradeforge",
     "test_api_connection",
 ]
