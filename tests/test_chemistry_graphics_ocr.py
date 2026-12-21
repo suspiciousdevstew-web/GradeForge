@@ -36,10 +36,10 @@ ALEXPR_QP_21 = Path("/Users/stevensuper/Desktop/Alexpr/CAIE_Chemistry_9701/2025_
 
 class TestV451ChemistryGraphicsOcr(unittest.TestCase):
     def test_version_bumped_to_4_5_1(self) -> None:
-        self.assertEqual(gradeforge.__version__, "5.5.3")
-        self.assertEqual(ai_status()["hybridEngineVersion"], "5.5.3")
+        self.assertEqual(gradeforge.__version__, "5.5.4")
+        self.assertEqual(ai_status()["hybridEngineVersion"], "5.5.4")
         ui_html = "\n".join(p.read_text(encoding="utf-8") for p in sorted((Path(__file__).resolve().parents[1] / "ui").rglob("*")) if p.suffix in {".html", ".css", ".js"} and "vendor" not in p.parts)
-        self.assertIn("GradeForge v5.5.3", ui_html)
+        self.assertIn("GradeForge v5.5.4", ui_html)
 
     def test_noisy_bond_ocr_suppressed_during_vlm_structure_fusion(self) -> None:
         self.assertTrue(is_noisy_ocr_on_drawn_structure("O\n11 -Kon\nθ"))

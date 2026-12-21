@@ -1,4 +1,4 @@
-// GradeForge v5.5.3 — Classic Jobs, Polling, API Settings, Batch, Rules & Native Export
+// GradeForge v5.5.4 — Classic Jobs, Polling, API Settings, Batch, Rules & Native Export
 
     function collectPrecisionOptions({ forBatch = false } = {}) {
       const activeFmt = (forBatch && $("#batchWorkFormatSelect") && $("#batchWorkFormatSelect").value)
@@ -222,6 +222,13 @@
       try {
         state.feedback = await api("/api/feedback");
         renderFeedback();
+      } catch (_err) { /* optional */ }
+    }
+
+    async function refreshReviews() {
+      try {
+        state.reviews = await api("/api/reviews");
+        if (typeof renderReviews === "function") renderReviews();
       } catch (_err) { /* optional */ }
     }
 
@@ -467,6 +474,11 @@
               <div class="kpi-card"><div class="micro-label">${t("classMedian")}</div><div class="kpi-val">${number(sum.medianMarks)}</div></div>
               <div class="kpi-card"><div class="micro-label">${t("passRate")}</div><div class="kpi-val">${Math.round(sum.passRate || 0)}%</div></div>
             </div>
+            <details class="adv-details batch-insights-details">
+              <summary>${escapeHtml(t("classInsights"))}</summary>
+              <div class="small muted" style="margin:4px 0 10px;">${escapeHtml(t("classInsightsSub"))}</div>
+              ${renderBatchInsights(sum)}
+            </details>
             <div class="markings-scroll-pane qa-table-wrap" data-scroll-inner>
               <table class="qa-explain-table">
                 <thead><tr><th>${escapeHtml(t("studentCol"))}</th><th>${escapeHtml(t("scoreLabel"))}</th><th>${escapeHtml(t("gradeCol"))}</th><th>${escapeHtml(t("actionCol"))}</th></tr></thead>
@@ -499,6 +511,20 @@
           renderResult(state.result);
         });
       });
+    }
+
+    function renderBatchInsights(summary) {
+      const qStats = Array.isArray(summary && summary.questionStats) ? summary.questionStats : [];
+      const pointStats = Array.isArray(summary && summary.pointStats) ? summary.pointStats : [];
+      if (!qStats.length && !pointStats.length) return `<div class="empty" style="min-height:80px;padding:10px 4px;"><div class="empty-sub">${escapeHtml(t("noClassInsights"))}</div></div>`;
+      const qRows = qStats.slice().sort((a, b) => Number(a.averagePercentage || 0) - Number(b.averagePercentage || 0)).slice(0, 8).map((item) => `
+        <div class="review-insight-row"><span class="strong">Q${escapeHtml(item.questionNumber)}</span><span class="mono">${Math.round(Number(item.averagePercentage || 0))}%</span><span class="small muted">${Number(item.zeroMarksCount || 0)} zero · ${Number(item.fullMarksCount || 0)} full</span></div>`).join("");
+      const pRows = pointStats.slice(0, 5).map((item) => {
+        const label = item.markCode || item.pointId || "P";
+        const req = String(item.requirement || "").slice(0, 120);
+        return `<div class="review-insight-row"><span class="badge-mini mono">Q${escapeHtml(item.questionNumber)} · ${escapeHtml(label)}</span><span class="small" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(req)}</span><span class="small muted">${Number(item.missedCount || 0)} ${escapeHtml(t("missedBy"))}</span></div>`;
+      }).join("");
+      return `<div class="batch-insights-grid"><div><div class="micro-label" style="margin-bottom:6px;">${escapeHtml(t("itemAnalysis"))}</div>${qRows}</div><div><div class="micro-label" style="margin-bottom:6px;">${escapeHtml(t("missingPrefix"))}</div>${pRows || `<div class="small muted">${escapeHtml(t("noClassInsights"))}</div>`}</div></div>`;
     }
 
     async function exportBatchBundle(batch, kind = "csv", btn = null) {
@@ -664,7 +690,7 @@
       if (diag) {
         const counts = status.counts || {};
         diag.innerHTML = `
-          <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagVersion"))}</div><div class="kpi-val">${escapeHtml(status.version || "5.5.3")}</div></div>
+          <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagVersion"))}</div><div class="kpi-val">${escapeHtml(status.version || "5.5.4")}</div></div>
           <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagActiveEngine"))}</div><div class="strong" style="margin-top:4px;">${escapeHtml(`${cfg.provider || "deepseek"}:${cfg.model || "deepseek-flash"}`)}</div></div>
           <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagSavedHistory"))}</div><div class="kpi-val">${Number(counts.history || 0)}</div></div>
           <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagStoredRules"))}</div><div class="kpi-val">${Number(counts.heuristics || 0)}</div></div>

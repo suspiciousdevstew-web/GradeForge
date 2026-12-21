@@ -590,3 +590,4 @@ class SqliteListStore:
 heuristics_store = SqliteListStore("heuristics", legacy_json_path=HEURISTICS_FILE)
 history_store = SqliteListStore("history", legacy_json_path=HISTORY_FILE)
 feedback_store = SqliteListStore("feedback", legacy_json_path=FEEDBACK_FILE)
+review_store = SqliteListStore("review_items")

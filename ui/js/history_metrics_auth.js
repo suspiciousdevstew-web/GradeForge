@@ -1,4 +1,4 @@
-// GradeForge v5.5.3 — Classic History, Rules, Feedback & Auth Recovery
+// GradeForge v5.5.4 — Classic History, Rules, Feedback & Auth Recovery
 
     function highlightEvidenceInText(rawText, terms) {
       const source = String(rawText || "");
@@ -333,6 +333,94 @@
       list.querySelectorAll("[data-del-fb]").forEach((btn) => {
         btn.addEventListener("click", () => deleteFeedback(btn.dataset.delFb).catch((e) => showToast(e.message || String(e))));
       });
+    }
+
+    function reviewStatusLabel(status) {
+      const key = String(status || "open").toLowerCase();
+      return key === "reviewed" ? t("reviewReviewed") : (key === "dismissed" ? t("reviewDismissed") : t("reviewOpen"));
+    }
+
+    function renderReviews() {
+      const panel = $("#reviewQueuePanel");
+      if (!panel) return;
+      const rows = Array.isArray(state.reviews) ? state.reviews : [];
+      const openRows = rows.filter((row) => String(row.status || "open") === "open");
+      const displayRows = openRows.length ? openRows : rows.slice(0, 6);
+      if (!displayRows.length) {
+        panel.innerHTML = `<div class="empty" style="min-height:110px;padding:14px 8px;">${SVG.emptyHistory}<div class="empty-sub">${escapeHtml(t("noSavedReviews"))}</div></div>`;
+        return;
+      }
+      panel.innerHTML = `
+        <div class="panel-header" style="padding:0 0 9px;">
+          <div><h3 class="panel-title">${escapeHtml(t("reviewQueue"))}</h3><div class="small muted">${escapeHtml(t("reviewQueueSub"))}</div></div>
+          <span class="badge-mini">${openRows.length} ${escapeHtml(t("reviewOpen"))}</span>
+        </div>
+        <div class="stack" style="gap:7px;">
+          ${displayRows.map((row) => {
+            const status = String(row.status || "open");
+            const target = `${row.studentName || t("studentCol")} · ${row.paperTitle || t("markedPaperFallback")}`;
+            const point = row.markCode || row.pointId || t("reviewPoint");
+            return `<article class="history-row-card" style="cursor:default;">
+              <div style="min-width:0;flex:1 1 auto;">
+                <div class="actions" style="gap:6px;"><span class="badge-mini mono">Q${escapeHtml(row.questionNumber || "?")}</span><span class="badge-mini">${escapeHtml(point)}</span><span class="badge-mini">${escapeHtml(reviewStatusLabel(status))}</span></div>
+                <div class="strong" style="margin-top:5px;">${escapeHtml(target)}</div>
+                <div class="small muted" style="margin-top:2px;">${escapeHtml(row.requirement || row.reason || "")}</div>
+              </div>
+              <div class="actions" style="flex:0 0 auto;">
+                <button class="secondary" type="button" data-open-review="${escapeHtml(row.id || "")}" style="min-height:28px;padding:0 9px;font-size:12px;">${escapeHtml(t("openSavedPaper"))}</button>
+                ${status === "open" ? `<button class="ghost" type="button" data-review-status="reviewed" data-review-id="${escapeHtml(row.id || "")}" style="min-height:28px;padding:0 8px;font-size:12px;">${escapeHtml(t("markReviewed"))}</button>` : `<button class="ghost" type="button" data-review-status="open" data-review-id="${escapeHtml(row.id || "")}" style="min-height:28px;padding:0 8px;font-size:12px;">${escapeHtml(t("reopenReview"))}</button>`}
+                ${status === "open" ? `<button class="ghost" type="button" data-review-status="dismissed" data-review-id="${escapeHtml(row.id || "")}" style="min-height:28px;padding:0 8px;font-size:12px;">${escapeHtml(t("dismissReview"))}</button>` : ""}
+              </div>
+            </article>`;
+          }).join("")}
+        </div>`;
+      panel.querySelectorAll("[data-review-status]").forEach((btn) => {
+        btn.addEventListener("click", () => updateReviewStatus(btn.dataset.reviewId, btn.dataset.reviewStatus));
+      });
+      panel.querySelectorAll("[data-open-review]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const row = rows.find((item) => item.id === btn.dataset.openReview);
+          if (row && row.historyId) openHistoryEntry(row.historyId);
+        });
+      });
+    }
+
+    async function updateReviewStatus(id, status) {
+      if (!id) return;
+      await api(`/api/reviews/${encodeURIComponent(id)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status })
+      });
+      await refreshReviews();
+    }
+
+    async function saveReviewItem(questionNumber, pointId) {
+      const historyId = state.activeHistoryId || (state.result && state.result.audit && state.result.audit.historyId);
+      if (!historyId || !state.result) {
+        showToast(t("historySessionBadge"));
+        return;
+      }
+      const row = (state.result.breakdown || []).find((item) => String(item.questionNumber) === String(questionNumber));
+      const point = row && (row.pointLedger || []).find((item) => String(item.pointId || "") === String(pointId || ""));
+      if (!row || !point) return;
+      await api("/api/reviews", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          historyId,
+          questionNumber: row.questionNumber,
+          pointId: point.pointId,
+          markCode: point.markCode,
+          requirement: point.requirement,
+          reason: point.rationale || row.studentComment || row.reasoning,
+          paperTitle: $("#paperTitleInput")?.value || state.previousSession?.paperTitle || "Assessment",
+          studentName: $("#studentNameInput")?.value || state.previousSession?.studentName || "Student",
+          subject: state.result.subject || "General"
+        })
+      });
+      await refreshReviews();
+      showToast(t("savedForReview"));
     }
 
     function getStoredAuthToken() {

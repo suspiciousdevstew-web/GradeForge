@@ -17,6 +17,7 @@ flowchart TD
     GRADE --> NARR["narrative: student summary + teacher report"]
     WF --> ALIGN["workflow.align_result_to_script: answer boxes and earned-mark highlights"]
     WF --> HIST["storage.history_store (SQLite data/gradeforge.db)"]
+    HIST --> REVIEW["storage.review_store (saved review queue)"]
     SRV -->|GET /api/mark-paper/status| UI
     UI -->|POST /api/export-report| REP["reports.py: PDF / DOCX / HTML"]
 ```
@@ -25,6 +26,9 @@ Class batches (`batch.run_batch_marking`) parse the shared mark scheme **once**,
 `extract_student_script → grade_submission → align_result_to_script → refresh_marking_confidence →
 build_history_payload` stages per student (optionally in parallel threads). Batch and single-paper marking share
 these stage functions in `workflow.py`, so OCR, cover-page, crossed-out and template-alignment behaviour is identical.
+The batch summary also aggregates question averages and the most frequently missed atomic marking points from each
+student's `pointLedger`. The UI presents these as a collapsed Class insights section, while CSV export remains the
+full-fidelity option for downstream analysis.
 
 ## Modules by layer
 
@@ -49,7 +53,9 @@ these stage functions in `workflow.py`, so OCR, cover-page, crossed-out and temp
   with `GRADEFORGE_DB_FILE`), `api_config.json` (provider settings — `chmod 600`; keys live in the macOS Keychain),
   `gradeforge.log` and `page_assets/` (rendered page PNGs referenced by history entries). Legacy `history.json`,
   `heuristics.json` and `feedback.json` files are migrated into SQLite once on first access.
-* Retention: 300 history entries, 500 rules, 500 feedback rows (`storage.HISTORY_LIMIT` etc.); page-asset sessions are
+* Retention: 300 history entries, 500 rules, 500 feedback rows (`storage.HISTORY_LIMIT` etc.); saved review items are
+  kept in the same SQLite database and are intentionally separate from teacher calibration feedback. They link to a
+  history ID and question/point ID, and support `open`, `reviewed`, and `dismissed` states. Page-asset sessions are
   pruned to `workflow.PAGE_ASSET_SESSION_LIMIT` (history limit + headroom) so saved History entries keep their page images.
 * `GRADEFORGE_MODELS_DIR` holds on-device GGUF weights (kept outside the app bundle so its signature stays valid).
 * The test package sets both variables to a temp directory before importing `gradeforge`, so tests never touch

@@ -83,10 +83,12 @@ from .storage import (
     HEURISTICS_LIMIT,
     HISTORY_LIMIT,
     feedback_store,
+    review_store,
     heuristics_store,
     history_store,
     new_id,
     summarize_history_record,
+    utc_now,
 )
 from .telemetry import clear_provider_metrics, summarize_provider_metrics
 from .updates import check_for_updates
@@ -307,6 +309,7 @@ def status() -> dict[str, Any]:
             "history": history_store.count(),
             "heuristics": heuristics_store.count(),
             "feedback": feedback_store.count(),
+            "reviews": review_store.count(),
         },
     }
 
@@ -614,6 +617,77 @@ def get_history(summary: bool = False) -> list[dict[str, Any]]:
 @app.get("/api/feedback")
 def get_feedback() -> list[dict[str, Any]]:
     return feedback_store.read()
+
+
+@app.get("/api/reviews")
+def get_reviews(status: str = "") -> list[dict[str, Any]]:
+    """Return saved question/mark-point review items, newest first."""
+    rows = review_store.read()
+    wanted = str(status or "").strip().lower()
+    if wanted:
+        rows = [row for row in rows if str(row.get("status") or "open").lower() == wanted]
+    return rows
+
+
+@app.post("/api/reviews")
+def add_review(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    if not isinstance(body, dict):
+        raise HTTPException(status_code=400, detail="Review item must be an object.")
+    history_id = str(body.get("historyId") or "").strip()
+    question_number = str(body.get("questionNumber") or "").strip()
+    if not history_id or not question_number:
+        raise HTTPException(status_code=400, detail="A historyId and questionNumber are required.")
+    if history_store.get(history_id) is None:
+        raise HTTPException(status_code=404, detail="The linked marking is no longer available.")
+    point_id = str(body.get("pointId") or "").strip()
+    existing = next(
+        (
+            row for row in review_store.read()
+            if row.get("historyId") == history_id
+            and str(row.get("questionNumber") or "") == question_number
+            and str(row.get("pointId") or "") == point_id
+            and str(row.get("status") or "open") == "open"
+        ),
+        None,
+    )
+    if existing:
+        return existing
+    row = {
+        "historyId": history_id,
+        "questionNumber": question_number,
+        "pointId": point_id,
+        "markCode": str(body.get("markCode") or "").strip(),
+        "requirement": str(body.get("requirement") or "").strip()[:500],
+        "reason": str(body.get("reason") or "").strip()[:700],
+        "paperTitle": str(body.get("paperTitle") or "Assessment").strip()[:240],
+        "studentName": str(body.get("studentName") or "Student").strip()[:160],
+        "subject": str(body.get("subject") or "General").strip()[:120],
+        "status": "open",
+    }
+    return review_store.prepend(row, prefix="review")
+
+
+@app.put("/api/reviews/{review_id}")
+def update_review(review_id: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    if not isinstance(body, dict):
+        raise HTTPException(status_code=400, detail="Review update must be an object.")
+    status = str(body.get("status") or "").strip().lower()
+    if status not in {"open", "reviewed", "dismissed"}:
+        raise HTTPException(status_code=400, detail="Review status must be open, reviewed, or dismissed.")
+    updates: dict[str, Any] = {"status": status}
+    if status == "reviewed":
+        updates["reviewedAt"] = utc_now()
+    elif status == "open":
+        updates["reviewedAt"] = ""
+    updated = review_store.update(review_id, updates)
+    if updated is None:
+        raise HTTPException(status_code=404, detail="Review item not found.")
+    return updated
+
+
+@app.delete("/api/reviews/{review_id}")
+def delete_review(review_id: str) -> dict[str, bool]:
+    return {"deleted": review_store.delete(review_id)}
 
 
 @app.post("/api/feedback")

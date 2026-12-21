@@ -76,7 +76,7 @@ class CoreTests(unittest.TestCase):
 
         ai_st = configured_ai_status()
         self.assertTrue(ai_st["localAiRemoved"])
-        self.assertEqual(ai_st["hybridEngineVersion"], "5.5.3")
+        self.assertEqual(ai_st["hybridEngineVersion"], "5.5.4")
         self.assertIn("gpt-5.6-terra", ai_st["markingAuthority"])
 
     def test_responses_api_sse_stream_parsing_and_token_telemetry(self) -> None:

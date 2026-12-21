@@ -1,4 +1,4 @@
-// GradeForge v5.5.3 — Classic Spatial Paper & Markings Renderer, Confidence Canton & 2-Column Table
+// GradeForge v5.5.4 — Classic Spatial Paper & Markings Renderer, Confidence Canton & 2-Column Table
 
     const DARK_SCAN_TEST_KEY = "gradeforgeDarkScanReverseTest";
 
@@ -291,6 +291,9 @@
           const quoteHtml = pt.verbatimQuote
             ? `<div class="muted small" style="margin-top:3px;">“${escapeHtml(pt.verbatimQuote)}”${hasBox ? ` · <u>${escapeHtml(t("highlightedOnScript"))}</u>` : ""}</div>`
             : "";
+          const reviewButton = (st !== "awarded" && st !== "ecf_awarded")
+            ? `<button type="button" class="q-expand-btn review-save-btn" data-save-review="1" data-review-q="${escapeHtml(qKey)}" data-review-point="${escapeHtml(String(pt.pointId || ""))}" title="${escapeHtml(t("saveForReview"))}">${escapeHtml(t("saveForReview"))}</button>`
+            : "";
           return `
             <div class="pt-row ${cls} clickable-pt" data-pt-jump-q="${escapeHtml(qKey)}" data-pt-jump-id="${escapeHtml(String(pt.pointId || ""))}">
               <div class="pt-head">
@@ -299,7 +302,7 @@
                   ${codeBadge}
                   <span class="rich-md">${formatRichText(pt.requirement || "", { inline: true })}</span>
                 </span>
-                <span class="mono strong" style="white-space:nowrap;">${number(pt.awardedMarks)}/${number(pt.maxMarks)}</span>
+                <span class="actions" style="gap:6px;align-items:center;">${reviewButton}<span class="mono strong" style="white-space:nowrap;">${number(pt.awardedMarks)}/${number(pt.maxMarks)}</span></span>
               </div>
               ${quoteHtml}
               ${pt.rationale ? `<div class="muted small rich-md" style="margin-top:3px;">${formatRichText(pt.rationale, { inline: true })}</div>` : ""}
@@ -872,6 +875,14 @@
           const pid = ptRow.dataset.ptJumpId;
           state.selectedQuestion = qk;
           focusQuestionInWorkbench(qk, { scroll: true, pointId: pid });
+        });
+      });
+
+      panelRoot.querySelectorAll("[data-save-review]").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (typeof saveReviewItem !== "function") return;
+          saveReviewItem(btn.dataset.reviewQ, btn.dataset.reviewPoint).catch((error) => showToast(error.message || String(error)));
         });
       });
 

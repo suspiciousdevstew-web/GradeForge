@@ -10,9 +10,7 @@
     document.documentElement.setAttribute("data-theme", "light");
   }
 })();
-
-// GradeForge v5.5.3 — Classic Workbench State, Bilingual i18n, Theme & Dropzone Bindings
-
+// GradeForge v5.5.4 — Classic Workbench State, Bilingual i18n, Theme & Dropzone Bindings
     const state = {
       result: null,
       currentSession: null,
@@ -57,6 +55,7 @@
       history: [],
       heuristics: [],
       feedback: [],
+      reviews: [],
       status: null,
       models: [],
       apiConfig: null,
@@ -78,7 +77,6 @@
       cantonExpanded: false,
       cantonDismissed: false
     };
-
     const SVG = {
       sun: `<span class="sf-icon sf-sun sf-15" aria-hidden="true"></span>`,
       moon: `<span class="sf-icon sf-moon sf-15" aria-hidden="true"></span>`,
@@ -97,7 +95,6 @@
       emptyRules: `<span class="sf-icon sf-book empty-illustration" aria-hidden="true"></span>`,
       emptyFeedback: `<span class="sf-icon sf-bubble-check empty-illustration" aria-hidden="true"></span>`
     };
-
     const I18N = {
       en: {
         bootInitializing: "Loading", navSectionsAria: "GradeForge Sections", moreSections: "More",
@@ -162,6 +159,11 @@
         batchReadyTitle: "Batch workspace", batchReadySub: "Drop student scripts or a class ZIP archive above to mark an entire class.",
         exportCsv: "CSV", exportAllZip: "All Reports ZIP", classSummary: "Class Summary", studentsCount: "Students",
         classMean: "Mean", classMedian: "Median", passRate: "Pass Rate", hardestQ: "Hardest / Easiest", itemAnalysis: "Item Performance",
+        classInsights: "Class insights", classInsightsSub: "Question and marking-point patterns from completed scripts.",
+        noClassInsights: "Not enough completed scripts for class insights.", missedBy: "missed by", attempts: "attempts",
+        saveForReview: "Save for review", savedForReview: "Saved for review", reviewQueue: "Saved review", reviewQueueSub: "Return to questions you want to revisit.",
+        reviewOpen: "To review", reviewReviewed: "Reviewed", reviewDismissed: "Dismissed", markReviewed: "Mark reviewed", reopenReview: "Reopen", dismissReview: "Dismiss",
+        noSavedReviews: "Nothing saved for review yet.", openSavedPaper: "Open paper →", reviewPoint: "Marking point", reviewQuestion: "Question",
         openReport: "Inspect", inspectPaperBtn: "Inspect Paper →", scriptsCountUnit: "scripts", studentCol: "Student", gradeCol: "Grade",
         actionCol: "Action", history: "Marking History", viewMarking: "Open", clear: "Reset",
         officialFormatReminder: "Compatible with all exam boards, homework, essays, labs, and custom rubrics. Uploading official exam-board paper and mark-scheme format is recommended whenever available for peak precision.",
@@ -298,6 +300,9 @@
         batchReadyTitle: "班级批量批改", batchReadySub: "在上方拖入多份学生答卷或班级 ZIP 压缩包即可一键批量批改。",
         exportCsv: "导出 CSV", exportAllZip: "全部报告 ZIP", classSummary: "班级统计概览", studentsCount: "学生人数",
         classMean: "平均分", classMedian: "中位数", passRate: "及格率", hardestQ: "最难题 / 最易题", itemAnalysis: "逐题得分分析",
+        classInsights: "班级分析", classInsightsSub: "基于已完成答卷的逐题与采分点表现。", noClassInsights: "已完成答卷不足，暂时无法生成班级分析。", missedBy: "人失分", attempts: "份答卷",
+        saveForReview: "保存待复习", savedForReview: "已保存待复习", reviewQueue: "待复习", reviewQueueSub: "返回需要再次查看的题目。", reviewOpen: "待复习", reviewReviewed: "已复习", reviewDismissed: "已忽略", markReviewed: "标记为已复习", reopenReview: "重新打开", dismissReview: "忽略",
+        noSavedReviews: "还没有保存待复习内容。", openSavedPaper: "打开试卷 →", reviewPoint: "采分点", reviewQuestion: "题目",
         openReport: "查看详情", inspectPaperBtn: "查看答卷 →", scriptsCountUnit: "份答卷", studentCol: "学生", gradeCol: "等级",
         actionCol: "操作", history: "历史批改记录", viewMarking: "打开", clear: "重置",
         officialFormatReminder: "兼容所有考试局标准卷、日常作业、论文与实验报告；若有官方标准试卷与评分标准格式，推荐优先上传以获得最高采分点精度。",
@@ -373,10 +378,8 @@
         obTrySampleBtn: "体验示例试卷", obGetStartedBtn: "开始使用"
       }
     };
-
     const $ = (selector) => document.querySelector(selector);
     const $$ = (selector) => Array.from(document.querySelectorAll(selector));
-
     function applyApplePlatformAttribute() {
       const ua = String(navigator.userAgent || "");
       const isIos = /iPad|iPhone|iPod/i.test(ua) || (ua.includes("Macintosh") && Number(navigator.maxTouchPoints || 0) > 1);
@@ -386,7 +389,6 @@
         document.documentElement.setAttribute("data-native-macos-window", "true");
       }
     }
-
     function bindNativeWindowTitlebarDrag() {
       const topbar = $(".topbar");
       if (!topbar) return;
@@ -402,7 +404,6 @@
         if (handler) handler.postMessage({});
       });
     }
-
     document.addEventListener("DOMContentLoaded", () => {
       applyApplePlatformAttribute();
       bindNativeWindowTitlebarDrag();
@@ -444,7 +445,6 @@
         if (!document.hidden) refreshStatus().catch(() => {});
       });
     });
-
     const DEFAULT_USER_PREFS = Object.freeze({
       themeMode: "auto",
       accent: "blue",
@@ -456,7 +456,6 @@
       autoCollapseSidebar: true,
       reduceMotion: false
     });
-
     function loadUserPrefs() {
       let stored = {};
       try {
@@ -472,13 +471,11 @@
       state.prefs = next;
       return next;
     }
-
     function saveUserPrefs() {
       try {
         localStorage.setItem("gradeforgeUserPrefs", JSON.stringify(state.prefs));
       } catch (_e) {}
     }
-
     function applyUserPrefs() {
       const p = state.prefs || DEFAULT_USER_PREFS;
       const root = document && document.documentElement;
@@ -1090,6 +1087,7 @@
       if (tabName === "history") {
         renderHistory();
         refreshHistory().catch(() => {});
+        refreshReviews().catch(() => {});
       }
       if (tabName === "api") {
         refreshApiConfig().catch((error) => showToast(error.message || String(error)));
@@ -1307,6 +1305,7 @@
         refreshApiConfig(),
         refreshSamples(),
         refreshHistory(),
+        refreshReviews(),
         refreshHeuristics(),
         refreshFeedback(),
         refreshLogs()

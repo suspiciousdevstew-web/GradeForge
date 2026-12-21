@@ -33,6 +33,7 @@ from .rubric import parse_rubric
 from .schemas import (
     BatchMarkingResult,
     BatchMarkingSummary,
+    BatchPointStat,
     BatchQuestionStat,
     BatchStudentItem,
     PrecisionOptions,
@@ -399,6 +400,8 @@ def compute_batch_summary(students: list[BatchStudentItem], *, max_marks: float)
     q_order: list[str] = []
     q_max: dict[str, float] = {}
     q_scores: dict[str, list[float]] = {}
+    point_scores: dict[tuple[str, str], list[float]] = {}
+    point_meta: dict[tuple[str, str], tuple[str, str, float]] = {}
     for s in completed:
         assert s.result is not None
         for b in s.result.breakdown:
@@ -408,6 +411,10 @@ def compute_batch_summary(students: list[BatchStudentItem], *, max_marks: float)
                 q_scores[q] = []
                 q_max[q] = float(b.maxQuestionMarks)
             q_scores[q].append(float(b.marks))
+            for pt in b.pointLedger:
+                key = (q, str(pt.pointId or pt.markCode or "P"))
+                point_scores.setdefault(key, []).append(float(pt.awardedMarks))
+                point_meta[key] = (str(pt.markCode or ""), str(pt.requirement or ""), max(0.5, float(pt.maxMarks or 1.0)))
 
     q_stats: list[BatchQuestionStat] = []
     for q in q_order:
@@ -428,6 +435,21 @@ def compute_batch_summary(students: list[BatchStudentItem], *, max_marks: float)
 
     hardest = min(q_stats, key=lambda item: item.averagePercentage).questionNumber if q_stats else ""
     easiest = max(q_stats, key=lambda item: item.averagePercentage).questionNumber if q_stats else ""
+    point_stats = []
+    for (question_number, point_id), values in point_scores.items():
+        mark_code, requirement, point_max = point_meta[(question_number, point_id)]
+        point_stats.append(
+            BatchPointStat(
+                questionNumber=question_number,
+                pointId=point_id,
+                markCode=mark_code,
+                requirement=requirement,
+                attempts=len(values),
+                missedCount=sum(1 for value in values if value < point_max - 1e-6),
+                averagePercentage=round(statistics.mean(values) / point_max * 100.0, 1),
+            )
+        )
+    point_stats.sort(key=lambda item: (-item.missedCount, item.averagePercentage, item.questionNumber, item.pointId))
 
     return BatchMarkingSummary(
         studentCount=len(students),
@@ -444,6 +466,7 @@ def compute_batch_summary(students: list[BatchStudentItem], *, max_marks: float)
         hardestQuestion=f"Q{hardest}" if hardest else "",
         easiestQuestion=f"Q{easiest}" if easiest else "",
         questionStats=q_stats,
+        pointStats=point_stats[:20],
     )
 
 

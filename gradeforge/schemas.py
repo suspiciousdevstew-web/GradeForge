@@ -236,6 +236,16 @@ class BatchQuestionStat(BaseModel):
     zeroMarksCount: int
 
 
+class BatchPointStat(BaseModel):
+    questionNumber: str
+    pointId: str
+    markCode: str = ""
+    requirement: str = ""
+    attempts: int = 0
+    missedCount: int = 0
+    averagePercentage: float = 0.0
+
+
 class BatchMarkingSummary(BaseModel):
     studentCount: int = 0
     completedCount: int = 0
@@ -251,6 +261,7 @@ class BatchMarkingSummary(BaseModel):
     hardestQuestion: str = ""
     easiestQuestion: str = ""
     questionStats: list[BatchQuestionStat] = Field(default_factory=list)
+    pointStats: list[BatchPointStat] = Field(default_factory=list)
 
 
 class BatchMarkingResult(BaseModel):
