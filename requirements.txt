@@ -1,4 +1,4 @@
-# GradeForge v5.5.6 pinned runtime dependencies
+# GradeForge v5.5.7 pinned runtime dependencies
 fastapi==0.165.0
 uvicorn[standard]==0.55.0
 python-multipart==0.0.34

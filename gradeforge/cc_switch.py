@@ -8,7 +8,7 @@ from pathlib import Path
 from urllib.parse import quote
 from typing import Any
 
-from .api_catalog import REASONING_EFFORT_LEVELS, WIRE_API_MODES
+from .api_catalog import PROVIDER_PRESETS, REASONING_EFFORT_LEVELS, WIRE_API_MODES
 
 
 def load_active_cc_switch_profile() -> dict[str, Any]:
@@ -88,7 +88,7 @@ def sync_cc_switch_config_to_gradeforge(*, model: str | None = None, reasoning_e
 
     profile = load_active_cc_switch_profile()
     codex_profile = load_codex_runtime_profile()
-    chosen_model = str(model or profile.get("model") or codex_profile.get("model") or "gpt-6.3-astra").strip()
+    chosen_model = str(model or profile.get("model") or PROVIDER_PRESETS["vsapi"]["model"]).strip()
     raw_effort = str(reasoning_effort or profile.get("reasoningEffort") or codex_profile.get("reasoningEffort") or "high").strip().lower()
     chosen_effort = raw_effort if raw_effort in REASONING_EFFORT_LEVELS else "high"
     return save_api_config(

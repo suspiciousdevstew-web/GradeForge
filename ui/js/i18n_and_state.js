@@ -10,7 +10,7 @@
     document.documentElement.setAttribute("data-theme", "light");
   }
 })();
-// GradeForge v5.5.6 — Classic Workbench State, Bilingual i18n, Theme & Dropzone Bindings
+// GradeForge v5.5.7 — Classic Workbench State, Bilingual i18n, Theme & Dropzone Bindings
     const state = {
       result: null,
       currentSession: null,

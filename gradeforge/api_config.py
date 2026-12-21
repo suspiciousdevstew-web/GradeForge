@@ -173,7 +173,7 @@ def sync_codex_config_to_gradeforge(
     """Bind GradeForge directly to live ~/.codex/auth.json & ~/.codex/config.toml (without freezing secrets)."""
     ensure_data_files()
     prof = load_codex_runtime_profile()
-    chosen_model = str(model or prof.get("model") or "gpt-6.1-sol").strip()
+    chosen_model = str(model or prof.get("model") or PROVIDER_PRESETS["vsapi"]["model"]).strip()
     raw_effort = str(reasoning_effort or prof.get("reasoningEffort") or "xhigh").strip().lower()
     chosen_effort = raw_effort if raw_effort in REASONING_EFFORT_LEVELS else "xhigh"
 

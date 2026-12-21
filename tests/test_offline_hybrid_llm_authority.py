@@ -30,10 +30,10 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class GradeForgeV490OfflineHybridAndLlmAuthorityTests(unittest.TestCase):
     def test_version_and_ui_hybrid_kimi_defaults_switchable_to_any_model(self) -> None:
-        self.assertEqual(__version__, "5.5.6")
-        self.assertEqual(gradeforge.__version__, "5.5.6")
+        self.assertEqual(__version__, "5.5.7")
+        self.assertEqual(gradeforge.__version__, "5.5.7")
         ui_html = "\n".join(p.read_text(encoding="utf-8") for p in sorted((ROOT / "ui").rglob("*")) if p.suffix in {".html", ".css", ".js"} and "vendor" not in p.parts)
-        self.assertIn("GradeForge v5.5.6", ui_html)
+        self.assertIn("GradeForge v5.5.7", ui_html)
         self.assertIn("v4.0 Local-First Hybrid Engine", ui_html)
         self.assertIn("Always-On Local Hybrid Vision Layer", ui_html)
         for sel_id in ("topModelSelect", "modelInput", "batchModelInput"):
@@ -46,7 +46,7 @@ class GradeForgeV490OfflineHybridAndLlmAuthorityTests(unittest.TestCase):
             'value="kimi:kimi-k3.1-pro"',
             'value="gemini:gemini-3.8-flash"',
             'value="deepseek:deepseek-v4-pro"',
-            'value="vsapi:gpt-6.3-astra"',
+            'value="vsapi:gpt-6.1-terra"',
             'value="local_vlm:qwen3-vl-2b"',
         ):
             self.assertIn(switchable_id, ui_html)

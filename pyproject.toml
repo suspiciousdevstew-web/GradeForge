@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gradeforge"
-version = "5.5.6"
+version = "5.5.7"
 description = "GradeForge AI paper marking workbench with local hybrid vision, SQLite persistence, Keychain secret storage, and accuracy benchmarking."
 readme = "README.md"
 requires-python = ">=3.11"

@@ -2,7 +2,7 @@
 
 from .image_io import ensure_pil_plugins_loaded
 
-__version__ = "5.5.6"
+__version__ = "5.5.7"
 
 # Preload Pillow format plugins (JPEG, PNG, WebP, TIFF, BMP, GIF, PDF) at startup
 # so lazy plugin imports never race across threads or fail during live .app upgrades.

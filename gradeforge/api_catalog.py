@@ -97,7 +97,7 @@ PROVIDER_PRESETS: dict[str, dict[str, str]] = {
     "vsapi": {
         "label": "ChatGPT-compatible · CC Switch / Responses API",
         "baseUrl": "https://api.openai.com/v1",
-        "model": "gpt-6.3-astra",
+        "model": "gpt-6.1-terra",
         "wireApi": "responses",
         "reasoningEffort": "high",
     },

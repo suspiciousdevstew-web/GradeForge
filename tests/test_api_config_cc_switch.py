@@ -292,6 +292,32 @@ class CcSwitchApiConfigTests(unittest.TestCase):
         self.assertEqual(saved["vsapiProfile"]["wireApi"], "responses")
         self.assertEqual(saved["vsapiProfile"]["providerName"], "VS-Codex")
 
+    def test_cc_switch_without_explicit_model_uses_cost_saving_terra_default(self) -> None:
+        saved: dict[str, object] = {}
+
+        def capture_save(payload: dict[str, object]) -> dict[str, object]:
+            saved.update(payload)
+            return payload
+
+        with (
+            patch(
+                "gradeforge.cc_switch.load_active_cc_switch_profile",
+                return_value={
+                    "apiKey": "cc-switch-test-key",
+                    "baseUrl": "http://127.0.0.1:8317/v1",
+                    "wireApi": "responses",
+                    "reasoningEffort": "high",
+                    "providerName": "VS-Codex",
+                },
+            ),
+            patch.object(api_config, "load_codex_runtime_profile", return_value={"model": "gpt-6.1-sol"}),
+            patch.object(api_config, "save_api_config", side_effect=capture_save),
+        ):
+            sync_cc_switch_config_to_gradeforge()
+
+        self.assertEqual(saved["model"], "gpt-6.1-terra")
+        self.assertEqual(saved["vsapiProfile"]["model"], "gpt-6.1-terra")
+
     def test_selecting_another_responses_model_keeps_cc_switch_auth(self) -> None:
         active_cfg = {
             "provider": "vsapi",
