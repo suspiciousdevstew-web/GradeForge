@@ -363,6 +363,19 @@ class ArchitectureSecurityPersistenceTests(unittest.TestCase):
         self.assertGreaterEqual(parsed["enCount"], 180)
         self.assertEqual(parsed["missing"], [])
 
+    def test_section_navigation_uses_navigation_semantics_and_current_page_state(self) -> None:
+        index_html = (UI_DIR / "index.html").read_text(encoding="utf-8")
+        i18n_js = (UI_DIR / "js" / "i18n_and_state.js").read_text(encoding="utf-8")
+
+        self.assertIn('<nav class="top-tabs" data-i18n-aria-label="navSectionsAria"', index_html)
+        self.assertNotIn('role="tablist"', index_html)
+        self.assertIn('role="menuitem" type="button" aria-controls="view-api"', index_html)
+        for section in ("mark", "batch", "history", "api", "heuristics", "feedback", "logs"):
+            self.assertIn(f'aria-controls="view-{section}"', index_html)
+        self.assertIn('data-tab="mark" type="button" aria-current="page" aria-controls="view-mark"', index_html)
+        self.assertIn('button.setAttribute("aria-current", "page")', i18n_js)
+        self.assertIn('button.removeAttribute("aria-current")', i18n_js)
+
     def test_subtle_question_pills_and_apple_menu_settings_accent_colors(self) -> None:
         index_html = (UI_DIR / "index.html").read_text(encoding="utf-8")
         base_css = (UI_DIR / "styles" / "base.css").read_text(encoding="utf-8")

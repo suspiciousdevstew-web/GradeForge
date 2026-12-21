@@ -58,8 +58,11 @@ def main() -> None:
     if args.require_auth:
         os.environ["GRADEFORGE_REQUIRE_AUTH"] = "1"
 
-    preferred_port = args.port or int(os.environ.get("GRADEFORGE_PORT", "3000"))
-    port = _available_port(host, preferred_port)
+    try:
+        preferred_port = _parse_port(args.port if args.port is not None else os.environ.get("GRADEFORGE_PORT", "3000"))
+        port = _available_port(host, preferred_port)
+    except (ValueError, OSError) as exc:
+        parser.error(str(exc))
     browser_host = "127.0.0.1" if host in {"0.0.0.0", "::"} else host
     url = f"http://{browser_host}:{port}"
     if port != preferred_port:
@@ -80,14 +83,27 @@ def main() -> None:
 
 def _available_port(host: str, preferred_port: int) -> int:
     # Wildcard binds are probed on loopback; IPv6 hosts need an AF_INET6 socket or every probe "fails" as free.
+    if not 1 <= preferred_port <= 65535:
+        raise ValueError("Port must be between 1 and 65535.")
     probe_host = {"0.0.0.0": "127.0.0.1", "::": "::1", "": "127.0.0.1"}.get(host, host)
     family = socket.AF_INET6 if ":" in probe_host else socket.AF_INET
-    for port in range(preferred_port, preferred_port + 20):
+    last_port = min(preferred_port + 19, 65535)
+    for port in range(preferred_port, last_port + 1):
         with socket.socket(family, socket.SOCK_STREAM) as sock:
             sock.settimeout(0.2)
             if sock.connect_ex((probe_host, port)) != 0:
                 return port
-    return preferred_port
+    raise OSError(f"No free port found between {preferred_port} and {last_port} on {host or '127.0.0.1'}.")
+
+
+def _parse_port(value: int | str) -> int:
+    try:
+        port = int(value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"Invalid port {value!r}. Use a number between 1 and 65535.") from exc
+    if not 1 <= port <= 65535:
+        raise ValueError("Port must be between 1 and 65535.")
+    return port
 
 
 if __name__ == "__main__":

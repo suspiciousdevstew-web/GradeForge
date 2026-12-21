@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- GradeForge v5.5.2 | v4.0 Local-First Hybrid Engine | Always-On Local Hybrid Vision Layer -->
+<!-- GradeForge v5.5.3 | v4.0 Local-First Hybrid Engine | Always-On Local Hybrid Vision Layer -->
 <html lang="en" data-theme="light" data-platform="macos">
 <head>
   <meta charset="utf-8">
@@ -78,16 +78,16 @@
     <div class="topbar-inner">
       <div class="topbar-left-spacer" aria-hidden="true"></div>
 
-      <nav class="top-tabs" role="tablist" data-i18n-aria-label="navSectionsAria" aria-label="GradeForge Sections">
-        <button class="tab active" data-tab="mark" type="button">
+      <nav class="top-tabs" data-i18n-aria-label="navSectionsAria" aria-label="GradeForge Sections">
+        <button class="tab active" data-tab="mark" type="button" aria-current="page" aria-controls="view-mark">
           <span class="sf-icon sf-checklist" aria-hidden="true"></span>
           <span data-i18n="tabMark">Workbench</span>
         </button>
-        <button class="tab" data-tab="batch" type="button">
+        <button class="tab" data-tab="batch" type="button" aria-controls="view-batch">
           <span class="sf-icon sf-stack" aria-hidden="true"></span>
           <span data-i18n="tabBatch">Batch</span>
         </button>
-        <button class="tab" data-tab="history" id="historyTabBtn" type="button">
+        <button class="tab" data-tab="history" id="historyTabBtn" type="button" aria-controls="view-history">
           <span class="sf-icon sf-history" aria-hidden="true"></span>
           <span data-i18n="tabHistory">History</span>
           <span class="tab-badge" id="historyCountBadge" hidden>0</span>
@@ -104,19 +104,19 @@
               <span data-i18n="welcomeGuideMenu">Welcome Guide…</span>
             </button>
             <div class="top-more-divider" aria-hidden="true"></div>
-            <button class="tab" data-tab="api" role="menuitem" type="button">
+            <button class="tab" data-tab="api" role="menuitem" type="button" aria-controls="view-api">
               <span class="sf-icon sf-cpu" aria-hidden="true"></span>
               <span data-i18n="tabApi">API &amp; Engine</span>
             </button>
-            <button class="tab" data-tab="heuristics" role="menuitem" type="button">
+            <button class="tab" data-tab="heuristics" role="menuitem" type="button" aria-controls="view-heuristics">
               <span class="sf-icon sf-book" aria-hidden="true"></span>
               <span data-i18n="tabHeuristics">Rules</span>
             </button>
-            <button class="tab" data-tab="feedback" role="menuitem" type="button">
+            <button class="tab" data-tab="feedback" role="menuitem" type="button" aria-controls="view-feedback">
               <span class="sf-icon sf-bubble-check" aria-hidden="true"></span>
               <span data-i18n="tabFeedback">Feedback</span>
             </button>
-            <button class="tab" data-tab="logs" role="menuitem" type="button">
+            <button class="tab" data-tab="logs" role="menuitem" type="button" aria-controls="view-logs">
               <span class="sf-icon sf-terminal" aria-hidden="true"></span>
               <span data-i18n="tabLogs">System</span>
             </button>
@@ -179,7 +179,7 @@
                         </span>
                         <span class="dz-text-col">
                           <span class="dropzone-tile-title" data-i18n="studentPaper">Student Paper</span>
-                          <span class="dropzone-tile-hint" data-i18n="studentPaperHint">PDF, photos, or DOCX</span>
+                          <span class="dropzone-tile-hint" data-i18n="studentPaperHint">PDF, images, Word, or text</span>
                         </span>
                       </span>
                       <span class="badge-mini" id="studentPaperBadge">Required</span>
@@ -196,10 +196,10 @@
                         </span>
                         <span class="dz-text-col">
                           <span class="dropzone-tile-title" data-i18n="markScheme">Mark Scheme</span>
-                          <span class="dropzone-tile-hint" data-i18n="markSchemeHint">Optional · AI derives rubric if omitted</span>
+                          <span class="dropzone-tile-hint" data-i18n="markSchemeHint">PDF, images, Word, or text</span>
                         </span>
                       </span>
-                      <span class="badge-mini" id="markSchemeBadge">Optional · AI Auto</span>
+                      <span class="badge-mini" id="markSchemeBadge">Optional</span>
                     </div>
                     <input id="markScheme" name="markScheme" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff,.heic,.heif,.docx,.txt,.md" class="sr-only">
                     <div class="file-list" id="markSchemeList"></div>
@@ -463,7 +463,7 @@
                       </span>
                       <span class="dz-text-col">
                         <span class="dropzone-tile-title" data-i18n="batchScriptsTitle">Student Scripts / ZIP</span>
-                        <span class="dropzone-tile-hint" data-i18n="batchScriptsHint">PDFs, images, or class .zip</span>
+                        <span class="dropzone-tile-hint" data-i18n="batchScriptsHint">PDF, images, Word/text, or class ZIP</span>
                       </span>
                     </span>
                     <span class="badge-mini" id="batchStudentPapersBadge">Required</span>
@@ -480,10 +480,10 @@
                       </span>
                       <span class="dz-text-col">
                         <span class="dropzone-tile-title" data-i18n="markScheme">Mark Scheme</span>
-                        <span class="dropzone-tile-hint" data-i18n="batchSchemeHint">Optional · AI derives shared rubric</span>
+                        <span class="dropzone-tile-hint" data-i18n="batchSchemeHint">PDF, images, Word, or text</span>
                       </span>
                     </span>
-                    <span class="badge-mini" id="batchMarkSchemeBadge">Optional · AI Auto</span>
+                    <span class="badge-mini" id="batchMarkSchemeBadge">Optional</span>
                   </div>
                   <input id="batchMarkScheme" name="markScheme" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.docx,.txt,.md" class="sr-only">
                   <div class="file-list" id="batchMarkSchemeList"></div>

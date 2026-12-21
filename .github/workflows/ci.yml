@@ -45,6 +45,12 @@ jobs:
         run: |
           ruff check gradeforge tests scripts run.py packaging
 
+      - name: Check browser JavaScript syntax
+        run: |
+          for file in ui/js/*.js; do
+            node --check "$file"
+          done
+
       - name: Byte-compile Python modules
         run: |
           python -m compileall -q gradeforge tests run.py

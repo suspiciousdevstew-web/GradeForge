@@ -11,7 +11,7 @@
   }
 })();
 
-// GradeForge v5.5.2 — Classic Workbench State, Bilingual i18n, Theme & Dropzone Bindings
+// GradeForge v5.5.3 — Classic Workbench State, Bilingual i18n, Theme & Dropzone Bindings
 
     const state = {
       result: null,
@@ -105,7 +105,7 @@
         switchToDark: "Switch to Dark Mode", switchLangTitle: "Switch Language (中文 / EN)",
         tabMark: "Workbench", tabBatch: "Batch", tabHistory: "History", tabApi: "API & Engine", tabHeuristics: "Rules", tabFeedback: "Feedback", tabLogs: "System",
         workbenchUploadTitle: "Marking Details", hidePanelUp: "Hide ▴", requiredShort: "Required", optional: "Optional",
-        studentPaper: "Student Paper", studentPaperHint: "PDF, photos, or DOCX", markScheme: "Mark Scheme", markSchemeHint: "Optional · AI derives rubric if omitted",
+        studentPaper: "Student Paper", studentPaperHint: "PDF, images, Word, or text", markScheme: "Mark Scheme", markSchemeHint: "PDF, images, Word, or text",
         readyShort: "Ready", studentName: "Student", paperTitle: "Assessment", paperTitlePlaceholder: "e.g. Edexcel P3", paperDetailsAria: "Paper Details",
         subject: "Subject", subjGeneral: "General", subjMath: "Mathematics", subjSciences: "Sciences", subjCS: "Computer Science",
         subjLang: "Languages", subjHumanities: "Humanities", subjArts: "Arts", allSubjects: "All Subjects",
@@ -125,8 +125,8 @@
         granHalf: "0.5 mark", granOne: "1.0 mark", reportLangLabel: "Report Language", targetScoreLabel: "Target Score",
         optMultimodal: "Multimodal Page & Zone Vision", optContradictions: "Penalize Contradictions",
         optCommandWords: "Enforce Command Words", optOnDeviceOcr: "On-Device Text-Only OCR", preparingPaper: "Preparing paper…",
-        batchPanelTitle: "Class Batch Marking", batchScriptsTitle: "Student Scripts / ZIP", batchScriptsHint: "PDFs, images, or class .zip",
-        batchSchemeHint: "Optional · AI derives shared rubric", runBatchBtn: "Run Batch Marking", batchOptionsSummary: "Batch Options & Guidelines",
+        batchPanelTitle: "Class Batch Marking", batchScriptsTitle: "Student Scripts / ZIP", batchScriptsHint: "PDF, images, Word/text, or class ZIP",
+        batchSchemeHint: "PDF, images, Word, or text", runBatchBtn: "Run Batch Marking", batchOptionsSummary: "Batch Options & Guidelines",
         assessmentTitle: "Assessment Title", assessmentPlaceholder: "Class Assessment", workFormatLabel: "Work Format",
         markingEngineLabel: "Marking Engine", runningBatchStage: "Running batch…", historySearchPlaceholder: "Search student or paper…",
         refreshBtn: "Refresh", clearAllBtn: "Clear All", apiPanelTitle: "AI Provider & API Configuration", checkingBadge: "Checking…",
@@ -157,7 +157,7 @@
         baseUrlLabel: "Base URL", fullApiSettingsBtn: "Full API Settings →", saveAndContinueBtn: "Save & Continue",
         authModalTitleTxt: "Workspace Access Token", accessTokenLabel: "Access Token", unlockBtn: "Unlock", unlockedWorkspace: "Unlocked workspace.",
         readyTitle: "Ready to evaluate",
-        readySub: "Attach a student script and mark scheme on the left, then click Start Marking — or open a recent marking below.",
+        readySub: "Add a student paper to begin. A mark scheme is optional.",
         recentMarkings: "Recent markings", viewAllHistory: "View all →", runSampleEmpty: "Run Sample →",
         batchReadyTitle: "Batch workspace", batchReadySub: "Drop student scripts or a class ZIP archive above to mark an entire class.",
         exportCsv: "CSV", exportAllZip: "All Reports ZIP", classSummary: "Class Summary", studentsCount: "Students",
@@ -241,7 +241,7 @@
         switchToDark: "切换至深色模式", switchLangTitle: "切换语言 (中文 / EN)",
         tabMark: "阅卷工作台", tabBatch: "批量批改", tabHistory: "历史记录", tabApi: "API 与引擎", tabHeuristics: "规则记忆", tabFeedback: "校准反馈", tabLogs: "系统诊断",
         workbenchUploadTitle: "阅卷信息与输入", hidePanelUp: "收起 ▴", requiredShort: "必填", optional: "可选",
-        studentPaper: "学生答卷", studentPaperHint: "支持 PDF、照片或 DOCX", markScheme: "评分标准 (Mark Scheme)", markSchemeHint: "可选 · 未上传时 AI 将自动解题并推导评分标准",
+        studentPaper: "学生答卷", studentPaperHint: "支持 PDF、图片、Word 或文本", markScheme: "评分标准 (Mark Scheme)", markSchemeHint: "支持 PDF、图片、Word 或文本",
         readyShort: "已就绪", studentName: "学生姓名", paperTitle: "试卷名称", paperTitlePlaceholder: "例如：Edexcel P3", paperDetailsAria: "试卷信息",
         subject: "学科", subjGeneral: "通用", subjMath: "数学", subjSciences: "理科综合", subjCS: "计算机科学",
         subjLang: "语言文学", subjHumanities: "人文社科", subjArts: "艺术设计", allSubjects: "全部学科",
@@ -261,8 +261,8 @@
         granHalf: "0.5 分", granOne: "1.0 分", reportLangLabel: "报告输出语言", targetScoreLabel: "参考目标总分",
         optMultimodal: "多模态页面与分区域视觉理解", optContradictions: "矛盾作答扣分机制",
         optCommandWords: "严格校验指令词 (Command Words)", optOnDeviceOcr: "仅使用本地纯文本 OCR", preparingPaper: "正在准备试卷…",
-        batchPanelTitle: "班级批量批改", batchScriptsTitle: "学生答卷 / ZIP", batchScriptsHint: "支持多份 PDF、照片或班级 ZIP",
-        batchSchemeHint: "可选 · 未上传时 AI 将自动生成统一评分标准", runBatchBtn: "开始批量批改", batchOptionsSummary: "批量选项与阅卷细则",
+        batchPanelTitle: "班级批量批改", batchScriptsTitle: "学生答卷 / ZIP", batchScriptsHint: "PDF、图片、Word/文本或班级 ZIP",
+        batchSchemeHint: "支持 PDF、图片、Word 或文本", runBatchBtn: "开始批量批改", batchOptionsSummary: "批量选项与阅卷细则",
         assessmentTitle: "测试 / 作业名称", assessmentPlaceholder: "班级测验", workFormatLabel: "作答格式",
         markingEngineLabel: "阅卷引擎", runningBatchStage: "正在批量批改…", historySearchPlaceholder: "搜索学生姓名或试卷…",
         refreshBtn: "刷新", clearAllBtn: "清空全部", apiPanelTitle: "AI 服务商与 API 配置", checkingBadge: "检测中…",
@@ -293,7 +293,7 @@
         baseUrlLabel: "接口地址", fullApiSettingsBtn: "完整 API 设置 →", saveAndContinueBtn: "保存并继续",
         authModalTitleTxt: "工作区访问令牌", accessTokenLabel: "访问令牌", unlockBtn: "解锁", unlockedWorkspace: "工作区已解锁。",
         readyTitle: "准备评估",
-        readySub: "在左侧上传学生答卷与评分标准并点击「开始批改」，或在下方直接打开近期批改记录。",
+        readySub: "上传学生答卷即可开始。评分标准为可选。",
         recentMarkings: "近期批改记录", viewAllHistory: "查看全部 →", runSampleEmpty: "运行示例 →",
         batchReadyTitle: "班级批量批改", batchReadySub: "在上方拖入多份学生答卷或班级 ZIP 压缩包即可一键批量批改。",
         exportCsv: "导出 CSV", exportAllZip: "全部报告 ZIP", classSummary: "班级统计概览", studentsCount: "学生人数",
@@ -1064,6 +1064,7 @@
       if (!targetView) return;
       const alreadyActive = state.activeTab === tabName && targetView.classList.contains("active");
       setMorePopoverOpen(false);
+      $$('[data-tab][aria-controls]').forEach((button) => button.dataset.tab === tabName ? button.setAttribute("aria-current", "page") : button.removeAttribute("aria-current"));
       if (!alreadyActive) {
         $$(".tab").forEach((tab) => tab.classList.remove("active"));
         $$(".view").forEach((view) => view.classList.remove("active"));
@@ -1172,7 +1173,7 @@
         if (badge) {
           badge.textContent = count > 0
             ? (state.language === "zh" ? `${count} 个文件` : `${count} file${count > 1 ? "s" : ""}`)
-            : ((inputId === "markScheme" || inputId === "batchMarkScheme") ? (state.language === "zh" ? "可选 · AI 自动" : "Optional · AI Auto") : t(isReq ? "requiredShort" : "optional"));
+            : t(isReq ? "requiredShort" : "optional");
         }
       });
     }

@@ -307,14 +307,26 @@ class OptionalMarkSchemeTests(unittest.TestCase):
 
     def test_ui_optional_mark_scheme_badges_and_line_budget(self) -> None:
         html_text = (ROOT_DIR / "ui" / "index.html").read_text(encoding="utf-8")
-        self.assertIn('id="markSchemeBadge">Optional · AI Auto<', html_text)
-        self.assertIn('id="batchMarkSchemeBadge">Optional · AI Auto<', html_text)
+        self.assertIn('id="markSchemeBadge">Optional<', html_text)
+        self.assertIn('id="batchMarkSchemeBadge">Optional<', html_text)
+        self.assertNotIn("AI Auto", html_text)
 
         i18n_lines = (ROOT_DIR / "ui" / "js" / "i18n_and_state.js").read_text(encoding="utf-8").splitlines()
         self.assertLessEqual(len(i18n_lines), 1500)
         i18n_text = "\n".join(i18n_lines)
         self.assertIn('["markScheme", "markSchemeList", "tileMarkScheme", "markSchemeBadge", false]', i18n_text)
         self.assertIn('["batchMarkScheme", "batchMarkSchemeList", "tileBatchScheme", "batchMarkSchemeBadge", false]', i18n_text)
+        self.assertNotIn("AI Auto", i18n_text)
+        self.assertIn('studentPaperHint: "PDF, images, Word, or text"', i18n_text)
+        self.assertIn('markSchemeHint: "PDF, images, Word, or text"', i18n_text)
+        self.assertIn('batchScriptsHint: "PDF, images, Word/text, or class ZIP"', i18n_text)
+        self.assertIn('batchSchemeHint: "PDF, images, Word, or text"', i18n_text)
+        self.assertIn('studentPaperHint: "支持 PDF、图片、Word 或文本"', i18n_text)
+        self.assertIn('batchScriptsHint: "PDF、图片、Word/文本或班级 ZIP"', i18n_text)
+        self.assertIn('readySub: "Add a student paper to begin. A mark scheme is optional."', i18n_text)
+        self.assertIn('readySub: "上传学生答卷即可开始。评分标准为可选。"', i18n_text)
+        self.assertNotIn("Attach a student script and mark scheme", i18n_text)
+        self.assertNotIn("上传学生答卷与评分标准并点击", i18n_text)
 
         jobs_text = (ROOT_DIR / "ui" / "js" / "jobs_and_settings.js").read_text(encoding="utf-8")
         self.assertNotIn("!studentFiles.length || !markSchemeFiles.length", jobs_text)
