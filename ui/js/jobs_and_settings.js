@@ -1,4 +1,4 @@
-// GradeForge v5.5.7 — Classic Jobs, Polling, API Settings, Batch, Rules & Native Export
+// GradeForge v5.5.8 — Classic Jobs, Polling, API Settings, Batch, Rules & Native Export
 
     function collectPrecisionOptions({ forBatch = false } = {}) {
       const activeFmt = (forBatch && $("#batchWorkFormatSelect") && $("#batchWorkFormatSelect").value)
@@ -33,9 +33,6 @@
 
     async function applySavedApiConfigState(cfg) {
       state.apiConfig = cfg;
-      try {
-        localStorage.setItem("gradeforgeOnboardingDone", "1");
-      } catch (_e) {}
       renderApiConfigForm(cfg);
       await refreshModels();
       if (typeof populateModelSelects === "function" && cfg && cfg.provider && cfg.model) {
@@ -45,14 +42,13 @@
       renderStatus();
     }
 
-    async function syncCcSwitchConfig(closeModal = false) {
+    async function syncCcSwitchConfig() {
       const cfg = await api("/api/api-config/sync-cc-switch", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({})
       });
       await applySavedApiConfigState(cfg);
-      if (closeModal) closeApiKeyModal();
       showToast(`Synced ${cfg.model}`);
     }
 
@@ -64,7 +60,7 @@
       const spec = resolveChosenModelSpec($("#modelInput"), $("#customModelInput"));
       if (!spec.hasKey) {
         if (btn) btn.disabled = false;
-        openApiKeyModal(false, spec.provider, spec.modelName);
+        showToast(t("apiMissingHint"));
         return;
       }
       const sampleMeta = state.samples.find((s) => s.id === sampleId);
@@ -271,7 +267,7 @@
         return;
       }
       if (!spec.hasKey) {
-        openApiKeyModal(true, spec.provider, spec.modelName);
+        showToast(t("apiMissingHint"));
         return;
       }
 
@@ -368,7 +364,7 @@
       }
       const batchSpec = resolveChosenModelSpec($("#batchModelInput"), $("#batchCustomModelInput"));
       if (!batchSpec.hasKey) {
-        openApiKeyModal(false, batchSpec.provider, batchSpec.modelName);
+        showToast(t("apiMissingHint"));
         return;
       }
       if (btn) btn.disabled = true;
@@ -700,7 +696,7 @@
       if (diag) {
         const counts = status.counts || {};
         diag.innerHTML = `
-          <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagVersion"))}</div><div class="kpi-val">${escapeHtml(status.version || "5.5.7")}</div></div>
+          <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagVersion"))}</div><div class="kpi-val">${escapeHtml(status.version || "5.5.8")}</div></div>
           <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagActiveEngine"))}</div><div class="strong" style="margin-top:4px;">${escapeHtml(`${cfg.provider || "deepseek"}:${cfg.model || "deepseek-flash"}`)}</div></div>
           <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagSavedHistory"))}</div><div class="kpi-val">${Number(counts.history || 0)}</div></div>
           <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagStoredRules"))}</div><div class="kpi-val">${Number(counts.heuristics || 0)}</div></div>
@@ -719,6 +715,7 @@
             : (provider === "kimi"
                 ? (cfg.kimiModelSuggestions || [])
                 : (provider === "deepseek" ? (cfg.deepseekModelSuggestions || []) : (cfg.modelSuggestions || []))));
+      listEl.replaceChildren();
       if (items.length) {
         listEl.innerHTML = items
           .map((item) => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.label || item.id)}</option>`)
@@ -726,32 +723,52 @@
       }
     }
 
-    function applyPresetToInputs(provider, baseUrlSelector, modelSelector, wireSelector, effortSelector) {
-      const presets = (state.apiConfig && state.apiConfig.presets) || {};
-      const preset = presets[provider];
-      if (!preset) return;
-      if (preset.baseUrl && $(baseUrlSelector)) $(baseUrlSelector).value = preset.baseUrl;
-      if (preset.model && $(modelSelector)) $(modelSelector).value = preset.model;
-      if (preset.wireApi && wireSelector && $(wireSelector)) $(wireSelector).value = preset.wireApi;
-      if (preset.reasoningEffort && effortSelector && $(effortSelector)) $(effortSelector).value = preset.reasoningEffort;
+    function resetApiKeyField() {
+      const input = $("#apiKeyInput");
+      input.value = "";
+      input.type = "password";
+      $("#toggleApiKeyButton").textContent = t("show");
+      $("#apiTestOutput").textContent = "";
+    }
+
+    function updateProviderFields(provider, model) {
+      resetApiKeyField();
+      const cfg = state.apiConfig || {};
+      const offline = provider === "local_vlm";
+      const saved = (provider === cfg.provider && cfg.apiKeyMasked)
+        || cfg.providerKeysMasked?.[provider] || (provider === "vsapi" && cfg.codexKeyMasked);
+      $("#apiKeyInput").placeholder = saved || "sk-...";
+      $("#apiKeyInput").disabled = offline;
+      $("#apiKeyRow").hidden = offline;
+      $("#clearApiKeyButton").hidden = offline || !saved;
+      $("#syncCcSwitchConfigButton").hidden = provider !== "vsapi";
+      const ready = offline ? Boolean(cfg.localModels?.models?.some(m => m.id === model && m.ready)) : Boolean(saved);
+      const badge = offline ? (ready ? t("onDeviceReady") : t("downloadNeeded")) : (ready ? t("keyStored") : t("apiKeyReqBadge"));
+      $("#apiConfigBadge").innerHTML = `<span class="dot ${ready ? "ok" : "warn"}"></span>${escapeHtml(badge)}`;
       updateModelSuggestions(provider);
-      if (baseUrlSelector === "#apiBaseUrlInput" && $("#apiKeyInput")) {
-        const cfg = state.apiConfig || {};
-        const vaultMasked = (cfg.providerKeysMasked && cfg.providerKeysMasked[provider]) || "";
-        const hint = provider === "vsapi" ? (cfg.codexKeyMasked || "sk-...") : (vaultMasked || "sk-...");
-        $("#apiKeyInput").placeholder = hint;
+    }
+
+    function applyProviderPreset(provider) {
+      const preset = state.apiConfig?.presets?.[provider];
+      if (!preset) {
+        resetApiKeyField();
+        return;
       }
+      $("#apiBaseUrlInput").value = preset.baseUrl;
+      $("#apiModelInput").value = preset.model;
+      $("#apiWireInput").value = preset.wireApi;
+      $("#apiReasoningEffortInput").value = preset.reasoningEffort;
+      if (provider === "vsapi" || provider === "openai-compatible") $("#apiConnectionDetails").open = true;
+      updateProviderFields(provider, preset.model);
     }
 
     function renderApiConfigForm(cfg) {
       if (!cfg) return;
       const customVsapiLabel = String(cfg.vsapiProviderName || (cfg.presets && cfg.presets.vsapi && cfg.presets.vsapi.label) || "").trim();
-      ["#apiProviderInput", "#modalApiProvider"].forEach((selector) => {
-        const option = $(`${selector} option[value="vsapi"]`);
-        if (option && customVsapiLabel) option.textContent = customVsapiLabel;
-      });
+      const option = $('#apiProviderInput option[value="vsapi"]');
+      if (option && customVsapiLabel) option.textContent = customVsapiLabel;
       if ($("#apiProviderInput")) $("#apiProviderInput").value = cfg.provider || "deepseek";
-      updateModelSuggestions(cfg.provider || "deepseek");
+      updateProviderFields(cfg.provider || "deepseek", cfg.model);
       if ($("#apiBaseUrlInput")) $("#apiBaseUrlInput").value = cfg.baseUrl || "";
       if ($("#apiModelInput")) $("#apiModelInput").value = cfg.model || "deepseek-flash";
       if ($("#apiWireInput")) $("#apiWireInput").value = cfg.wireApi || "chat_completions";
@@ -761,20 +778,6 @@
       if ($("#enableVisionOcrInput")) $("#enableVisionOcrInput").checked = Boolean(cfg.enableVisionOcr);
       if ($("#apiConfigPathLabel")) $("#apiConfigPathLabel").textContent = cfg.configPath || "";
       if ($("#rawApiConfigInput") && cfg.rawConfigMasked) $("#rawApiConfigInput").value = cfg.rawConfigMasked;
-      if ($("#apiKeyInput")) {
-        $("#apiKeyInput").value = "";
-        $("#apiKeyInput").placeholder = cfg.provider === "local_vlm"
-          ? t("notReqOfflineVlm")
-          : (cfg.apiKeySet ? `${cfg.apiKeyMasked}` : "sk-...");
-      }
-      const isLoc = cfg.provider === "local_vlm";
-      const badgeOk = isLoc ? Boolean(cfg.localVlmReady) : Boolean(cfg.apiKeySet);
-      const badgeTxt = isLoc
-        ? `${shortModelBadge(cfg.model)} · ${badgeOk ? t("onDeviceReady") : t("downloadNeeded")}`
-        : (cfg.apiKeySet ? `${shortModelBadge(cfg.model)} · ${t("apiTestOk")}` : t("apiKeyReqBadge"));
-      if ($("#apiConfigBadge")) {
-        $("#apiConfigBadge").innerHTML = `<span class="dot ${badgeOk ? "ok" : "warn"}"></span>${escapeHtml(badgeTxt)}`;
-      }
     }
 
     async function refreshLocalModels() {
@@ -1001,47 +1004,6 @@
       showToast(`Exported ${safeName}`);
     }
 
-    let pendingSubmitAfterModal = false;
-
-    function openApiKeyModal(retryMark = false, providerOverride = null, modelOverride = null) {
-      pendingSubmitAfterModal = Boolean(retryMark);
-      const cfg = state.apiConfig || {};
-      const targetProv = providerOverride || cfg.provider || "deepseek";
-      $("#modalApiProvider").value = targetProv;
-      applyPresetToInputs(targetProv, "#modalApiBaseUrl", "#modalApiModel");
-      if (!providerOverride && cfg.baseUrl) $("#modalApiBaseUrl").value = cfg.baseUrl;
-      $("#modalApiModel").value = modelOverride || (!providerOverride && cfg.model) || $("#modalApiModel").value;
-      $("#modalApiKey").value = "";
-      setAppleModalOpen($("#apiKeyModal"), true);
-      setTimeout(() => { if ($("#modalApiKey")) $("#modalApiKey").focus(); }, 40);
-    }
-
-    function closeApiKeyModal() {
-      pendingSubmitAfterModal = false;
-      setAppleModalOpen($("#apiKeyModal"), false);
-    }
-
-    async function saveModalApiKey(event) {
-      event.preventDefault();
-      const shouldRetry = pendingSubmitAfterModal;
-      const cfg = await api("/api/api-config", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          provider: $("#modalApiProvider").value,
-          baseUrl: $("#modalApiBaseUrl").value,
-          model: $("#modalApiModel").value,
-          apiKey: $("#modalApiKey").value
-        })
-      });
-      await applySavedApiConfigState(cfg);
-      closeApiKeyModal();
-      showToast(t("apiKeySaved"));
-      if (shouldRetry && $("#studentPaper").files.length) {
-        $("#markForm").requestSubmit();
-      }
-    }
-
     async function saveApiConfigForm(event) {
       event.preventDefault();
       const payload = Object.fromEntries(new FormData(event.currentTarget).entries());
@@ -1071,12 +1033,9 @@
       const cfg = await api("/api/api-config", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ clearApiKey: true })
+        body: JSON.stringify({ clearApiKey: true, provider: $("#apiProviderInput").value })
       });
-      state.apiConfig = cfg;
-      renderApiConfigForm(cfg);
-      renderApiModeHint();
-      renderStatus();
+      await applySavedApiConfigState(cfg);
       showToast(t("apiKeyCleared"));
     }
 

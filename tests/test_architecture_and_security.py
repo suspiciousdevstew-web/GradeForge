@@ -316,7 +316,8 @@ class ArchitectureSecurityPersistenceTests(unittest.TestCase):
 
         pop_start = index_html.index('id="topMorePopover"')
         pop_end = index_html.index("</nav>", pop_start)
-        self.assertIn('data-tab="api"', index_html[pop_start:pop_end])
+        self.assertNotIn('data-tab="api"', index_html[pop_start:pop_end])
+        self.assertIn('id="moreOpenSettingsBtn"', index_html[pop_start:pop_end])
         self.assertIn("data-i18n=\"paperOptionsSummary\"", index_html)
         self.assertIn("data-i18n=\"advancedCalibrationSummary\"", index_html)
         self.assertGreaterEqual(index_html.count('<details class="adv-details"'), 8)
@@ -369,7 +370,7 @@ class ArchitectureSecurityPersistenceTests(unittest.TestCase):
 
         self.assertIn('<nav class="top-tabs" data-i18n-aria-label="navSectionsAria"', index_html)
         self.assertNotIn('role="tablist"', index_html)
-        self.assertIn('role="menuitem" type="button" aria-controls="view-api"', index_html)
+        self.assertIn('id="prefOpenApiEngineBtn" aria-controls="view-api"', index_html)
         for section in ("mark", "batch", "history", "api", "heuristics", "feedback", "logs"):
             self.assertIn(f'aria-controls="view-{section}"', index_html)
         self.assertIn('data-tab="mark" type="button" aria-current="page" aria-controls="view-mark"', index_html)
@@ -420,7 +421,7 @@ class ArchitectureSecurityPersistenceTests(unittest.TestCase):
 
         self.assertIn(".apple-close-circle", base_css)
         self.assertIn('class="apple-close-circle" id="closeSettingsModalButton"', index_html)
-        self.assertIn('class="apple-close-circle" id="closeApiModalButton"', index_html)
+        self.assertIn('class="apple-close-circle" id="closeOnboardingBtn"', index_html)
         self.assertIn('class="apple-close-circle" type="button" id="closeMarkingWindowBtn"', wb_js)
         self.assertIn('class="apple-close-circle" type="button" id="persistentDismissCurrentBtn"', jobs_js)
         self.assertNotIn("closePreviousSessionBtn", wb_js)
@@ -446,12 +447,23 @@ class ArchitectureSecurityPersistenceTests(unittest.TestCase):
         i18n_js = (UI_DIR / "js" / "i18n_and_state.js").read_text(encoding="utf-8")
         swift_src = (ROOT_DIR / "packaging" / "macos" / "GradeForgeApp.swift").read_text(encoding="utf-8")
 
-        for marker in ('id="appleOnboardingModal"', 'id="moreOpenTutorialBtn"', 'id="prefOpenTutorialBtn"', 'id="onboardingStepMount"'):
+        for marker in ('id="appleOnboardingModal"', 'id="prefOpenTutorialBtn"', 'id="onboardingStepMount"'):
             self.assertIn(marker, index_html)
         for fn in ("openAppleOnboardingModal", "maybeShowStartupOnboarding", "bindAppleOnboarding"):
             self.assertIn(fn, hist_js)
         self.assertIn("maybeShowStartupOnboarding", i18n_js)
-        self.assertIn("openAppleOnboardingModal", swift_src)
+        self.assertNotIn("openAppleOnboardingModal", swift_src)
+        self.assertNotIn("showApiTab", swift_src)
+        self.assertIn("openAppSettings", swift_src)
+        self.assertNotIn("moreOpenTutorialBtn", index_html + hist_js)
+        self.assertNotIn('id="apiKeyModal"', index_html)
+        self.assertNotIn('data-tab="api"', index_html)
+        jobs_js = (UI_DIR / "js" / "jobs_and_settings.js").read_text(encoding="utf-8")
+        self.assertNotIn("openApiKeyModal", jobs_js + i18n_js)
+        self.assertNotIn('activateTab("api")', jobs_js + hist_js)
+        self.assertEqual(i18n_js.count('activateTab("api")'), 1)
+        self.assertIn('$("#prefOpenTutorialBtn")', hist_js)
+        self.assertIn('value="openai-compatible"', index_html)
         self.assertIn("GRADEFORGE_VAULT_SESSION_TOKEN", swift_src)
         self.assertIn("GRADEFORGE_SHAREABLE_BUILD", swift_src)
 
@@ -567,7 +579,7 @@ class ArchitectureSecurityPersistenceTests(unittest.TestCase):
 
         hist_js = (ROOT_DIR / "ui" / "js" / "history_metrics_auth.js").read_text(encoding="utf-8")
         jobs_js = (ROOT_DIR / "ui" / "js" / "jobs_and_settings.js").read_text(encoding="utf-8")
-        self.assertIn("persistOnboardingCompleted", hist_js)
+        self.assertIn("/api/api-config/claim-onboarding", hist_js)
         self.assertIn("applySavedApiConfigState", jobs_js)
 
 

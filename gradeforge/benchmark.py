@@ -340,6 +340,7 @@ def run_accuracy_benchmark(
 ) -> dict[str, Any]:
     """Run one or more Model/OCR setups against human-marked ground-truth scripts and score per-question accuracy & tokens."""
     manifest_file = Path(manifest_path).resolve()
+    manifest_label = str(manifest_file.relative_to(ROOT_DIR)) if manifest_file.is_relative_to(ROOT_DIR) else manifest_file.name
     suite = load_benchmark_suite(manifest_file)
     scripts = list(suite.get("scripts") or [])
     if script_ids:
@@ -359,7 +360,7 @@ def run_accuracy_benchmark(
         checkpoint_fn(
             {
                 "suiteName": str(suite.get("suiteName") or manifest_file.name),
-                "manifestPath": str(manifest_file),
+                "manifestPath": manifest_label,
                 "scriptCount": len(scripts),
                 "setups": cur_list,
             }
@@ -480,7 +481,7 @@ def run_accuracy_benchmark(
 
     return {
         "suiteName": str(suite.get("suiteName") or manifest_file.name),
-        "manifestPath": str(manifest_file),
+        "manifestPath": manifest_label,
         "scriptCount": len(scripts),
         "setups": [asdict(s) for s in summaries],
     }

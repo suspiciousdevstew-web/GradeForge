@@ -24,6 +24,8 @@ _PROVIDER_SECRET_ENV_KEYS = frozenset(
 
 def load_local_env() -> None:
     """Load .env or .env.local without adding a runtime dependency."""
+    if os.environ.get("GRADEFORGE_SHAREABLE_BUILD", "").strip().lower() in {"1", "true", "yes", "on"}:
+        return
     ignore_secrets = os.environ.get("GRADEFORGE_IGNORE_BUNDLED_KEYS", "").strip().lower() in {"1", "true", "yes", "on"}
     for env_name in (".env", ".env.local"):
         env_path = ROOT_DIR / env_name

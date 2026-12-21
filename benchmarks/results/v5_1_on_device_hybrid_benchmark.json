@@ -1,6 +1,6 @@
 {
   "suiteName": "GradeForge Human-Marked Ground Truth Suite v1",
-  "manifestPath": "/Users/stevensuper/Desktop/Grade-forge--ai-paper-marking-tool-main/benchmarks/ground_truth_suite.json",
+  "manifestPath": "benchmarks/ground_truth_suite.json",
   "scriptCount": 10,
   "setups": [
     {

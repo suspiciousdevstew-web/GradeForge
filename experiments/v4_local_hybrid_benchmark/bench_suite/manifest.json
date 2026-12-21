@@ -286,7 +286,7 @@
     "title": "2D Diagram: Handwritten Bipartite Matching Lines",
     "image": "bench_suite/T10_matching_lines.png",
     "matching_meta": {
-      "blank_template": "/Users/stevensuper/.gemini/tasks/c_2eb194550c7a8162/workspace/bench_suite/T10_matching_lines_blank.png",
+      "blank_template": "bench_suite/T10_matching_lines_blank.png",
       "left_boxes": {
         "L0": [
           40,

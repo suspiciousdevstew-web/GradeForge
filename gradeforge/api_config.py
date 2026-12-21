@@ -5,25 +5,16 @@
 from __future__ import annotations
 
 import hashlib
-import ipaddress
 import json
 import os
 import random
 import time
 import uuid
-from datetime import datetime, timezone
-from email.utils import parsedate_to_datetime
 from pathlib import Path
 from threading import Lock
 from typing import Any, Optional
-from urllib.parse import urlparse
 
 import requests
-
-try:
-    import certifi
-except ImportError:  # pragma: no cover
-    certifi = None  # type: ignore[assignment]
 
 from .errors import redact_secrets
 
@@ -48,19 +39,26 @@ from .api_catalog import (
     _clamp_int,
     _codex_auth_path,
     _codex_config_path,
+    _default_ca_bundle,
     _detect_env_key,
     _detect_env_key_for_provider,
     _ignore_external_keys,
     _is_unit_test_process,
     _parse_bool,
+    _parse_retry_after,
+    _require_key_for_new_endpoint,
     _sanitize_provider_keys,
+    _sanitize_tls_and_proxy_env,
     _sanitize_vsapi_profile,
+    _shareable_build,
+    _should_bypass_env_proxy,
     _vsapi_profile_for_save,
     _validate_http_url,
     is_deepseek_vision_model,
     is_insufficient_tokens_or_quota_error,
     load_codex_runtime_profile,
     mask_api_key,
+    provider_settings,
 )
 from .api_providers import (
     _GEMINI_COOLDOWN_UNTIL,
@@ -108,9 +106,6 @@ _KIMI_SUSPENDED_REASON: str = ""
 _DEEPSEEK_SUSPENDED_UNTIL: float = 0.0
 _DEEPSEEK_SUSPENDED_REASON: str = ""
 
-_CA_ENV_KEYS = ("SSL_CERT_FILE", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE")
-_PROXY_ENV_KEYS = ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy")
-
 
 def _is_primary_user_api_config_path(cfg_path: Path) -> bool:
     try:
@@ -133,7 +128,11 @@ def ensure_api_config_file() -> Path:
                 env_ds_key = _detect_env_key_for_provider("deepseek")
                 if env_ds_key:
                     seed["providerKeys"] = {"deepseek": env_ds_key}
-            _write_json_unlocked(seed)
+            if _shareable_build():
+                # A restored Keychain can outlive the preferences file. Never delete it on first launch.
+                _write_raw_disk_only(seed)
+            else:
+                _write_json_unlocked(seed)
         elif _is_primary_user_api_config_path(API_CONFIG_FILE):
             existing = _read_json_unlocked()
             if existing and existing.get("hybridDefaultVersion") != HYBRID_DEFAULT_MIGRATION_TAG:
@@ -163,6 +162,22 @@ def ensure_api_config_file() -> Path:
                 migrated.pop("ccSwitchVaultRevision", None)
                 _write_json_unlocked(migrated)
     return API_CONFIG_FILE
+
+
+def claim_startup_onboarding() -> bool:
+    """Mark the guide as seen once, across tabs and desktop restarts, without rewriting secrets."""
+    config = load_api_config()
+    if config["onboardingCompleted"]:
+        return False
+    with _API_CONFIG_LOCK:
+        # Recheck inside the write lock in case another window or a settings save won the race.
+        # Use the disk representation here, never the merged (Keychain-backed) dictionary.
+        raw = json.loads(API_CONFIG_FILE.read_text(encoding="utf-8"))
+        if not isinstance(raw, dict) or raw.get("onboardingCompleted"):
+            return False
+        raw["onboardingCompleted"] = True
+        _write_raw_disk_only(raw)
+        return True
 
 
 def sync_codex_config_to_gradeforge(
@@ -229,7 +244,7 @@ def load_api_config() -> dict[str, Any]:
 
     provider_env_key = _detect_env_key_for_provider(provider)
     env_key = (
-        os.environ.get("GRADEFORGE_API_KEY", "").strip()
+        ("" if _shareable_build() else os.environ.get("GRADEFORGE_API_KEY", "").strip())
         or provider_env_key
         or (detected_env_key if detected_env_provider == provider or not raw_provider else "")
     )
@@ -340,6 +355,7 @@ def load_api_config() -> dict[str, Any]:
         "codexAuthPath": str(prof.get("authPath") or _codex_auth_path()),
         "apiKey": api_key,
         "providerKeys": provider_keys,
+        "providerSettings": provider_settings(file_data),
         "vsapiProfile": vsapi_profile,
         "baseUrl": base_url.rstrip("/"),
         "wireApi": wire_api,
@@ -392,7 +408,7 @@ def resolve_provider_profile(target_provider: str, target_model: Optional[str] =
     elif prov == "vsapi":
         codex_key = str(prof.get("apiKey") or "").strip()
         vault_key = str(provider_keys.get("vsapi") or "").strip()
-        env_key = os.environ.get("OPENAI_API_KEY", "").strip()
+        env_key = _detect_env_key_for_provider("vsapi")
         api_key = vault_key or codex_key or env_key
         source = (
             "macos-keychain (vsapi)"
@@ -405,6 +421,7 @@ def resolve_provider_profile(target_provider: str, target_model: Optional[str] =
         model = str(target_model or saved_profile.get("model") or prof.get("model") or preset["model"]).strip()
         effort = str(saved_profile.get("reasoningEffort") or prof.get("reasoningEffort") or preset["reasoningEffort"]).strip().lower()
     else:
+        preset = {**preset, **(cfg.get("providerSettings") or {}).get(prov, {})}
         vault_key = str(provider_keys.get(prov) or "").strip()
         env_key = _detect_env_key_for_provider(prov)
         api_key = vault_key or env_key
@@ -525,7 +542,7 @@ def list_selectable_marking_models() -> list[dict[str, Any]]:
         _add("vsapi", item["id"], item["label"], vsapi_group, codex_ready, context_window=item.get("contextWindow"))
 
     for prov in ("openai", "anthropic", "openai-compatible"):
-        preset = PROVIDER_PRESETS[prov]
+        preset = {**PROVIDER_PRESETS[prov], **(cfg.get("providerSettings") or {}).get(prov, {})}
         has_prov_key = bool(provider_keys.get(prov)) or bool(_detect_env_key_for_provider(prov)) or (
             prov == active_provider and bool(cfg.get("apiKey"))
         )
@@ -581,6 +598,7 @@ def select_active_model(choice_id: str) -> dict[str, Any]:
         "model": mod,
         "baseUrl": resolved.get("baseUrl") or preset["baseUrl"],
         "wireApi": resolved.get("wireApi") or preset["wireApi"],
+        "reasoningEffort": resolved.get("reasoningEffort") or preset["reasoningEffort"],
     }
     if prov == "vsapi":
         codex_prof = load_codex_runtime_profile()
@@ -590,10 +608,6 @@ def select_active_model(choice_id: str) -> dict[str, Any]:
             else bool(codex_prof.get("apiKey") and not (cfg.get("providerKeys") or {}).get("vsapi"))
         )
         payload["reasoningEffort"] = resolved.get("reasoningEffort") or "xhigh"
-    elif prov == "gemini":
-        payload["reasoningEffort"] = cfg["reasoningEffort"] if cfg["provider"] == "gemini" else "medium"
-    elif prov == "deepseek":
-        payload["reasoningEffort"] = cfg["reasoningEffort"] if cfg["provider"] == "deepseek" else "high"
     return save_api_config(payload)
 
 
@@ -611,8 +625,11 @@ def masked_api_config() -> dict[str, Any]:
     kimi_prof = resolve_provider_profile("kimi")
     deepseek_prof = resolve_provider_profile("deepseek")
     vsapi_prof = resolve_provider_profile("vsapi")
-    presets = {key: dict(value) for key, value in PROVIDER_PRESETS.items()}
-    if vsapi_prof.get("apiKey"):
+    presets = {
+        key: {**value, **(cfg.get("providerSettings") or {}).get(key, {})}
+        for key, value in PROVIDER_PRESETS.items()
+    }
+    if vsapi_prof.get("apiKey") or cfg.get("vsapiProfile") or cfg["provider"] == "vsapi":
         presets["vsapi"].update(
             {
                 "baseUrl": vsapi_prof["baseUrl"],
@@ -708,9 +725,17 @@ def save_api_config(payload: dict[str, Any]) -> dict[str, Any]:
         existing = _read_json_unlocked()
         existing_provider = str(existing.get("provider") or "").strip().lower()
         provider = str(payload.get("provider") or existing.get("provider") or DEFAULT_CONFIG["provider"]).strip().lower()
+        if payload.get("clearApiKey") and provider != existing_provider:
+            if provider not in PROVIDER_PRESETS or provider == "local_vlm":
+                raise ValueError("Select a cloud provider before clearing its key.")
+            # The dropdown may differ from the active grading provider. Keep the latter selected.
+            payload = {"providerKeys": {provider: CLEAR_SECRET_SENTINEL}}
+            provider = existing_provider
         if provider not in PROVIDER_PRESETS:
             provider = "openai-compatible"
-        preset = PROVIDER_PRESETS[provider]
+        settings = provider_settings(existing)
+        saved = _sanitize_vsapi_profile(existing.get("vsapiProfile")) if provider == "vsapi" else settings.get(provider, {})
+        preset = {**PROVIDER_PRESETS[provider], **saved}
         provider_changed = (
             "provider" in payload
             and str(payload.get("provider") or "").strip().lower() != str(existing.get("provider") or "").strip().lower()
@@ -731,7 +756,7 @@ def save_api_config(payload: dict[str, Any]) -> dict[str, Any]:
         clear_key = bool(payload.get("clearApiKey"))
         incoming_key = payload.get("apiKey")
         existing_key = str(existing.get("apiKey") or "").strip()
-        explicitly_cleared = bool(existing.get("apiKeyCleared"))
+        explicitly_cleared = not provider_changed and bool(existing.get("apiKeyCleared"))
         use_codex_auth = bool(existing.get("useCodexAuth", (not existing_key) and provider == "vsapi"))
         use_provider_key = "useCodexAuth" in payload and not _parse_bool(payload.get("useCodexAuth"), default=use_codex_auth)
         if "useCodexAuth" in payload:
@@ -769,7 +794,7 @@ def save_api_config(payload: dict[str, Any]) -> dict[str, Any]:
                 provider_keys[provider] = candidate_key
 
         if provider_changed and provider == "vsapi" and not api_key and not clear_key:
-            use_codex_auth = True
+            use_codex_auth = bool(codex_key and not provider_keys.get(provider) and not use_provider_key)
             explicitly_cleared = False
         elif provider not in {"vsapi", "openai", "openai-compatible"}:
             use_codex_auth = False
@@ -785,6 +810,9 @@ def save_api_config(payload: dict[str, Any]) -> dict[str, Any]:
             or preset["baseUrl"]
         )
         _validate_http_url(base_url)
+        previous_url = (existing.get("baseUrl") if not provider_changed else None) or preset["baseUrl"]
+        if provider_keys.get(provider) and base_url.rstrip("/") != str(previous_url).rstrip("/"):
+            _require_key_for_new_endpoint(payload, str(provider_keys[provider]))
 
         model = (
             str(payload.get("model") or "").strip()
@@ -837,13 +865,11 @@ def save_api_config(payload: dict[str, Any]) -> dict[str, Any]:
         raw_vision = payload.get("enableVisionOcr", existing.get("enableVisionOcr", True))
         enable_vision_ocr = _parse_bool(raw_vision, default=True)
         has_saved_engine = bool(api_key or provider_keys or use_codex_auth or provider == "local_vlm")
-        if "onboardingCompleted" in payload:
-            onboarding_completed = _parse_bool(
-                payload.get("onboardingCompleted"),
-                default=bool(existing.get("onboardingCompleted")),
-            )
-        else:
-            onboarding_completed = bool(existing.get("onboardingCompleted")) or has_saved_engine
+        onboarding_completed = (
+            bool(existing.get("onboardingCompleted") or existing_key or existing.get("providerKeys"))
+            or has_saved_engine
+            or _parse_bool(payload.get("onboardingCompleted"), default=False)
+        )
 
         next_data: dict[str, Any] = {
             "provider": provider,
@@ -851,6 +877,7 @@ def save_api_config(payload: dict[str, Any]) -> dict[str, Any]:
             "enableProviderFailover": enable_failover,
             "apiKey": "" if use_codex_auth else api_key,
             "providerKeys": provider_keys,
+            "providerSettings": {name: row for name, row in settings.items() if name != provider},
             "vsapiProfile": vsapi_profile,
             "baseUrl": base_url.rstrip("/"),
             "wireApi": wire_api,
@@ -1425,6 +1452,15 @@ def call_api_chat(
 
 def test_api_connection(override: Optional[dict[str, Any]] = None) -> dict[str, Any]:
     """Run a minimal connectivity and auth check against the configured endpoint."""
+    if override and override.get("baseUrl"):
+        url = str(override["baseUrl"]).rstrip("/")
+        _validate_http_url(url)
+        provider = str(override.get("provider") or load_api_config()["provider"])
+        profile = resolve_provider_profile(provider)
+        if provider != "local_vlm" and profile.get("apiKey") and url != profile["baseUrl"].rstrip("/"):
+            _require_key_for_new_endpoint(override, profile["apiKey"])
+    # A connection test must only report the result for the provider under test.
+    override = {**(override or {}), "enableProviderFailover": False}
     text, meta = call_api_chat(
         "Reply with the single word OK.",
         system_prompt="You are a connectivity test. Reply briefly with OK.",
@@ -1449,75 +1485,6 @@ def call_vision_ocr(png_bytes: bytes) -> str:
 
     text, _meta = transcribe_image_on_device_hybrid(png_bytes)
     return text.strip()
-
-
-def _default_ca_bundle() -> bool | str:
-    if certifi is not None:
-        try:
-            ca_path = certifi.where()
-            if ca_path and Path(ca_path).is_file():
-                return ca_path
-        except Exception:
-            pass
-    return True
-
-
-def _sanitize_tls_and_proxy_env() -> tuple[bool | str, bool]:
-    """Scrub missing/dead TLS CA bundle env vars and dead ephemeral proxy vars; return (verify, had_dead_proxy_cert)."""
-    had_dead_proxy_cert = False
-    valid_custom_ca: Optional[str] = None
-
-    for key in _CA_ENV_KEYS:
-        raw_val = os.environ.get(key, "").strip()
-        if not raw_val:
-            continue
-        if Path(raw_val).is_file():
-            valid_custom_ca = raw_val
-        else:
-            if "proxy_cert_" in raw_val:
-                had_dead_proxy_cert = True
-            os.environ.pop(key, None)
-
-    if had_dead_proxy_cert:
-        for pkey in _PROXY_ENV_KEYS:
-            pval = os.environ.get(pkey, "").strip().lower()
-            if "127.0.0.1" in pval or "localhost" in pval:
-                os.environ.pop(pkey, None)
-        valid_custom_ca = None
-
-    verify_target: bool | str = valid_custom_ca if valid_custom_ca else _default_ca_bundle()
-    return verify_target, had_dead_proxy_cert
-
-
-def _should_bypass_env_proxy(url: str) -> bool:
-    """Bypass HTTP_PROXY for direct IPv4/IPv6 gateways and localhost."""
-    host = (urlparse(url).hostname or "").strip().lower()
-    if host in {"localhost", "127.0.0.1", "::1"}:
-        return True
-    try:
-        ipaddress.ip_address(host)
-        return True
-    except ValueError:
-        return False
-
-
-def _parse_retry_after(value: Any) -> Optional[float]:
-    if not isinstance(value, (str, bytes, int, float)):
-        return None
-    if isinstance(value, (int, float)):
-        return max(0.0, float(value))
-    try:
-        raw = value.decode("latin-1").strip() if isinstance(value, bytes) else value.strip()
-        if not raw:
-            return None
-        if raw.replace(".", "", 1).isdigit():
-            return max(0.0, float(raw))
-        dt = parsedate_to_datetime(raw)
-        if dt.tzinfo is None:
-            dt = dt.replace(tzinfo=timezone.utc)
-        return max(0.0, (dt - datetime.now(timezone.utc)).total_seconds())
-    except Exception:
-        return None
 
 
 def _post_json(
@@ -1724,6 +1691,8 @@ def _write_json_unlocked(payload: dict[str, Any]) -> None:
         save_provider_keys_map({}, scope=eff_scope, ephemeral=is_ephemeral)
 
     keep_disk_fallback = (not is_ephemeral) and not (ok_active and ok_map)
+    if keep_disk_fallback and _shareable_build():
+        raise ValueError("Could not save credentials in macOS Keychain. Unlock Keychain and try again.")
     clean_payload = {k: v for k, v in payload.items() if k not in {"providerProfiles", "ccSwitchVaultRevision"}}
     disk_payload = {
         **clean_payload,
@@ -1739,77 +1708,24 @@ def _write_json_unlocked(payload: dict[str, Any]) -> None:
 
 
 __all__ = [
-    "API_CONFIG_FILE",
-    "CLEAR_SECRET_SENTINEL",
-    "DEEPSEEK_MODEL_SUGGESTIONS",
-    "DEFAULT_CONFIG",
-    "DEFAULT_DEEPSEEK_MODEL_ID",
-    "DEFAULT_KIMI_MODEL_ID",
-    "GEMINI_MODEL_SUGGESTIONS",
-    "HYBRID_DEFAULT_MIGRATION_TAG",
-    "KEEP_SECRET_SENTINEL",
-    "KIMI_MODEL_SUGGESTIONS",
-    "LOCAL_VLM_MODEL_SUGGESTIONS",
-    "PROVIDER_PRESETS",
-    "REASONING_EFFORT_LEVELS",
-    "VSAPI_MODEL_SUGGESTIONS",
-    "WIRE_API_MODES",
-    "_FAILOVER_ERROR_TOKENS",
-    "_GEMINI_COOLDOWN_UNTIL",
-    "_GEMINI_RATE_LOCK",
-    "_INSUFFICIENT_TOKEN_PHRASES",
-    "_MOONSHOT_SEMAPHORE",
-    "_attempt_provider_failover",
-    "_call_anthropic",
-    "_call_deepseek",
-    "_call_gemini",
-    "_call_kimi",
-    "_call_openai_compatible",
-    "_call_responses_api",
-    "_clamp_float",
-    "_clamp_int",
-    "_codex_auth_path",
-    "_codex_config_path",
-    "_decode_api_response",
-    "_default_ca_bundle",
-    "_detect_env_key",
-    "_detect_env_key_for_provider",
-    "_extract_responses_output_text",
-    "_has_unclosed_think_tag",
-    "_ignore_external_keys",
-    "_is_primary_user_api_config_path",
-    "_is_unit_test_process",
-    "_kimi_post_with_concurrency_guard",
-    "_normalize_usage",
-    "_pace_gemini_request",
-    "_parse_bool",
-    "_post_json",
-    "_read_bundled_provider_keys",
-    "_read_json_unlocked",
-    "_resolve_v1_endpoint",
-    "_sanitize_provider_keys",
-    "_sanitize_tls_and_proxy_env",
-    "_secret_scope_and_mode",
-    "_should_bypass_env_proxy",
-    "_strip_closed_think_tags",
-    "_validate_http_url",
-    "_write_json_unlocked",
-    "_write_raw_disk_only",
-    "call_api_chat",
-    "call_vision_ocr",
-    "ensure_api_config_file",
-    "is_deepseek_vision_model",
-    "is_insufficient_tokens_or_quota_error",
-    "list_selectable_marking_models",
-    "load_api_config",
-    "load_codex_runtime_profile",
-    "mask_api_key",
-    "masked_api_config",
-    "resolve_provider_profile",
-    "save_api_config",
-    "save_raw_api_config",
-    "select_active_model",
-    "sync_cc_switch_config_to_gradeforge",
-    "sync_codex_config_to_gradeforge",
+    "API_CONFIG_FILE", "CLEAR_SECRET_SENTINEL", "DEEPSEEK_MODEL_SUGGESTIONS", "DEFAULT_CONFIG",
+    "DEFAULT_DEEPSEEK_MODEL_ID", "DEFAULT_KIMI_MODEL_ID", "GEMINI_MODEL_SUGGESTIONS", "HYBRID_DEFAULT_MIGRATION_TAG",
+    "KEEP_SECRET_SENTINEL", "KIMI_MODEL_SUGGESTIONS", "LOCAL_VLM_MODEL_SUGGESTIONS", "PROVIDER_PRESETS",
+    "REASONING_EFFORT_LEVELS", "VSAPI_MODEL_SUGGESTIONS", "WIRE_API_MODES",
+    "_FAILOVER_ERROR_TOKENS", "_GEMINI_COOLDOWN_UNTIL", "_GEMINI_RATE_LOCK", "_INSUFFICIENT_TOKEN_PHRASES",
+    "_MOONSHOT_SEMAPHORE", "_attempt_provider_failover", "_call_anthropic", "_call_deepseek",
+    "_call_gemini", "_call_kimi", "_call_openai_compatible", "_call_responses_api",
+    "_clamp_float", "_clamp_int", "_codex_auth_path", "_codex_config_path",
+    "_decode_api_response", "_default_ca_bundle", "_detect_env_key", "_detect_env_key_for_provider",
+    "_extract_responses_output_text", "_has_unclosed_think_tag", "_ignore_external_keys", "_is_primary_user_api_config_path",
+    "_is_unit_test_process", "_kimi_post_with_concurrency_guard", "_normalize_usage", "_pace_gemini_request",
+    "_parse_bool", "_parse_retry_after", "_post_json", "_read_bundled_provider_keys",
+    "_read_json_unlocked", "_require_key_for_new_endpoint", "_resolve_v1_endpoint", "_sanitize_provider_keys",
+    "_sanitize_tls_and_proxy_env", "_secret_scope_and_mode", "_should_bypass_env_proxy", "_strip_closed_think_tags",
+    "_validate_http_url", "_write_json_unlocked", "_write_raw_disk_only",
+    "call_api_chat", "call_vision_ocr", "ensure_api_config_file", "is_deepseek_vision_model",
+    "is_insufficient_tokens_or_quota_error", "list_selectable_marking_models", "load_api_config", "load_codex_runtime_profile",
+    "mask_api_key", "masked_api_config", "resolve_provider_profile", "save_api_config",
+    "save_raw_api_config", "select_active_model", "sync_cc_switch_config_to_gradeforge", "sync_codex_config_to_gradeforge",
     "test_api_connection",
 ]

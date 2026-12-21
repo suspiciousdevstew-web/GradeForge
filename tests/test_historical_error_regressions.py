@@ -7,6 +7,8 @@ from __future__ import annotations
 import unittest
 from pathlib import Path
 
+from tests import PAPER_FIXTURES
+
 from PIL import Image, ImageDraw
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -299,7 +301,7 @@ class HistoricalAndDatasetRegressionTests(unittest.TestCase):
         i18n_js = (REPO_ROOT / "ui" / "js" / "i18n_and_state.js").read_text(encoding="utf-8")
 
         self.assertIn('data-platform="macos"', index_html)
-        self.assertIn("v5.5.7", index_html)
+        self.assertIn("v5.5.8", index_html)
         self.assertIn('id="topMoreMenuBtn"', index_html)
         self.assertIn("applyApplePlatformAttribute", i18n_js)
         self.assertIn("document.hidden", i18n_js)
@@ -445,7 +447,7 @@ class HistoricalAndDatasetRegressionTests(unittest.TestCase):
         self.assertEqual(row_3aiv.marks, 0.0)
 
         # Real dataset script Page 6 verification when mounted
-        chem_pdf = Path("/Users/stevensuper/Desktop/GradeForge Dataset/CAIE_Chemistry_9701/2025_May-Jun_9701_21/Students/Alex/9701_s25_qp_21_Alex_Script.pdf")
+        chem_pdf = PAPER_FIXTURES / "GradeForge Dataset/CAIE_Chemistry_9701/2025_May-Jun_9701_21/Students/Alex/9701_s25_qp_21_Alex_Script.pdf"
         if chem_pdf.exists():
             import pymupdf as fitz
 

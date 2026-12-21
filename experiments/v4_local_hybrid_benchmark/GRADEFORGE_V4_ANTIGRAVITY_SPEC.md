@@ -2,7 +2,7 @@
 ## 1) 3-Layer Local-First Hybrid Vision, Graph-Calculus & Symbolic Math Architecture
 ## 2) Universal Bidirectional Scroll-Docking & Markings Handoff Across All App Views
 
-You are upgrading **GradeForge** (`/Users/stevensuper/Desktop/Grade-forge--ai-paper-marking-tool-main`) from `v3.6.0` to **`v4.0.0`**. Reference the empirical benchmark data, prototype code (`experiments/v4_local_hybrid_benchmark/scripts/run_exp2_algorithms.py`), and pre-downloaded GGUF weights (`models/{qwen3_vl_2b,glm_ocr,qwen3_vl_4b}`) already saved in this repository.
+You are upgrading **GradeForge** (`.`) from `v3.6.0` to **`v4.0.0`**. Reference the empirical benchmark data, prototype code (`experiments/v4_local_hybrid_benchmark/scripts/run_exp2_algorithms.py`), and pre-downloaded GGUF weights (`models/{qwen3_vl_2b,glm_ocr,qwen3_vl_4b}`) already saved in this repository.
 
 ## Section 0: Hard Invariants & Non-Regression Rules
 
@@ -44,7 +44,7 @@ Port and generalize the validated `CV-C` algorithms from `experiments/v4_local_h
    - `local_vlm:qwen3-vl-4b` (`Qwen3VL-4B-Instruct-Q4_K_M.gguf` + `mmproj-Qwen3VL-4B-Instruct-Q8_0.gguf`, `~5.8 GB` peak RAM, optional).
 2. **External Model Directory & Pre-Cached Seeding**:
    - Store weights outside `.app` in `~/Library/Application Support/GradeForge/models/` (`GRADEFORGE_MODELS_DIR`), falling back in dev mode to `<repo>/models/` where all three model pairs are **already downloaded and saved**!
-   - Auto-seed `~/Library/Application Support/GradeForge/models/` by linking/copying from `/Users/stevensuper/Desktop/Grade-forge--ai-paper-marking-tool-main/models/{qwen3_vl_2b,glm_ocr,qwen3_vl_4b}` when present, and expose `GET/POST /api/local-models` with ModelScope OSS CDN primary + Hugging Face HTTP `Range:` fallback (`certifi.where()` TLS).
+   - Auto-seed `~/Library/Application Support/GradeForge/models/` by linking/copying from `models/{qwen3_vl_2b,glm_ocr,qwen3_vl_4b}` when present, and expose `GET/POST /api/local-models` with ModelScope OSS CDN primary + Hugging Face HTTP `Range:` fallback (`certifi.where()` TLS).
 3. **Thermal-Safe `llama-server` Process Manager (`LocalVLMRuntimeManager`)**:
    - Spawn `llama-server` lazily on `127.0.0.1` with `-ngl 99 -t 4 -c 4096 -np 1 --no-warmup --log-disable` (automatic fallback to `--device none -ngl 0 --no-mmproj-offload -fit off -t 4` on Apple AMX if headless Metal init fails).
    - Auto-unload after `600s` idle, via `POST /api/local-models/stop`, and on FastAPI shutdown. Downscale crops to `max_side = 1024` (`JPEG quality=90`) and place `"awarded_marks"` first in JSON schemas.

@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- GradeForge v5.5.7 | v4.0 Local-First Hybrid Engine | Always-On Local Hybrid Vision Layer -->
+<!-- GradeForge v5.5.8 | v4.0 Local-First Hybrid Engine | Always-On Local Hybrid Vision Layer -->
 <html lang="en" data-theme="light" data-platform="macos">
 <head>
   <meta charset="utf-8">
@@ -99,15 +99,7 @@
               <span class="sf-icon sf-gearshape" aria-hidden="true"></span>
               <span data-i18n="settingsTitle">Settings…</span>
             </button>
-            <button class="tab" id="moreOpenTutorialBtn" role="menuitem" type="button">
-              <span class="sf-icon sf-sparkles" aria-hidden="true"></span>
-              <span data-i18n="welcomeGuideMenu">Welcome Guide…</span>
-            </button>
             <div class="top-more-divider" aria-hidden="true"></div>
-            <button class="tab" data-tab="api" role="menuitem" type="button" aria-controls="view-api">
-              <span class="sf-icon sf-cpu" aria-hidden="true"></span>
-              <span data-i18n="tabApi">API &amp; Engine</span>
-            </button>
             <button class="tab" data-tab="heuristics" role="menuitem" type="button" aria-controls="view-heuristics">
               <span class="sf-icon sf-book" aria-hidden="true"></span>
               <span data-i18n="tabHeuristics">Rules</span>
@@ -639,10 +631,11 @@
                     <option value="vsapi" data-i18n="provCodex">ChatGPT via CC Switch (Responses API)</option>
                     <option value="openai" data-i18n="provOpenai">OpenAI Official</option>
                     <option value="anthropic" data-i18n="provAnthropic">Anthropic Claude</option>
+                    <option value="openai-compatible" data-i18n="provCustom">Custom OpenAI-compatible provider</option>
                     <option value="local_vlm" data-i18n="provLocalVlm">v4.0 Local-First Hybrid Engine (Offline VLM)</option>
                   </select>
                 </label>
-                <label class="apple-list-row">
+                <label class="apple-list-row" id="apiKeyRow">
                   <span class="apple-row-label" data-i18n="apiKeyLabel">API Key</span>
                   <div class="actions" style="flex-wrap:nowrap;flex:1 1 auto;justify-content:flex-end;">
                     <input name="apiKey" id="apiKeyInput" type="password" placeholder="sk-..." autocomplete="off">
@@ -666,7 +659,7 @@
                 <span class="small muted" id="apiTestOutput"></span>
               </div>
 
-              <details class="adv-details">
+              <details class="adv-details" id="apiConnectionDetails">
                 <summary><span data-i18n="connAdvancedSummary">Connection, Vision &amp; Advanced Protocol</span></summary>
                 <div class="stack" style="margin-top:10px;">
                   <div class="apple-inset-list">
@@ -970,12 +963,12 @@
                 <option value="zh">简体中文</option>
               </select>
             </label>
-            <button type="button" class="apple-nav-row" id="prefOpenApiEngineBtn">
-              <span data-i18n="prefApiEngineRow">AI Provider &amp; Offline Models…</span>
+            <button type="button" class="apple-nav-row" id="prefOpenApiEngineBtn" aria-controls="view-api">
+              <span data-i18n="prefApiEngineRow">API Keys &amp; Models…</span>
               <span class="sf-icon sf-chevron-right sf-13 muted" aria-hidden="true"></span>
             </button>
-            <button type="button" class="apple-nav-row" id="prefOpenTutorialBtn">
-              <span data-i18n="prefWelcomeGuideRow">Welcome &amp; API Setup Guide…</span>
+            <button type="button" class="apple-nav-row" id="prefOpenTutorialBtn" aria-controls="appleOnboardingModal" aria-haspopup="dialog">
+              <span data-i18n="prefWelcomeGuideRow">API Setup Guide…</span>
               <span class="sf-icon sf-chevron-right sf-13 muted" aria-hidden="true"></span>
             </button>
           </div>
@@ -986,55 +979,6 @@
           <button class="primary" id="closeSettingsDoneBtn" type="button" style="min-height:34px;padding:0 18px;" data-i18n="doneBtn">Done</button>
         </div>
       </div>
-    </div>
-  </div>
-
-  <!-- Connect API Key Modal -->
-  <div class="modal-backdrop" id="apiKeyModal" hidden>
-    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="apiModalTitle">
-      <div class="panel-header">
-        <h2 class="panel-title" id="apiModalTitle" data-i18n="connectProviderTitle">Connect AI Provider</h2>
-        <button class="apple-close-circle" id="closeApiModalButton" type="button" data-i18n-aria-label="closeAria" aria-label="Close"><span class="sf-icon sf-xmark sf-11" aria-hidden="true"></span></button>
-      </div>
-      <form class="panel-body stack" id="apiKeyModalForm">
-        <label class="field">
-          <span class="micro-label" data-i18n="providerLabel">Provider</span>
-          <select id="modalApiProvider">
-            <option value="deepseek" data-i18n="modalProvDeepseek">Official DeepSeek API</option>
-            <option value="kimi" data-i18n="modalProvKimi">Moonshot Kimi</option>
-            <option value="gemini" data-i18n="modalProvGemini">Google Gemini</option>
-            <option value="vsapi" data-i18n="modalProvCodex">ChatGPT via CC Switch</option>
-            <option value="openai" data-i18n="provOpenai">OpenAI Official</option>
-            <option value="anthropic" data-i18n="provAnthropic">Anthropic Claude</option>
-            <option value="local_vlm" data-i18n="modalProvLocalVlm">Offline Apple Silicon VLM</option>
-          </select>
-        </label>
-        <label class="field">
-          <span class="micro-label" data-i18n="apiKeyLabel">API Key</span>
-          <input id="modalApiKey" type="password" placeholder="sk-..." required autocomplete="off">
-        </label>
-        <details class="adv-details">
-          <summary><span data-i18n="customModelEndpointSummary">Custom Model &amp; Endpoint</span></summary>
-          <div class="stack" style="margin-top:10px;">
-            <label class="field">
-              <span class="micro-label" data-i18n="modelLabel">Model</span>
-              <input id="modalApiModel" value="deepseek-flash">
-            </label>
-            <label class="field">
-              <span class="micro-label" data-i18n="baseUrlLabel">Base URL</span>
-              <input id="modalApiBaseUrl" type="url" value="https://api.deepseek.com/v1">
-            </label>
-            <div class="actions" style="justify-content:space-between;">
-              <button class="ghost" id="modalOpenFullConfigButton" type="button" data-i18n="fullApiSettingsBtn">Full API Settings →</button>
-              <button class="ghost" id="modalSyncCcSwitchButton" type="button" data-i18n="syncCcSwitchBtn">Sync CC Switch</button>
-            </div>
-          </div>
-        </details>
-        <div class="actions" style="justify-content:flex-end;">
-          <button class="secondary" id="cancelApiModalButton" type="button" data-i18n="cancel">Cancel</button>
-          <button class="primary" type="submit" data-i18n="saveAndContinueBtn">Save &amp; Continue</button>
-        </div>
-      </form>
     </div>
   </div>
 

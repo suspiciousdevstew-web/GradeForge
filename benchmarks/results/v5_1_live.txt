@@ -272,5 +272,5 @@ Errors: T02_FP1_Q3: DeepSeek (deepseek:deepseek-flash) failed while marking Q3(A
 | `T09_GRAPH_CURVE` | `Q1` | 3/4 | 4/4 | +1 | NO |
 | `T10_MATCHING_LINES` | `Q1` | 3/4 | 1/4 | -2 | NO |
 
-Saved JSON benchmark report -> /Users/stevensuper/Desktop/Grade-forge--ai-paper-marking-tool-main/benchmarks/results/v5_1_on_device_hybrid_benchmark.json
-Saved Markdown benchmark table -> /Users/stevensuper/Desktop/Grade-forge--ai-paper-marking-tool-main/benchmarks/results/v5_1_on_device_hybrid_benchmark.md
+Saved JSON benchmark report -> benchmarks/results/v5_1_on_device_hybrid_benchmark.json
+Saved Markdown benchmark table -> benchmarks/results/v5_1_on_device_hybrid_benchmark.md

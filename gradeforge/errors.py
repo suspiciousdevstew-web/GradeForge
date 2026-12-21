@@ -35,7 +35,7 @@ _UNREADABLE_DOC_RE = re.compile(
 _COPY: dict[str, tuple[str, str]] = {
     "api_auth": (
         "API Key Not Accepted",
-        "Open Settings › API and re-enter the key for this provider.",
+        "Open Settings › API Keys & Models and re-enter the key for this provider.",
     ),
     "api_quota": (
         "Provider Balance Exhausted",
@@ -59,7 +59,7 @@ _COPY: dict[str, tuple[str, str]] = {
     ),
     "api_not_configured": (
         "API Not Set Up",
-        "Add an API key in Settings › API before marking.",
+        "Add an API key in Settings › API Keys & Models before marking.",
     ),
     "api_bad_response": (
         "Unexpected Response",

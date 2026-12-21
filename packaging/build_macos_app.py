@@ -150,7 +150,7 @@ def main() -> None:
 
     print(f"Built app: {APP_DIR} (v{__version__})")
     if args.create_pkg:
-        pkg_path = create_pkg()
+        pkg_path = create_pkg(shareable=args.shareable)
         print(f"Built PKG installer: {pkg_path}")
     if args.create_dmg:
         dmg_path = create_dmg(shareable=args.shareable, dmg_output=args.dmg_output)
@@ -874,7 +874,7 @@ def sign_nested_runtime_files(codesign: str) -> None:
             subprocess.run(args, cwd=ROOT, check=False)
 
 
-def create_pkg(app_bundle: Path = APP_DIR, version: str = __version__) -> Path:
+def create_pkg(app_bundle: Path = APP_DIR, version: str = __version__, *, shareable: bool = False) -> Path:
     DIST_DIR.mkdir(parents=True, exist_ok=True)
     pkg_stage = BUILD_DIR / f"pkg-root-{version}"
     if pkg_stage.exists():
@@ -892,7 +892,7 @@ def create_pkg(app_bundle: Path = APP_DIR, version: str = __version__) -> Path:
             "--install-location",
             "/Applications",
             "--identifier",
-            "local.gradeforge.paper-marker.pkg",
+            "app.gradeforge.workbench.pkg" if shareable else "local.gradeforge.paper-marker.pkg",
             "--version",
             version,
             str(versioned_pkg),

@@ -209,7 +209,7 @@ class CcSwitchApiConfigTests(unittest.TestCase):
                 )
                 conn.execute(
                     "INSERT INTO providers VALUES (?, ?, ?, ?, ?, ?)",
-                    ("default", "codex", "VS-Codex", json.dumps(settings), 1, 0),
+                    ("default", "codex", "Example Gateway", json.dumps(settings), 1, 0),
                 )
             with patch.dict(os.environ, {"CC_SWITCH_DB_PATH": str(database)}):
                 profile = load_active_cc_switch_profile()
@@ -217,7 +217,7 @@ class CcSwitchApiConfigTests(unittest.TestCase):
         self.assertEqual(profile["apiKey"], "cc-switch-test-key")
         self.assertEqual(profile["baseUrl"], "http://127.0.0.1:8317/v1")
         self.assertEqual(profile["wireApi"], "responses")
-        self.assertEqual(profile["providerName"], "VS-Codex")
+        self.assertEqual(profile["providerName"], "Example Gateway")
 
     def test_explicit_provider_key_selection_does_not_switch_to_codex_auth(self) -> None:
         written: dict[str, object] = {}
@@ -253,7 +253,7 @@ class CcSwitchApiConfigTests(unittest.TestCase):
                     "wireApi": "responses",
                     "model": "gpt-6.3-astra",
                     "reasoningEffort": "high",
-                    "providerName": "VS-Codex",
+                    "providerName": "Example Gateway",
                 }
             )
 
@@ -277,7 +277,7 @@ class CcSwitchApiConfigTests(unittest.TestCase):
                     "wireApi": "responses",
                     "model": "gpt-6.3-astra",
                     "reasoningEffort": "high",
-                    "providerName": "VS-Codex",
+                    "providerName": "Example Gateway",
                 },
             ),
             patch.object(api_config, "load_codex_runtime_profile", return_value={}),
@@ -290,7 +290,7 @@ class CcSwitchApiConfigTests(unittest.TestCase):
         self.assertFalse(saved["useCodexAuth"])
         self.assertEqual(saved["vsapiProfile"]["baseUrl"], "http://127.0.0.1:8317/v1")
         self.assertEqual(saved["vsapiProfile"]["wireApi"], "responses")
-        self.assertEqual(saved["vsapiProfile"]["providerName"], "VS-Codex")
+        self.assertEqual(saved["vsapiProfile"]["providerName"], "Example Gateway")
 
     def test_cc_switch_without_explicit_model_uses_cost_saving_terra_default(self) -> None:
         saved: dict[str, object] = {}
@@ -307,7 +307,7 @@ class CcSwitchApiConfigTests(unittest.TestCase):
                     "baseUrl": "http://127.0.0.1:8317/v1",
                     "wireApi": "responses",
                     "reasoningEffort": "high",
-                    "providerName": "VS-Codex",
+                    "providerName": "Example Gateway",
                 },
             ),
             patch.object(api_config, "load_codex_runtime_profile", return_value={"model": "gpt-6.1-sol"}),

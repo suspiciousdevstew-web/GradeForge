@@ -331,7 +331,8 @@ let appIconRep = renderBrandMark(canvasPx: 1024, insetFraction: 0.085)
 savePNG(appIconRep, to: cwd.appendingPathComponent("assets/app_icon.png"))
 savePNG(appIconRep, to: cwd.appendingPathComponent("assets/app_icon_source.png"))
 
-let previewURL = URL(fileURLWithPath: "/Users/stevensuper/.gemini/antigravity/brain/1a995780-c0ec-483e-b92d-dde667e40582/scratch/sf_preview_sheet.png")
+let previewURL = cwd.appendingPathComponent("build/sf_preview_sheet.png")
+try FileManager.default.createDirectory(at: previewURL.deletingLastPathComponent(), withIntermediateDirectories: true)
 renderPreviewSheet(sfDir: sfDir, brandRep: brandMarkRep, outURL: previewURL)
 
 print("Exported \(symbols.count) Apple SF Symbols + brand-mark.png + app_icon.png")

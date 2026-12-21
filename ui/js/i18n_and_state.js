@@ -10,7 +10,7 @@
     document.documentElement.setAttribute("data-theme", "light");
   }
 })();
-// GradeForge v5.5.7 — Classic Workbench State, Bilingual i18n, Theme & Dropzone Bindings
+// GradeForge v5.5.8 — Classic Workbench State, Bilingual i18n, Theme & Dropzone Bindings
     const state = {
       result: null,
       currentSession: null,
@@ -100,7 +100,7 @@
         bootInitializing: "Loading", navSectionsAria: "GradeForge Sections", moreSections: "More",
         quickEngineAria: "Quick Marking Engine", toggleAppearanceAria: "Toggle Appearance", switchToLight: "Switch to Light Mode",
         switchToDark: "Switch to Dark Mode", switchLangTitle: "Switch Language (中文 / EN)",
-        tabMark: "Workbench", tabBatch: "Batch", tabHistory: "History", tabApi: "API & Engine", tabHeuristics: "Rules", tabFeedback: "Feedback", tabLogs: "System",
+        tabMark: "Workbench", tabBatch: "Batch", tabHistory: "History", tabHeuristics: "Rules", tabFeedback: "Feedback", tabLogs: "System",
         workbenchUploadTitle: "Marking Details", hidePanelUp: "Hide ▴", requiredShort: "Required", optional: "Optional",
         studentPaper: "Student Paper", studentPaperHint: "PDF, images, Word, or text", markScheme: "Mark Scheme", markSchemeHint: "PDF, images, Word, or text",
         readyShort: "Ready", studentName: "Student", paperTitle: "Assessment", paperTitlePlaceholder: "e.g. Edexcel P3", paperDetailsAria: "Paper Details",
@@ -150,8 +150,7 @@
         diagnosticsTitle: "System Diagnostics & Updates", checkUpdatesBtn: "Check Updates", refreshStatusBtn: "Refresh Status",
         engineLogsTitle: "Engine Logs", refreshLogsBtn: "Refresh Logs", rawJsonSummary: "Advanced Configuration JSON",
         rawJsonTitle: "Raw API Configuration JSON", reloadJsonBtn: "Reload JSON", applyJsonBtn: "Apply Raw JSON",
-        connectProviderTitle: "Connect AI Provider", closeAria: "Close", customModelEndpointSummary: "Custom Model & Endpoint",
-        baseUrlLabel: "Base URL", fullApiSettingsBtn: "Full API Settings →", saveAndContinueBtn: "Save & Continue",
+        closeAria: "Close", keyStored: "Key saved", enterKeyHint: "Enter a key or choose Set Up Later.",
         authModalTitleTxt: "Workspace Access Token", accessTokenLabel: "Access Token", unlockBtn: "Unlock", unlockedWorkspace: "Unlocked workspace.",
         readyTitle: "Ready to evaluate",
         readySub: "Add a student paper to begin. A mark scheme is optional.",
@@ -169,7 +168,7 @@
         officialFormatReminder: "Compatible with all exam boards, homework, essays, labs, and custom rubrics. Uploading official exam-board paper and mark-scheme format is recommended whenever available for peak precision.",
         saveApiConfig: "Save Settings", testApiConnection: "Test Connection", clearApiKey: "Clear Key", show: "Show", hide: "Hide", cancel: "Cancel",
         apiKeySaved: "API settings saved.", apiKeyCleared: "API key cleared.", apiTesting: "Testing connection…", apiTestOk: "Connected",
-        apiConfiguredHint: "Engine ready · Hybrid Local Vision + Multimodal Cloud AI", apiMissingHint: "API key required for selected cloud provider",
+        apiConfiguredHint: "Engine ready · Hybrid Local Vision + Multimodal Cloud AI", apiMissingHint: "Add a key in Settings › API Keys & Models to use this provider.",
         textOnlyVisionWarning: "Note: DeepSeek V4 Pro / Reasoner uses Hybrid Vision OCR + auxiliary VLM transcription for handwritten scans. Select DeepSeek V4.1 Flash or Kimi K3 for direct native multimodal image grading.",
         selectEngineToast: "Please select a marking engine.", removeFileAria: "Remove file", loading: "Loading…", backendOffline: "Offline",
         requiredFiles: "Please attach a Student Paper to begin marking.", teacherFilesRequired: "Attach a teacher-marked file.",
@@ -215,24 +214,24 @@
         prefSingleRowPills: "Single-Row Question Bar", prefShowSquiggles: "Unsure Reading Underlines",
         prefAutoCollapse: "Auto-Hide Sidebar After Marking", prefReduceMotion: "Reduce Motion",
         prefSecGeneral: "Language & Engine", prefLanguageLabel: "Language",
-        prefApiEngineRow: "AI Provider & Offline Models…", prefResetBtn: "Reset Appearance",
+        prefApiEngineRow: "API Keys & Models…", prefResetBtn: "Reset Appearance",
         doneBtn: "Done", prefsResetToast: "Restored default settings.",
-        welcomeGuideMenu: "Welcome Guide…", prefWelcomeGuideRow: "Welcome & API Setup Guide…",
-        obStep1Title: "Welcome to GradeForge", obStep1Sub: "Precision exam marking, private on your Mac.",
+        prefWelcomeGuideRow: "API Setup Guide…", provCustom: "Custom OpenAI-compatible provider",
+        obStep1Title: "Welcome to GradeForge", obStep1Sub: "Choose where your papers are marked.",
         obFeat1Title: "On-Device Hybrid Vision", obFeat1Desc: "Handwriting, maths, graphs, and chemical structures are scanned locally on your Mac.",
-        obFeat2Title: "Your Own AI Key or 100% Offline", obFeat2Desc: "Connect DeepSeek, Gemini, OpenAI, Kimi, or Claude — stored safely in macOS Keychain.",
+        obFeat2Title: "Your Own AI Key or 100% Offline", obFeat2Desc: "Cloud providers receive paper content for marking. Choose an offline model to keep it on this Mac.",
         obFeat3Title: "Spatial Paper & Line Review", obFeat3Desc: "Every mark links to the student's exact line with one-click PDF & Word export.",
         obContinueBtn: "Continue", obBackBtn: "Back",
-        obStep2Title: "Connect Your AI Engine", obStep2Sub: "Pick a provider and paste your API key, or choose Offline Apple Silicon VLM.",
-        obSkipSetupBtn: "Set Up Later", obSaveContinueBtn: "Save & Continue", obEngineReadyBadge: "Engine Connected",
+        obStep2Title: "Connect Your AI Engine", obStep2Sub: "Enter your own key or choose an offline model. For a custom endpoint or CC Switch, choose Set Up Later and open Settings › API Keys & Models.",
+        obSkipSetupBtn: "Set Up Later", obSaveContinueBtn: "Save & Continue", obEngineReadyBadge: "Already configured",
         obHintDeepseek: "Create a key at platform.deepseek.com → API Keys, then paste it above.",
         obHintGemini: "Free-tier keys available at aistudio.google.com → Get API key.",
         obHintKimi: "Create a key at platform.moonshot.cn → API Key Management.",
-        obHintCodex: "Use your CC Switch endpoint.", obHintOpenai: "Create a key at platform.openai.com → API Keys.",
+        obHintOpenai: "Create a key at platform.openai.com → API Keys.",
         obHintAnthropic: "Create a key at console.anthropic.com → API Keys.",
-        obHintLocal: "Runs 100% offline on Apple Silicon — no API key needed. Download models in API & Engine.",
+        obHintLocal: "Runs 100% offline on Apple Silicon — no API key needed. Download models in Settings › API Keys & Models.",
         obStep3Title: "Mark Your First Paper", obStep3Sub: "Everything happens in one clean two-column workbench.",
-        obHow1Title: "1. Drop Student Paper & Mark Scheme", obHow1Desc: "Drag PDFs, photos, or Word files onto the two required tiles on the left.",
+        obHow1Title: "1. Drop Student Paper & Mark Scheme", obHow1Desc: "Drop a student paper on the left. Add a mark scheme if you have one.",
         obHow2Title: "2. Click Start Marking", obHow2Desc: "GradeForge aligns answers across pages and grades atomic M1 / A1 / B1 points.",
         obHow3Title: "3. Inspect Highlights & Export", obHow3Desc: "Click any question card to jump to the script, adjust scores, and export PDF/DOCX.",
         obTrySampleBtn: "Open Sample", obGetStartedBtn: "Get Started"
@@ -241,7 +240,7 @@
         bootInitializing: "加载中", navSectionsAria: "功能导航", moreSections: "更多",
         quickEngineAria: "快捷切换阅卷引擎", toggleAppearanceAria: "切换深浅外观", switchToLight: "切换至浅色模式",
         switchToDark: "切换至深色模式", switchLangTitle: "切换语言 (中文 / EN)",
-        tabMark: "阅卷工作台", tabBatch: "批量批改", tabHistory: "历史记录", tabApi: "API 与引擎", tabHeuristics: "规则记忆", tabFeedback: "校准反馈", tabLogs: "系统诊断",
+        tabMark: "阅卷工作台", tabBatch: "批量批改", tabHistory: "历史记录", tabHeuristics: "规则记忆", tabFeedback: "校准反馈", tabLogs: "系统诊断",
         workbenchUploadTitle: "阅卷信息与输入", hidePanelUp: "收起 ▴", requiredShort: "必填", optional: "可选",
         studentPaper: "学生答卷", studentPaperHint: "支持 PDF、图片、Word 或文本", markScheme: "评分标准 (Mark Scheme)", markSchemeHint: "支持 PDF、图片、Word 或文本",
         readyShort: "已就绪", studentName: "学生姓名", paperTitle: "试卷名称", paperTitlePlaceholder: "例如：Edexcel P3", paperDetailsAria: "试卷信息",
@@ -291,8 +290,7 @@
         diagnosticsTitle: "系统诊断与版本更新", checkUpdatesBtn: "检查更新", refreshStatusBtn: "刷新状态",
         engineLogsTitle: "引擎运行日志", refreshLogsBtn: "刷新日志", rawJsonSummary: "高级 JSON 配置",
         rawJsonTitle: "原始 API 配置 JSON", reloadJsonBtn: "重新加载 JSON", applyJsonBtn: "应用原始 JSON",
-        connectProviderTitle: "连接 AI 服务商", closeAria: "关闭", customModelEndpointSummary: "自定义模型与接口地址",
-        baseUrlLabel: "接口地址", fullApiSettingsBtn: "完整 API 设置 →", saveAndContinueBtn: "保存并继续",
+        closeAria: "关闭", keyStored: "密钥已保存", enterKeyHint: "请输入密钥或选择「稍后设置」。",
         authModalTitleTxt: "工作区访问令牌", accessTokenLabel: "访问令牌", unlockBtn: "解锁", unlockedWorkspace: "工作区已解锁。",
         readyTitle: "准备评估",
         readySub: "上传学生答卷即可开始。评分标准为可选。",
@@ -308,7 +306,7 @@
         officialFormatReminder: "兼容所有考试局标准卷、日常作业、论文与实验报告；若有官方标准试卷与评分标准格式，推荐优先上传以获得最高采分点精度。",
         saveApiConfig: "保存设置", testApiConnection: "测试连接", clearApiKey: "清除密钥", show: "显示", hide: "隐藏", cancel: "取消",
         apiKeySaved: "API 设置已保存。", apiKeyCleared: "API 密钥已清除。", apiTesting: "正在测试连接…", apiTestOk: "连接正常",
-        apiConfiguredHint: "引擎就绪 · 本地混合视觉 + 多模态云端阅卷", apiMissingHint: "当前云端模型需配置 API 密钥",
+        apiConfiguredHint: "引擎就绪 · 本地混合视觉 + 多模态云端阅卷", apiMissingHint: "请在「设置 › API 密钥与模型」中添加该服务商的密钥。",
         textOnlyVisionWarning: "提示：DeepSeek V4 Pro / Reasoner 使用本地视觉 OCR + 辅助模型转录手写扫描件；若需原生端到端多模态识图阅卷，请选择 DeepSeek 4.1 Flash 或 Kimi K3。",
         selectEngineToast: "请先选择阅卷引擎。", removeFileAria: "移除文件", loading: "加载中…", backendOffline: "后端离线",
         requiredFiles: "请先上传学生答卷以开始批改。", teacherFilesRequired: "请上传教师批改样卷。",
@@ -355,24 +353,24 @@
         reviewRequired: "复核提示", validated: "高置信度",
         prefAutoCollapse: "批改后自动收起上传栏", prefReduceMotion: "减弱动态效果",
         prefSecGeneral: "语言与引擎", prefLanguageLabel: "界面语言",
-        prefApiEngineRow: "AI 服务商与本地离线模型…", prefResetBtn: "恢复默认设置",
+        prefApiEngineRow: "API 密钥与模型…", prefResetBtn: "恢复默认设置",
         doneBtn: "完成", prefsResetToast: "已恢复默认外观与设置。",
-        welcomeGuideMenu: "欢迎与配置指南…", prefWelcomeGuideRow: "欢迎与 API 配置指南…",
-        obStep1Title: "欢迎使用 GradeForge", obStep1Sub: "在 Mac 本地私密运行的高精度智能阅卷工作台。",
+        prefWelcomeGuideRow: "API 配置指南…", provCustom: "自定义 OpenAI 兼容服务商",
+        obStep1Title: "欢迎使用 GradeForge", obStep1Sub: "选择在本机或云端批改试卷。",
         obFeat1Title: "本地混合视觉识别", obFeat1Desc: "手写作答、数学公式、函数图像与化学结构均在 Mac 本地完成识别。",
-        obFeat2Title: "自有 API 密钥或纯离线运行", obFeat2Desc: "支持 DeepSeek、Gemini、OpenAI、Kimi 或 Claude，密钥仅保存在 macOS 钥匙串。",
+        obFeat2Title: "自有 API 密钥或纯离线运行", obFeat2Desc: "云端服务商会收到用于批改的试卷内容。选择离线模型可让试卷内容留在本机。",
         obFeat3Title: "原卷空间对齐批注", obFeat3Desc: "每个采分点精准对应学生手写行，支持一键导出 PDF 与 Word 报告。",
         obContinueBtn: "继续", obBackBtn: "上一步",
-        obStep2Title: "配置 AI 阅卷引擎", obStep2Sub: "选择服务商并粘贴 API 密钥，或使用 Apple Silicon 本地离线模型。",
+        obStep2Title: "配置 AI 阅卷引擎", obStep2Sub: "输入自己的密钥或选择离线模型。如需自定义接口或同步 CC Switch，请选择「稍后设置」，再打开「设置 › API 密钥与模型」。",
         obSkipSetupBtn: "稍后设置", obSaveContinueBtn: "保存并继续", obEngineReadyBadge: "引擎已就绪",
         obHintDeepseek: "前往 platform.deepseek.com → API Keys 创建密钥并粘贴在上方。",
         obHintGemini: "可前往 aistudio.google.com → Get API key 免费获取密钥。",
         obHintKimi: "前往 platform.moonshot.cn → API Key 管理创建密钥。",
-        obHintCodex: "使用 CC Switch 接口。", obHintOpenai: "前往 platform.openai.com → API Keys 创建密钥。",
+        obHintOpenai: "前往 platform.openai.com → API Keys 创建密钥。",
         obHintAnthropic: "前往 console.anthropic.com → API Keys 创建密钥。",
-        obHintLocal: "在 Apple Silicon 本地纯离线运行，无需密钥（可在“API 与引擎”中下载模型）。",
+        obHintLocal: "在 Apple Silicon 本地纯离线运行，无需密钥（可在“设置 › API 密钥与模型”中下载模型）。",
         obStep3Title: "三步开始智能阅卷", obStep3Sub: "所有操作均在简洁的双栏工作台中完成。",
-        obHow1Title: "1. 拖入学生答卷与评分标准", obHow1Desc: "将 PDF、照片或 Word 文档拖入左侧两个必选卡片。",
+        obHow1Title: "1. 拖入学生答卷与评分标准", obHow1Desc: "将学生答卷拖到左侧。如有评分标准，也可一并添加。",
         obHow2Title: "2. 点击“开始批改”", obHow2Desc: "自动跨页归并作答，并按 M1 / A1 / B1 采分点逐项批改。",
         obHow3Title: "3. 点击核对高亮并导出", obHow3Desc: "点击题目卡片定位原卷高亮行，可随时微调分数并导出报告。",
         obTrySampleBtn: "体验示例试卷", obGetStartedBtn: "开始使用"
@@ -430,7 +428,6 @@
         document.body.classList.remove("is-booting");
         document.body.classList.add("is-boot-revealing");
         setTimeout(() => document.body.classList.remove("is-boot-revealing"), 620);
-        if (typeof maybeShowStartupOnboarding === "function") maybeShowStartupOnboarding();
       };
       const splashFallback = setTimeout(revealWorkspace, 4800);
       checkAuthAndRecoverJobs().then(() => refreshAll()).catch(() => {}).finally(() => {
@@ -1063,13 +1060,14 @@
       setMorePopoverOpen(false);
       $$('[data-tab][aria-controls]').forEach((button) => button.dataset.tab === tabName ? button.setAttribute("aria-current", "page") : button.removeAttribute("aria-current"));
       if (!alreadyActive) {
+        if (state.activeTab === "api") resetApiKeyField();
         $$(".tab").forEach((tab) => tab.classList.remove("active"));
         $$(".view").forEach((view) => view.classList.remove("active"));
         const targetButton = $(`.tab[data-tab="${tabName}"]`);
         if (targetButton) targetButton.classList.add("active");
         const moreBtn = $("#topMoreMenuBtn");
         if (moreBtn) {
-          moreBtn.classList.toggle("is-secondary-active", ["api", "heuristics", "feedback", "logs"].includes(tabName));
+          moreBtn.classList.toggle("is-secondary-active", ["heuristics", "feedback", "logs"].includes(tabName));
         }
         const tabOrder = ["mark", "batch", "history", "api", "heuristics", "feedback", "logs"];
         targetView.style.setProperty("--view-shift-x", tabOrder.indexOf(tabName) >= tabOrder.indexOf(state.activeTab) ? "10px" : "-10px");
@@ -1233,13 +1231,8 @@
       if ($("#runSampleButton")) $("#runSampleButton").addEventListener("click", () => runSelectedSample().catch((error) => showToast(error.message || String(error))));
       if ($("#downloadSampleButton")) $("#downloadSampleButton").addEventListener("click", () => downloadSelectedSample());
       if ($("#syncCcSwitchConfigButton")) $("#syncCcSwitchConfigButton").addEventListener("click", () => syncCcSwitchConfig().catch((error) => showToast(error.message || String(error))));
-      if ($("#modalSyncCcSwitchButton")) $("#modalSyncCcSwitchButton").addEventListener("click", () => syncCcSwitchConfig(true).catch((error) => showToast(error.message || String(error))));
-
       if ($("#apiProviderInput")) {
-        $("#apiProviderInput").addEventListener("change", () => applyPresetToInputs($("#apiProviderInput").value, "#apiBaseUrlInput", "#apiModelInput", "#apiWireInput", "#apiReasoningEffortInput"));
-      }
-      if ($("#modalApiProvider")) {
-        $("#modalApiProvider").addEventListener("change", () => applyPresetToInputs($("#modalApiProvider").value, "#modalApiBaseUrl", "#modalApiModel"));
+        $("#apiProviderInput").addEventListener("change", () => applyProviderPreset($("#apiProviderInput").value));
       }
       if ($("#toggleApiKeyButton")) {
         $("#toggleApiKeyButton").addEventListener("click", () => {
@@ -1255,16 +1248,6 @@
       if ($("#reloadApiConfigButton")) $("#reloadApiConfigButton").addEventListener("click", () => refreshApiConfig().catch((error) => showToast(error.message || String(error))));
       if ($("#testApiConfigButton")) $("#testApiConfigButton").addEventListener("click", () => runApiTest().catch((error) => showToast(error.message || String(error))));
       if ($("#clearApiKeyButton")) $("#clearApiKeyButton").addEventListener("click", () => clearSavedApiKey().catch((error) => showToast(error.message || String(error))));
-      if ($("#closeApiModalButton")) $("#closeApiModalButton").addEventListener("click", closeApiKeyModal);
-      if ($("#cancelApiModalButton")) $("#cancelApiModalButton").addEventListener("click", closeApiKeyModal);
-      if ($("#modalOpenFullConfigButton")) {
-        $("#modalOpenFullConfigButton").addEventListener("click", () => {
-          closeApiKeyModal();
-          activateTab("api");
-        });
-      }
-      if ($("#apiKeyModalForm")) $("#apiKeyModalForm").addEventListener("submit", (event) => saveModalApiKey(event).catch((error) => showToast(error.message || String(error))));
-
       ["#topModelSelect", "#modelInput", "#batchModelInput"].forEach((selId) => {
         const node = $(selId);
         if (node) {
@@ -1302,7 +1285,7 @@
       await Promise.all([
         refreshStatus(),
         refreshModels(),
-        refreshApiConfig(),
+        refreshApiConfig().then(maybeShowStartupOnboarding),
         refreshSamples(),
         refreshHistory(),
         refreshReviews(),

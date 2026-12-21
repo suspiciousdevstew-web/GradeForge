@@ -67,7 +67,6 @@ final class GradeForgeAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
         addMenuItem(appMenu, title: "Check for Updates...", action: #selector(checkUpdatesFromMenu), key: "")
         appMenu.addItem(NSMenuItem.separator())
         addMenuItem(appMenu, title: "Settings...", action: #selector(openAppSettings), key: ",")
-        addMenuItem(appMenu, title: "API & Engine...", action: #selector(showApiTab), key: ",", modifiers: [.command, .shift])
         appMenu.addItem(NSMenuItem.separator())
         let servicesItem = NSMenuItem(title: "Services", action: nil, keyEquivalent: "")
         let servicesMenu = NSMenu(title: "Services")
@@ -114,7 +113,6 @@ final class GradeForgeAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
         addMenuItem(viewMenu, title: "Workbench", action: #selector(showMarkTab), key: "1")
         addMenuItem(viewMenu, title: "Batch Marking", action: #selector(showBatchTab), key: "2")
         addMenuItem(viewMenu, title: "History", action: #selector(showHistoryTab), key: "3")
-        addMenuItem(viewMenu, title: "API & Engine", action: #selector(showApiTab), key: "4")
         addMenuItem(viewMenu, title: "Rules", action: #selector(showHeuristicsTab), key: "5")
         addMenuItem(viewMenu, title: "System & Logs", action: #selector(showLogsTab), key: "6")
 
@@ -131,7 +129,6 @@ final class GradeForgeAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
         NSApp.windowsMenu = windowMenu
 
         let helpMenu = addTopLevelMenu(mainMenu, title: "Help")
-        addMenuItem(helpMenu, title: "Welcome & API Setup Guide...", action: #selector(openWelcomeGuide), key: "")
         #if !SHAREABLE_BUILD
         addMenuItem(helpMenu, title: "GradeForge Documentation", action: #selector(openReadme), key: "?")
         #endif
@@ -252,14 +249,9 @@ final class GradeForgeAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
         runJavaScript("window.openAppleSettingsModal ? window.openAppleSettingsModal() : document.getElementById('openSettingsBtn')?.click();")
     }
 
-    @objc private func openWelcomeGuide() {
-        runJavaScript("window.openAppleOnboardingModal && window.openAppleOnboardingModal(true);")
-    }
-
     @objc private func showMarkTab() { showTab("mark") }
     @objc private func showBatchTab() { showTab("batch") }
     @objc private func showHistoryTab() { showTab("history") }
-    @objc private func showApiTab() { showTab("api") }
     @objc private func showHeuristicsTab() { showTab("heuristics") }
     @objc private func showLogsTab() { showTab("logs") }
 

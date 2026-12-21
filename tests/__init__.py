@@ -11,6 +11,10 @@ import atexit
 import os
 import shutil
 import tempfile
+from pathlib import Path
+
+# Optional local test PDFs are never read from an arbitrary user's Desktop.
+PAPER_FIXTURES = Path(os.environ.get("GRADEFORGE_TEST_PAPERS", Path(__file__).parent / "private-fixtures")).expanduser()
 
 if not os.environ.get("GRADEFORGE_TEST_KEEP_REAL_DATA"):
     _TEST_DATA_DIR = tempfile.mkdtemp(prefix="gradeforge-test-data-")
@@ -22,6 +26,6 @@ if not os.environ.get("GRADEFORGE_TEST_KEEP_REAL_DATA"):
     os.environ["GRADEFORGE_IGNORE_BUNDLED_KEYS"] = "1"
     os.environ["CODEX_AUTH_FILE"] = os.path.join(_TEST_DATA_DIR, "codex", "auth.json")
     os.environ["CODEX_CONFIG_TOML"] = os.path.join(_TEST_DATA_DIR, "codex", "config.toml")
-    for _key in ("OPENAI_API_KEY", "GEMINI_API_KEY", "KIMI_API_KEY", "MOONSHOT_API_KEY", "DEEPSEEK_API_KEY", "ANTHROPIC_API_KEY"):
+    for _key in ("GRADEFORGE_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "KIMI_API_KEY", "MOONSHOT_API_KEY", "DEEPSEEK_API_KEY", "ANTHROPIC_API_KEY"):
         os.environ.pop(_key, None)
     atexit.register(shutil.rmtree, _TEST_DATA_DIR, ignore_errors=True)

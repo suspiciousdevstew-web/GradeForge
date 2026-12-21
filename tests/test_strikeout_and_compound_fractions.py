@@ -5,6 +5,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from tests import PAPER_FIXTURES
+
 import pymupdf
 
 from gradeforge import __version__
@@ -65,13 +67,13 @@ class TestV41StrikeoutAndCompoundFractions(unittest.TestCase):
         )
 
     @unittest.skipUnless(
-        Path("/Users/stevensuper/Desktop/Scanned Document.pdf").exists()
-        and Path("/Users/stevensuper/Desktop/wfm01-01-rms-20230817.pdf").exists(),
-        "Real WFM01/01 Desktop test PDFs not mounted",
+        (PAPER_FIXTURES / "Scanned Document.pdf").exists()
+        and (PAPER_FIXTURES / "wfm01-01-rms-20230817.pdf").exists(),
+        "Real WFM01/01 test PDFs not mounted",
     )
     def test_real_wfm01_q3_strikeout_two_column_and_q6d_compound_fraction(self) -> None:
-        ms_path = Path("/Users/stevensuper/Desktop/wfm01-01-rms-20230817.pdf")
-        sp_path = Path("/Users/stevensuper/Desktop/Scanned Document.pdf")
+        ms_path = PAPER_FIXTURES / "wfm01-01-rms-20230817.pdf"
+        sp_path = PAPER_FIXTURES / "Scanned Document.pdf"
 
         ms_doc = extract_document(
             UploadedDocument(role="mark_scheme", file_name=ms_path.name, data=ms_path.read_bytes(), content_type="application/pdf")

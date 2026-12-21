@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import json
 import unittest
-from pathlib import Path
+from tests import PAPER_FIXTURES
 
 from gradeforge import __version__
 from gradeforge.answer_router import (
@@ -36,7 +36,7 @@ class TestV42QuestionStatementAndP3Fixes(unittest.TestCase):
         self.assertGreaterEqual(parts, (4, 2, 0))
 
     def test_edexcel_2022_mark_scheme_preamble_and_post_table_notes_zero_phantoms(self) -> None:
-        ms_path = Path("/Users/stevensuper/Desktop/June 2022 MS (1).pdf")
+        ms_path = PAPER_FIXTURES / "June 2022 MS (1).pdf"
         if ms_path.exists():
             ms_doc = extract_document(
                 UploadedDocument(
@@ -341,7 +341,7 @@ class TestV42QuestionStatementAndP3Fixes(unittest.TestCase):
         self.assertEqual(ledger[0].awardedMarks, 1.0)
 
     def test_real_scanned_document_2_p3_packet_all_14_sheets_if_present(self) -> None:
-        sc_path = Path("/Users/stevensuper/Desktop/Scanned Document 2.pdf")
+        sc_path = PAPER_FIXTURES / "Scanned Document 2.pdf"
         if not sc_path.exists():
             self.skipTest("Local Scanned Document 2.pdf not present in CI")
         pages = extract_spatial_pages(

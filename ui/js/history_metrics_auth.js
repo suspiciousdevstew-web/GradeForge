@@ -1,4 +1,4 @@
-// GradeForge v5.5.7 — Classic History, Rules, Feedback & Auth Recovery
+// GradeForge v5.5.8 — Classic History, Rules, Feedback & Auth Recovery
 
     function highlightEvidenceInText(rawText, terms) {
       const source = String(rawText || "");
@@ -434,13 +434,13 @@
 
     const ERROR_COPY = {
       en: {
-        api_auth: { title: "API Key Not Accepted", hint: "Open Settings › API and re-enter the key for this provider." },
+        api_auth: { title: "API Key Not Accepted", hint: "Open Settings › API Keys & Models and re-enter the key for this provider." },
         api_quota: { title: "Provider Balance Exhausted", hint: "Top up the provider account, or switch to another engine in the model menu." },
         api_rate_limit: { title: "Provider Is Busy", hint: "Too many requests in a short time. Wait a moment, then try again." },
         api_unavailable: { title: "Provider Temporarily Unavailable", hint: "The AI service didn't respond correctly. Try again in a minute." },
         api_timeout: { title: "Request Timed Out", hint: "The AI service took too long to answer. Try again, or choose a faster model." },
         network: { title: "No Connection to the AI Service", hint: "Check your internet connection or proxy settings, then try again." },
-        api_not_configured: { title: "API Not Set Up", hint: "Add an API key in Settings › API before marking." },
+        api_not_configured: { title: "API Not Set Up", hint: "Add an API key in Settings › API Keys & Models before marking." },
         api_bad_response: { title: "Unexpected Response", hint: "The AI returned an incomplete answer. Trying again usually fixes this." },
         document_unreadable: { title: "Couldn't Read a Document", hint: "Make sure the file isn't password-protected or damaged, then upload it again." },
         invalid_input: { title: "Check Your Inputs", hint: "One of the fields or files needs attention." },
@@ -456,13 +456,13 @@
         }
       },
       zh: {
-        api_auth: { title: "API 密钥未通过验证", hint: "请打开「设置 › API」，重新输入该服务商的密钥。" },
+        api_auth: { title: "API 密钥未通过验证", hint: "请打开「设置 › API 密钥与模型」，重新输入该服务商的密钥。" },
         api_quota: { title: "服务商余额不足", hint: "请为服务商账户充值，或在模型菜单中切换其他引擎。" },
         api_rate_limit: { title: "服务商请求繁忙", hint: "短时间内请求过多，请稍候再试。" },
         api_unavailable: { title: "服务商暂时不可用", hint: "AI 服务暂未正常响应，请一分钟后重试。" },
         api_timeout: { title: "请求超时", hint: "AI 服务响应时间过长，请重试或选择更快的模型。" },
         network: { title: "无法连接 AI 服务", hint: "请检查网络连接或代理设置后重试。" },
-        api_not_configured: { title: "尚未配置 API", hint: "开始批改前，请在「设置 › API」中添加 API 密钥。" },
+        api_not_configured: { title: "尚未配置 API", hint: "开始批改前，请在「设置 › API 密钥与模型」中添加 API 密钥。" },
         api_bad_response: { title: "响应异常", hint: "AI 返回的内容不完整，重试通常即可解决。" },
         document_unreadable: { title: "无法读取文档", hint: "请确认文件未加密或损坏，然后重新上传。" },
         invalid_input: { title: "请检查输入", hint: "部分字段或文件需要修改。" },
@@ -818,7 +818,6 @@
       deepseek: { baseUrl: "https://api.deepseek.com/v1", model: "deepseek-flash", wireApi: "chat_completions", hintKey: "obHintDeepseek" },
       gemini: { baseUrl: "https://generativelanguage.googleapis.com/v1beta", model: "gemini-3.8-flash", wireApi: "chat_completions", hintKey: "obHintGemini" },
       kimi: { baseUrl: "https://api.moonshot.cn/v1", model: "kimi-k3", wireApi: "chat_completions", hintKey: "obHintKimi" },
-      vsapi: { baseUrl: "https://api.openai.com/v1", model: "gpt-6.1-terra", wireApi: "responses", hintKey: "obHintCodex" },
       openai: { baseUrl: "https://api.openai.com/v1", model: "gpt-6.1-sol", wireApi: "responses", hintKey: "obHintOpenai" },
       anthropic: { baseUrl: "https://api.anthropic.com/v1", model: "claude-sonnet-4-20250514", wireApi: "chat_completions", hintKey: "obHintAnthropic" },
       local_vlm: { baseUrl: "http://127.0.0.1", model: "qwen3-vl-2b", wireApi: "chat_completions", hintKey: "obHintLocal" }
@@ -835,57 +834,32 @@
       return Object.keys(pkm).some((k) => Boolean(pkm[k]));
     }
 
-    function openAppleOnboardingModal(forceStep1 = false) {
-      if (typeof setMorePopoverOpen === "function") setMorePopoverOpen(false);
-      if (typeof closeAppleSettingsModal === "function") closeAppleSettingsModal();
-      if (forceStep1) obState.step = 1;
-      const cfg = state.apiConfig || {};
-      if (cfg.provider && OB_PROVIDER_DEFAULTS[cfg.provider]) obState.provider = cfg.provider;
+    function openAppleOnboardingModal(step = 1) {
+      setMorePopoverOpen(false);
+      closeAppleSettingsModal();
+      obState.step = step;
+      const provider = state.apiConfig?.provider;
+      obState.provider = OB_PROVIDER_DEFAULTS[provider] ? provider : "deepseek";
       renderOnboardingStep();
-      const modal = $("#appleOnboardingModal");
-      if (modal) setAppleModalOpen(modal, true);
+      setAppleModalOpen($("#appleOnboardingModal"), true);
     }
 
-    function persistOnboardingCompleted() {
-      try {
-        localStorage.setItem("gradeforgeOnboardingDone", "1");
-        sessionStorage.setItem("gradeforgeOnboardingDismissed", "1");
-      } catch (_e) {}
-      if (state.apiConfig) state.apiConfig.onboardingCompleted = true;
-      api("/api/api-config", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ onboardingCompleted: true })
-      }).catch(() => {});
+    function closeAppleOnboardingModal() {
+      const key = $("#obApiKeyInput");
+      if (key) key.value = "";
+      setAppleModalOpen($("#appleOnboardingModal"), false);
     }
 
-    function closeAppleOnboardingModal(markDone = true) {
-      if (markDone) {
-        persistOnboardingCompleted();
-      }
-      const modal = $("#appleOnboardingModal");
-      if (modal) setAppleModalOpen(modal, false);
-    }
-
-    function maybeShowStartupOnboarding() {
-      const authModal = $("#authTokenModal");
-      if (authModal && !authModal.hidden) return;
-      const cfg = state.apiConfig || (state.status && state.status.ai && state.status.ai.apiConfig) || {};
-      let localDone = false;
-      try {
-        localDone = localStorage.getItem("gradeforgeOnboardingDone") === "1";
-      } catch (_e) {}
-      const configured = hasAnyConfiguredApiEngine();
-      if (Boolean(cfg.onboardingCompleted) || localDone || configured) {
-        try {
-          localStorage.setItem("gradeforgeOnboardingDone", "1");
-        } catch (_e) {}
-        if (!cfg.onboardingCompleted) persistOnboardingCompleted();
-        return;
-      }
-      persistOnboardingCompleted();
-      obState.step = 1;
-      openAppleOnboardingModal(false);
+    async function maybeShowStartupOnboarding() {
+      const cfg = state.apiConfig;
+      if (!cfg || cfg.onboardingCompleted || hasAnyConfiguredApiEngine()) return;
+      if ($("#authTokenModal")?.classList.contains("is-open")) return;
+      // Claim on the backend before opening. The local server port can change between launches.
+      const claim = await api("/api/api-config/claim-onboarding", { method: "POST" });
+      cfg.onboardingCompleted = true;
+      if (!claim.show || hasAnyConfiguredApiEngine()) return;
+      if (state.activeTab !== "mark" || document.querySelector(".modal-backdrop.is-open")) return;
+      openAppleOnboardingModal();
     }
 
     function renderOnboardingDots() {
@@ -930,7 +904,7 @@
       if (obState.step === 2) {
         const prov = OB_PROVIDER_DEFAULTS[obState.provider] ? obState.provider : "deepseek";
         const isLocal = prov === "local_vlm";
-        const ready = hasAnyConfiguredApiEngine();
+        const ready = isLocal ? Boolean(state.apiConfig?.localVlmReady) : providerHasConfiguredKey(prov);
         const hint = t(OB_PROVIDER_DEFAULTS[prov].hintKey);
         mount.innerHTML = `
           <form class="ob-body" id="obApiSetupForm">
@@ -983,9 +957,9 @@
           const chosen = ($("#obProviderSelect")?.value || "deepseek").trim();
           const keyVal = ($("#obApiKeyInput")?.value || "").trim();
           if (chosen !== "local_vlm" && !keyVal) {
-            if (hasAnyConfiguredApiEngine()) { obState.step = 3; renderOnboardingStep(); return; }
+            if (providerHasConfiguredKey(chosen)) { obState.step = 3; renderOnboardingStep(); return; }
             $("#obApiKeyInput")?.focus();
-            showToast(t("apiMissingHint"));
+            showToast(t("enterKeyHint"));
             return;
           }
           const presets = (state.apiConfig && state.apiConfig.presets) || {};
@@ -999,18 +973,11 @@
                 baseUrl: pDef.baseUrl,
                 model: pDef.model,
                 wireApi: pDef.wireApi || "chat_completions",
-                apiKey: chosen === "local_vlm" ? "" : keyVal
+                apiKey: chosen === "local_vlm" ? "" : keyVal,
+                onboardingCompleted: true
               })
             });
-            state.apiConfig = cfg;
-            try { localStorage.setItem("gradeforgeOnboardingDone", "1"); } catch (_e) {}
-            if (typeof renderApiConfigForm === "function") renderApiConfigForm(cfg);
-            if (typeof refreshModels === "function") await refreshModels().catch(() => {});
-            if (typeof populateModelSelects === "function" && cfg && cfg.provider && cfg.model) {
-              populateModelSelects(`${cfg.provider}:${cfg.model}`);
-            }
-            if (typeof renderApiModeHint === "function") renderApiModeHint();
-            if (typeof renderStatus === "function") renderStatus();
+            await applySavedApiConfigState(cfg);
             showToast(t("apiKeySaved"));
             obState.step = 3;
             renderOnboardingStep();
@@ -1049,9 +1016,9 @@
           </div>
         </div>`;
       $("#obBack3Btn")?.addEventListener("click", () => { obState.step = 2; renderOnboardingStep(); });
-      $("#obDoneBtn")?.addEventListener("click", () => closeAppleOnboardingModal(true));
+      $("#obDoneBtn")?.addEventListener("click", () => closeAppleOnboardingModal());
       $("#obSampleBtn")?.addEventListener("click", () => {
-        closeAppleOnboardingModal(true);
+        closeAppleOnboardingModal();
         if (typeof activateTab === "function") activateTab("mark");
         const det = $("#runSampleButton")?.closest("details");
         if (det && !det.open) det.open = true;
@@ -1061,9 +1028,8 @@
     }
 
     function bindAppleOnboarding() {
-      $("#closeOnboardingBtn")?.addEventListener("click", () => closeAppleOnboardingModal(true));
-      $("#moreOpenTutorialBtn")?.addEventListener("click", () => openAppleOnboardingModal(true));
-      $("#prefOpenTutorialBtn")?.addEventListener("click", () => openAppleOnboardingModal(true));
+      $("#closeOnboardingBtn")?.addEventListener("click", closeAppleOnboardingModal);
+      $("#prefOpenTutorialBtn")?.addEventListener("click", () => openAppleOnboardingModal(2));
       $("#obLangSwitchBtn")?.addEventListener("click", () => {
         if (typeof switchUiLanguage === "function") switchUiLanguage(state.language === "zh" ? "en" : "zh");
         renderOnboardingStep();
@@ -1071,11 +1037,11 @@
       const modal = $("#appleOnboardingModal");
       if (modal) {
         modal.addEventListener("click", (e) => {
-          if (e.target === modal) closeAppleOnboardingModal(true);
+          if (e.target === modal) closeAppleOnboardingModal();
         });
       }
       document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape" && modal && !modal.hidden) closeAppleOnboardingModal(true);
+        if (e.key === "Escape" && modal && !modal.hidden) closeAppleOnboardingModal();
       });
     }
 
@@ -1111,11 +1077,6 @@
         const stack = (reason && reason.stack) || "";
         reportClientError(msg, "unhandledrejection", stack);
       });
-      window.openAppleOnboardingModal = openAppleOnboardingModal;
-      window.closeAppleOnboardingModal = closeAppleOnboardingModal;
-      window.persistOnboardingCompleted = persistOnboardingCompleted;
-      window.maybeShowStartupOnboarding = maybeShowStartupOnboarding;
-      window.bindAppleOnboarding = bindAppleOnboarding;
       window.showErrorSheet = showErrorSheet;
       window.presentError = presentError;
     }

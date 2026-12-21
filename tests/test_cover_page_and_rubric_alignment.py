@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from tests import PAPER_FIXTURES
 import unittest
 
 import gradeforge
@@ -406,7 +406,7 @@ class V35CoverPageAndRubricAlignmentTests(unittest.TestCase):
         self.assertIn("P73486A", found)
 
     def test_real_scanned_document_pdf_cover_page_and_q1_to_q9_routing(self) -> None:
-        pdf_path = Path("/Users/stevensuper/Desktop/Scanned Document.pdf")
+        pdf_path = PAPER_FIXTURES / "Scanned Document.pdf"
         if not pdf_path.exists():
             self.skipTest("Local Scanned Document.pdf not present in CI")
         import pymupdf as fitz

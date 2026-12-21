@@ -13,11 +13,10 @@ from scipy.signal import savgol_filter
 from skimage.morphology import skeletonize
 import sympy as sp
 
-sys.path.insert(0, "/Users/stevensuper/Desktop/Grade-forge--ai-paper-marking-tool-main/.venv/lib/python3.12/site-packages")
-sys.path.insert(0, "/Users/stevensuper/Desktop/Grade-forge--ai-paper-marking-tool-main")
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from gradeforge import ocr_enhance
 
-WORKSPACE = Path(os.environ["GEMINI_WORKSPACE_DIR"])
+WORKSPACE = Path(os.environ.get("GEMINI_WORKSPACE_DIR", Path(__file__).resolve().parents[1])).resolve()
 MANIFEST_PATH = WORKSPACE / "bench_suite" / "manifest.json"
 OUT_PATH = WORKSPACE / "exp2_algorithmic_results.json"
 
@@ -610,6 +609,13 @@ def main():
     from rapid_latex_ocr import LaTeXOCR
 
     tasks = json.loads(MANIFEST_PATH.read_text())
+    for task in tasks:
+        for field in ("image", "argand_only_image"):
+            if task.get(field):
+                task[field] = str(WORKSPACE / task[field])
+        if task.get("matching_meta"):
+            meta = task["matching_meta"]
+            meta["blank_template"] = str(WORKSPACE / meta["blank_template"])
     latex_engine = LaTeXOCR()
 
     graph_shootout = {}

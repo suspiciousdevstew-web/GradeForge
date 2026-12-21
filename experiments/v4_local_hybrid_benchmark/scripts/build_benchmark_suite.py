@@ -7,10 +7,9 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 import pymupdf
 
-WORKSPACE = Path(os.environ["GEMINI_WORKSPACE_DIR"])
+WORKSPACE = Path(os.environ.get("GEMINI_WORKSPACE_DIR", Path(__file__).resolve().parents[1])).resolve()
 SUITE_DIR = WORKSPACE / "bench_suite"
 SUITE_DIR.mkdir(parents=True, exist_ok=True)
-DESK = Path("/Users/stevensuper/Desktop")
 
 
 def strip_red_ink(rgb_arr: np.ndarray) -> np.ndarray:
@@ -345,6 +344,13 @@ def main():
         },
     ]
 
+    for task in tasks:
+        for field in ("image", "argand_only_image"):
+            if task.get(field):
+                task[field] = str(Path(task[field]).relative_to(WORKSPACE))
+        if task.get("matching_meta"):
+            meta = task["matching_meta"]
+            meta["blank_template"] = str(Path(meta["blank_template"]).relative_to(WORKSPACE))
     manifest = SUITE_DIR / "manifest.json"
     manifest.write_text(json.dumps(tasks, indent=2))
     print(f"Saved {len(tasks)} benchmark tasks to {manifest}")

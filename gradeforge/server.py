@@ -26,6 +26,7 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Red
 from . import __version__
 from .ai import configured_ai_status
 from .api_config import (
+    claim_startup_onboarding,
     ensure_api_config_file,
     list_selectable_marking_models,
     masked_api_config,
@@ -342,6 +343,11 @@ def update_api_config(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
         return save_api_config(body)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/api-config/claim-onboarding")
+def claim_onboarding_endpoint() -> dict[str, bool]:
+    return {"show": claim_startup_onboarding()}
 
 
 @app.post("/api/api-config/sync-codex")

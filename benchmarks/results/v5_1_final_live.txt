@@ -142,5 +142,5 @@ Failed to create PreventUserIdleSystemSleep assertion
 | `T09_GRAPH_CURVE` | `Q1` | 3/4 | 3/4 | 0 | YES |
 | `T10_MATCHING_LINES` | `Q1` | 3/4 | 3/4 | 0 | YES |
 
-Saved JSON benchmark report -> /Users/stevensuper/Desktop/Grade-forge--ai-paper-marking-tool-main/benchmarks/results/v5_1_final_benchmark.json
-Saved Markdown benchmark table -> /Users/stevensuper/Desktop/Grade-forge--ai-paper-marking-tool-main/benchmarks/results/v5_1_final_benchmark.md
+Saved JSON benchmark report -> benchmarks/results/v5_1_final_benchmark.json
+Saved Markdown benchmark table -> benchmarks/results/v5_1_final_benchmark.md

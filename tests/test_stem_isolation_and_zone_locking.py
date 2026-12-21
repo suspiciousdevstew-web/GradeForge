@@ -25,7 +25,7 @@ from gradeforge.spatial_layout import (
 
 class V481StemIsolationAndZoneLockingTests(unittest.TestCase):
     def test_version_is_481(self) -> None:
-        self.assertEqual(__version__, "5.5.7")
+        self.assertEqual(__version__, "5.5.8")
 
     def test_q1a_never_inherits_q7_show_that_stem_or_conclusion_revocation(self) -> None:
         q1a_raw = RubricItem(

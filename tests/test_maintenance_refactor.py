@@ -143,7 +143,7 @@ class RepositoryLayoutTests(unittest.TestCase):
 
     def test_no_hardcoded_developer_paths_in_package(self) -> None:
         for py in (ROOT_DIR / "gradeforge").glob("*.py"):
-            self.assertNotIn("/Users/stevensuper", py.read_text(encoding="utf-8"), py.name)
+            self.assertNotIn("/Users/", py.read_text(encoding="utf-8"), py.name)
 
 
 if __name__ == "__main__":

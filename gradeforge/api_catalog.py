@@ -9,13 +9,21 @@ discovery, and validation/clamping helpers extracted from `api_config.py`.
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import os
 import sys
 import tomllib
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 from urllib.parse import urlparse
+
+try:
+    import certifi
+except ImportError:  # pragma: no cover
+    certifi = None  # type: ignore[assignment]
 
 from .local_vlm import LOCAL_VLM_PROFILES
 
@@ -275,7 +283,11 @@ def _is_unit_test_process() -> bool:
 
 def _ignore_external_keys() -> bool:
     """True when ``GRADEFORGE_IGNORE_BUNDLED_KEYS`` asks us to ignore keys outside the active DATA_DIR."""
-    return os.environ.get("GRADEFORGE_IGNORE_BUNDLED_KEYS", "").strip().lower() in {"1", "true", "yes", "on"}
+    return _shareable_build() or _parse_bool(os.environ.get("GRADEFORGE_IGNORE_BUNDLED_KEYS"), default=False)
+
+
+def _shareable_build() -> bool:
+    return os.environ.get("GRADEFORGE_SHAREABLE_BUILD", "").strip().lower() in {"1", "true", "yes", "on"}
 
 
 def load_codex_runtime_profile() -> dict[str, Any]:
@@ -288,13 +300,13 @@ def load_codex_runtime_profile() -> dict[str, Any]:
         "provider": "vsapi",
         "baseUrl": "https://api.openai.com/v1",
         "wireApi": "responses",
-        "model": "gpt-6.1-sol",
-        "reasoningEffort": "xhigh",
+        "model": PROVIDER_PRESETS["vsapi"]["model"],
+        "reasoningEffort": PROVIDER_PRESETS["vsapi"]["reasoningEffort"],
         "disableResponseStorage": True,
         "authPath": str(auth_file),
         "configTomlPath": str(cfg_file),
     }
-    if os.environ.get("GRADEFORGE_DISABLE_CODEX_AUTH", "").strip().lower() in {"1", "true", "yes"}:
+    if _shareable_build() or _parse_bool(os.environ.get("GRADEFORGE_DISABLE_CODEX_AUTH"), default=False):
         return profile
 
     if auth_file.exists():
@@ -378,6 +390,8 @@ def load_codex_runtime_profile() -> dict[str, Any]:
 
 
 def _detect_env_key_for_provider(provider: str) -> str:
+    if _shareable_build():
+        return ""
     if provider == "kimi":
         return (
             os.environ.get("KIMI_API_KEY", "").strip()
@@ -407,6 +421,8 @@ def _sanitize_provider_keys(raw_map: Any) -> dict[str, str]:
 
 
 def _detect_env_key() -> tuple[str, str]:
+    if _shareable_build():
+        return "", ""
     mapping = (
         ("DEEPSEEK_API_KEY", "deepseek"),
         ("OPENAI_API_KEY", "vsapi"),
@@ -434,8 +450,10 @@ def _parse_bool(value: Any, *, default: bool) -> bool:
 
 def _validate_http_url(url: str) -> None:
     parsed = urlparse(url)
-    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
         raise ValueError("API Base URL must start with http:// or https:// and include a host.")
+    if parsed.username is not None or parsed.password is not None or parsed.query or parsed.fragment:
+        raise ValueError("Use a base URL without credentials, query parameters or fragments. Enter the key in the API Key field.")
 
 
 def _sanitize_vsapi_profile(value: Any) -> dict[str, str]:
@@ -466,6 +484,21 @@ def _sanitize_vsapi_profile(value: Any) -> dict[str, str]:
     return profile
 
 
+def provider_settings(data: dict[str, Any]) -> dict[str, dict[str, str]]:
+    """Collect only reusable connection fields. Credentials stay in the provider keyring."""
+    stored = data.get("providerSettings")
+    settings: dict[str, dict[str, str]] = {}
+    for name in PROVIDER_PRESETS:
+        if name in {"vsapi", "local_vlm"}:
+            continue
+        row = data if name == data.get("provider") else (stored.get(name) if isinstance(stored, dict) else None)
+        profile = _sanitize_vsapi_profile(row)
+        profile.pop("providerName", None)
+        if profile:
+            settings[name] = profile
+    return settings
+
+
 def _vsapi_profile_for_save(
     current: Any,
     incoming: Any,
@@ -484,6 +517,7 @@ def _vsapi_profile_for_save(
         profile.update(_sanitize_vsapi_profile(incoming))
     if existing_provider == "vsapi" and provider_changed:
         profile = _sanitize_vsapi_profile({
+            **profile,
             "baseUrl": existing.get("baseUrl"), "wireApi": existing.get("wireApi") or "responses",
             "model": existing.get("model"), "reasoningEffort": existing.get("reasoningEffort") or "high",
         })
@@ -507,3 +541,82 @@ def _clamp_int(value: Any, *, minimum: int, maximum: int, default: int) -> int:
     except (TypeError, ValueError):
         return default
     return max(minimum, min(maximum, numeric))
+
+
+_CA_ENV_KEYS = ("SSL_CERT_FILE", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE")
+_PROXY_ENV_KEYS = ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy")
+
+
+def _require_key_for_new_endpoint(fields: dict[str, Any], saved_key: str) -> None:
+    candidate = str(fields.get("apiKey") or "").strip()
+    if candidate in {"", KEEP_SECRET_SENTINEL, CLEAR_SECRET_SENTINEL, mask_api_key(saved_key)}:
+        raise ValueError("Enter the API key for the new endpoint before testing or saving it.")
+
+
+def _default_ca_bundle() -> bool | str:
+    if certifi is not None:
+        try:
+            ca_path = certifi.where()
+            if ca_path and Path(ca_path).is_file():
+                return ca_path
+        except Exception:
+            pass
+    return True
+
+
+def _sanitize_tls_and_proxy_env() -> tuple[bool | str, bool]:
+    """Scrub missing/dead TLS CA bundle env vars and dead ephemeral proxy vars; return (verify, had_dead_proxy_cert)."""
+    had_dead_proxy_cert = False
+    valid_custom_ca: Optional[str] = None
+
+    for key in _CA_ENV_KEYS:
+        raw_val = os.environ.get(key, "").strip()
+        if not raw_val:
+            continue
+        if Path(raw_val).is_file():
+            valid_custom_ca = raw_val
+        else:
+            if "proxy_cert_" in raw_val:
+                had_dead_proxy_cert = True
+            os.environ.pop(key, None)
+
+    if had_dead_proxy_cert:
+        for pkey in _PROXY_ENV_KEYS:
+            pval = os.environ.get(pkey, "").strip().lower()
+            if "127.0.0.1" in pval or "localhost" in pval:
+                os.environ.pop(pkey, None)
+        valid_custom_ca = None
+
+    verify_target: bool | str = valid_custom_ca if valid_custom_ca else _default_ca_bundle()
+    return verify_target, had_dead_proxy_cert
+
+
+def _should_bypass_env_proxy(url: str) -> bool:
+    """Bypass HTTP_PROXY for direct IPv4/IPv6 gateways and localhost."""
+    host = (urlparse(url).hostname or "").strip().lower()
+    if host in {"localhost", "127.0.0.1", "::1"}:
+        return True
+    try:
+        ipaddress.ip_address(host)
+        return True
+    except ValueError:
+        return False
+
+
+def _parse_retry_after(value: Any) -> Optional[float]:
+    if not isinstance(value, (str, bytes, int, float)):
+        return None
+    if isinstance(value, (int, float)):
+        return max(0.0, float(value))
+    try:
+        raw = value.decode("latin-1").strip() if isinstance(value, bytes) else value.strip()
+        if not raw:
+            return None
+        if raw.replace(".", "", 1).isdigit():
+            return max(0.0, float(raw))
+        dt = parsedate_to_datetime(raw)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return max(0.0, (dt - datetime.now(timezone.utc)).total_seconds())
+    except Exception:
+        return None
