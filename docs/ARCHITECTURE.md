@@ -68,6 +68,8 @@ full-fidelity option for downstream analysis.
 the endpoint, wire format, model, reasoning setting, and API credential into GradeForge. Provider credentials are
 stored through the platform secret backend, which is macOS Keychain in the installed app. The sync response is the
 normal masked API configuration and never includes the credential.
+The CC Switch display name, such as `VS-Codex`, is retained as non-secret metadata so the API selector continues to
+identify the user's custom provider.
 
 For `vsapi` requests, a saved GradeForge provider credential takes precedence over legacy Codex CLI or environment
 credentials. This prevents an unrelated stale `~/.env`, `OPENAI_API_KEY`, or Codex profile value from shadowing the

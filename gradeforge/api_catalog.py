@@ -460,6 +460,9 @@ def _sanitize_vsapi_profile(value: Any) -> dict[str, str]:
     effort = str(value.get("reasoningEffort") or "").strip().lower()
     if effort in REASONING_EFFORT_LEVELS:
         profile["reasoningEffort"] = effort
+    provider_name = str(value.get("providerName") or "").strip()
+    if provider_name and len(provider_name) <= 120 and not any(ord(char) < 32 for char in provider_name):
+        profile["providerName"] = provider_name
     return profile
 
 

@@ -1,4 +1,4 @@
-# GradeForge v5.5.5 regression tests for UI lag removal, lazy imports & bundle slimming.
+# GradeForge v5.5.6 regression tests for UI lag removal, lazy imports & bundle slimming.
 
 from __future__ import annotations
 

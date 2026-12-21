@@ -354,7 +354,6 @@ def load_api_config() -> dict[str, Any]:
         "localVlmReady": local_vlm_ready,
     }
 
-
 def resolve_provider_profile(target_provider: str, target_model: Optional[str] = None) -> dict[str, Any]:
     """Resolve endpoint, credentials, and wire settings for any configured provider ('deepseek', 'kimi', 'gemini', 'vsapi', etc.)."""
     cfg = load_api_config()
@@ -427,7 +426,6 @@ def resolve_provider_profile(target_provider: str, target_model: Optional[str] =
         "source": source,
         "reasoningEffort": effort,
     }
-
 
 def list_selectable_marking_models() -> list[dict[str, Any]]:
     """Return grouped selectable marking models across DeepSeek (Default), Kimi, Gemini Free Tier, Codex VS API, and Local VLM."""
@@ -521,8 +519,10 @@ def list_selectable_marking_models() -> list[dict[str, Any]]:
         ram_badge="CPU <50MB",
     )
 
+    vsapi_group = str((cfg.get("vsapiProfile") or {}).get("providerName") or "").strip()
+    vsapi_group = f"{vsapi_group} · CC Switch / Responses API" if vsapi_group else "ChatGPT-compatible · CC Switch / Responses API"
     for item in vsapi_model_suggestions:
-        _add("vsapi", item["id"], item["label"], "ChatGPT-compatible · CC Switch / Responses API", codex_ready, context_window=item.get("contextWindow"))
+        _add("vsapi", item["id"], item["label"], vsapi_group, codex_ready, context_window=item.get("contextWindow"))
 
     for prov in ("openai", "anthropic", "openai-compatible"):
         preset = PROVIDER_PRESETS[prov]
@@ -621,6 +621,9 @@ def masked_api_config() -> dict[str, Any]:
                 "reasoningEffort": vsapi_prof["reasoningEffort"],
             }
         )
+    vsapi_provider_name = str((cfg.get("vsapiProfile") or {}).get("providerName") or "").strip()
+    if vsapi_provider_name:
+        presets["vsapi"]["label"] = f"{vsapi_provider_name} · CC Switch / Responses API"
     file_preview = {
         "provider": cfg["provider"],
         "useCodexAuth": cfg["useCodexAuth"],
@@ -648,6 +651,7 @@ def masked_api_config() -> dict[str, Any]:
         "onboardingCompleted": bool(cfg.get("onboardingCompleted")),
         "apiKeyMasked": masked,
         "providerKeysMasked": provider_keys_masked,
+        "vsapiProviderName": vsapi_provider_name,
         "geminiKeySet": bool(gemini_prof.get("apiKey")),
         "geminiKeyMasked": mask_api_key(str(gemini_prof.get("apiKey") or "")),
         "kimiKeySet": bool(kimi_prof.get("apiKey")),
@@ -871,7 +875,6 @@ def save_api_config(payload: dict[str, Any]) -> dict[str, Any]:
         _DEEPSEEK_SUSPENDED_REASON = ""
 
     return masked_api_config()
-
 
 def save_raw_api_config(raw_text: str) -> dict[str, Any]:
     """Parse, validate, and persist raw JSON edited by the user for data/api_config.json."""

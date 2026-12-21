@@ -1,4 +1,4 @@
-// GradeForge v5.5.5 — Classic Jobs, Polling, API Settings, Batch, Rules & Native Export
+// GradeForge v5.5.6 — Classic Jobs, Polling, API Settings, Batch, Rules & Native Export
 
     function collectPrecisionOptions({ forBatch = false } = {}) {
       const activeFmt = (forBatch && $("#batchWorkFormatSelect") && $("#batchWorkFormatSelect").value)
@@ -700,7 +700,7 @@
       if (diag) {
         const counts = status.counts || {};
         diag.innerHTML = `
-          <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagVersion"))}</div><div class="kpi-val">${escapeHtml(status.version || "5.5.5")}</div></div>
+          <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagVersion"))}</div><div class="kpi-val">${escapeHtml(status.version || "5.5.6")}</div></div>
           <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagActiveEngine"))}</div><div class="strong" style="margin-top:4px;">${escapeHtml(`${cfg.provider || "deepseek"}:${cfg.model || "deepseek-flash"}`)}</div></div>
           <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagSavedHistory"))}</div><div class="kpi-val">${Number(counts.history || 0)}</div></div>
           <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagStoredRules"))}</div><div class="kpi-val">${Number(counts.heuristics || 0)}</div></div>
@@ -745,6 +745,11 @@
 
     function renderApiConfigForm(cfg) {
       if (!cfg) return;
+      const customVsapiLabel = String(cfg.vsapiProviderName || (cfg.presets && cfg.presets.vsapi && cfg.presets.vsapi.label) || "").trim();
+      ["#apiProviderInput", "#modalApiProvider"].forEach((selector) => {
+        const option = $(`${selector} option[value="vsapi"]`);
+        if (option && customVsapiLabel) option.textContent = customVsapiLabel;
+      });
       if ($("#apiProviderInput")) $("#apiProviderInput").value = cfg.provider || "deepseek";
       updateModelSuggestions(cfg.provider || "deepseek");
       if ($("#apiBaseUrlInput")) $("#apiBaseUrlInput").value = cfg.baseUrl || "";

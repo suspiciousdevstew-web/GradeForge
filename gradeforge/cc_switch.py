@@ -24,6 +24,16 @@ def load_active_cc_switch_profile() -> dict[str, Any]:
                 "SELECT settings_config FROM providers WHERE app_type = ? AND is_current = 1 ORDER BY sort_index LIMIT 1",
                 ("codex",),
             ).fetchone()
+            provider_name = ""
+            try:
+                name_row = conn.execute(
+                    "SELECT name FROM providers WHERE app_type = ? AND is_current = 1 ORDER BY sort_index LIMIT 1",
+                    ("codex",),
+                ).fetchone()
+                provider_name = str(name_row[0] or "").strip() if name_row else ""
+            except sqlite3.Error:
+                # Older test fixtures and CC Switch schemas may not have the display-name column.
+                pass
     except sqlite3.Error as exc:
         raise ValueError("The active CC Switch provider could not be read.") from exc
     if not row:
@@ -51,6 +61,8 @@ def load_active_cc_switch_profile() -> dict[str, Any]:
     wire_api = str(selected.get("wire_api") or "responses").strip().lower()
     model = str(config.get("model") or "").strip()
     effort = str(config.get("model_reasoning_effort") or "").strip().lower()
+    selected_name = str(selected.get("name") or "").strip()
+    provider_name = provider_name or selected_name or "CC Switch"
 
     if not api_key:
         raise ValueError("The active CC Switch provider has no API credential.")
@@ -65,6 +77,7 @@ def load_active_cc_switch_profile() -> dict[str, Any]:
         "wireApi": wire_api,
         "model": model,
         "reasoningEffort": effort,
+        "providerName": provider_name,
         "disableResponseStorage": True,
     }
 
@@ -92,6 +105,7 @@ def sync_cc_switch_config_to_gradeforge(*, model: str | None = None, reasoning_e
                 "wireApi": profile["wireApi"],
                 "model": chosen_model,
                 "reasoningEffort": chosen_effort,
+                "providerName": profile.get("providerName") or "CC Switch",
             },
             "disableResponseStorage": True,
             "enableVisionOcr": True,

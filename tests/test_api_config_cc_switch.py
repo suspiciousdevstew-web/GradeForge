@@ -205,11 +205,11 @@ class CcSwitchApiConfigTests(unittest.TestCase):
             }
             with sqlite3.connect(database) as conn:
                 conn.execute(
-                    "CREATE TABLE providers (id TEXT, app_type TEXT, settings_config TEXT, is_current BOOLEAN, sort_index INTEGER)"
+                    "CREATE TABLE providers (id TEXT, app_type TEXT, name TEXT, settings_config TEXT, is_current BOOLEAN, sort_index INTEGER)"
                 )
                 conn.execute(
-                    "INSERT INTO providers VALUES (?, ?, ?, ?, ?)",
-                    ("default", "codex", json.dumps(settings), 1, 0),
+                    "INSERT INTO providers VALUES (?, ?, ?, ?, ?, ?)",
+                    ("default", "codex", "VS-Codex", json.dumps(settings), 1, 0),
                 )
             with patch.dict(os.environ, {"CC_SWITCH_DB_PATH": str(database)}):
                 profile = load_active_cc_switch_profile()
@@ -217,6 +217,7 @@ class CcSwitchApiConfigTests(unittest.TestCase):
         self.assertEqual(profile["apiKey"], "cc-switch-test-key")
         self.assertEqual(profile["baseUrl"], "http://127.0.0.1:8317/v1")
         self.assertEqual(profile["wireApi"], "responses")
+        self.assertEqual(profile["providerName"], "VS-Codex")
 
     def test_explicit_provider_key_selection_does_not_switch_to_codex_auth(self) -> None:
         written: dict[str, object] = {}
@@ -252,6 +253,7 @@ class CcSwitchApiConfigTests(unittest.TestCase):
                     "wireApi": "responses",
                     "model": "gpt-6.3-astra",
                     "reasoningEffort": "high",
+                    "providerName": "VS-Codex",
                 }
             )
 
@@ -275,6 +277,7 @@ class CcSwitchApiConfigTests(unittest.TestCase):
                     "wireApi": "responses",
                     "model": "gpt-6.3-astra",
                     "reasoningEffort": "high",
+                    "providerName": "VS-Codex",
                 },
             ),
             patch.object(api_config, "load_codex_runtime_profile", return_value={}),
@@ -287,6 +290,7 @@ class CcSwitchApiConfigTests(unittest.TestCase):
         self.assertFalse(saved["useCodexAuth"])
         self.assertEqual(saved["vsapiProfile"]["baseUrl"], "http://127.0.0.1:8317/v1")
         self.assertEqual(saved["vsapiProfile"]["wireApi"], "responses")
+        self.assertEqual(saved["vsapiProfile"]["providerName"], "VS-Codex")
 
     def test_selecting_another_responses_model_keeps_cc_switch_auth(self) -> None:
         active_cfg = {
