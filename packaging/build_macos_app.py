@@ -609,7 +609,7 @@ def smoke_import_bundled_runtime(python_dir: Path) -> None:
     env["PYTHONHOME"] = str(python_dir)
     env["PYTHONNOUSERSITE"] = "1"
     check_code = (
-        "import numpy, cv2, fitz, sympy, PIL, networkx, yaml, onnxruntime, fastapi, uvicorn, pydantic, requests; "
+        "import numpy, cv2, pymupdf, sympy, PIL, networkx, yaml, onnxruntime, fastapi, uvicorn, pydantic, requests; "
         "from scipy.signal import savgol_filter; "
         "from skimage.morphology import skeletonize; "
         "from rapidocr_onnxruntime import RapidOCR; "
@@ -769,7 +769,7 @@ def verify_bundled_python_runtime() -> None:
     check_code = (
         "from PIL import Image; "
         "from gradeforge.image_io import encode_pil_jpeg, encode_pil_png; "
-        "import cv2, fitz, sqlite3, gradeforge.server; "
+        "import cv2, pymupdf, sqlite3, gradeforge.server; "
         "jpg = encode_pil_jpeg(Image.new('RGBA', (16, 16), (12, 34, 56, 200))); "
         "png = encode_pil_png(Image.new('RGB', (16, 16), (12, 34, 56))); "
         "assert jpg[:3] == b'\\xff\\xd8\\xff' and png[:4] == b'\\x89PNG'; "

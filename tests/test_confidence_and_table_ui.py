@@ -5,7 +5,7 @@ import unittest
 import zipfile
 from pathlib import Path
 
-import fitz
+import pymupdf as fitz
 
 from gradeforge import __version__
 from gradeforge.precision import (

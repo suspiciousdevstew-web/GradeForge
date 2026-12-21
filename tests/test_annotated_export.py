@@ -36,10 +36,7 @@ class V36SideBySideAnnotatedExportTests(unittest.TestCase):
         self.assertGreaterEqual(parts, (3, 6, 0))
 
     def test_pdf_docx_and_html_render_highlighted_left_pages_right_explanations_and_end_confidence(self) -> None:
-        try:
-            import pymupdf as fitz
-        except ImportError:
-            import fitz  # type: ignore[no-redef]
+        import pymupdf as fitz
 
         session_dir = PAGE_ASSETS_DIR / "test_v36_export_session"
         session_dir.mkdir(parents=True, exist_ok=True)
@@ -286,10 +283,7 @@ class V36SideBySideAnnotatedExportTests(unittest.TestCase):
             shutil.rmtree(session_dir, ignore_errors=True)
 
     def test_large_32_question_paper_paginates_end_summary_with_zero_blank_pages_and_clean_math(self) -> None:
-        try:
-            import pymupdf as fitz
-        except ImportError:
-            import fitz  # type: ignore[no-redef]
+        import pymupdf as fitz
 
         breakdown = [
             {

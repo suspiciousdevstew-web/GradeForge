@@ -409,7 +409,7 @@ class V35CoverPageAndRubricAlignmentTests(unittest.TestCase):
         pdf_path = Path("/Users/stevensuper/Desktop/Scanned Document.pdf")
         if not pdf_path.exists():
             self.skipTest("Local Scanned Document.pdf not present in CI")
-        import fitz  # type: ignore[import-untyped]
+        import pymupdf as fitz
 
         data = pdf_path.read_bytes()
         with fitz.open(stream=data, filetype="pdf") as full_doc:

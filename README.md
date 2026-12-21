@@ -6,7 +6,7 @@
 
 ## Download macOS App
 
-- **Direct sealed macOS installer (`.dmg`, Apple Silicon / arm64)**: [`GradeForge-5.5.3.dmg`](https://github.com/suspiciousdevstew-web/GradeForge/releases/download/v5.5.3/GradeForge-5.5.3.dmg) (`160 MiB`, SHA-256: `f55097393e094a0e25bdd0ff7a58cf77ab4eb4e51ef3c025459d3d8e02e8c4a9`)
+- **Direct sealed macOS installer (`.dmg`, Apple Silicon / arm64)**: [`GradeForge-5.5.3.dmg`](https://github.com/suspiciousdevstew-web/GradeForge/releases/download/v5.5.3/GradeForge-5.5.3.dmg) (`163.3 MiB`, SHA-256: `459d1ad57952607c166f639dd1ff3994f136765bff62da69f722868da752f376`)
 - **macOS compatibility**: built and smoke-tested on Apple Silicon with macOS 27.0. Intel Macs are not supported by this DMG. This build has an ad-hoc signature and is not notarized, so macOS may show a first-launch warning.
 - **All Releases**: [github.com/suspiciousdevstew-web/GradeForge/releases](https://github.com/suspiciousdevstew-web/GradeForge/releases)
 - **Version Release Notes & Download Issues**: [Release Issues (`v3.2.0` → `v5.5.3`)](https://github.com/suspiciousdevstew-web/GradeForge/issues?q=label%3Arelease)

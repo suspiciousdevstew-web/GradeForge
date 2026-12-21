@@ -109,7 +109,7 @@ def encode_pil_jpeg(
 
     # Fallback 2: PyMuPDF Pixmap JPEG encoder
     try:
-        import fitz
+        import pymupdf as fitz
 
         rgb_only = safe_img if safe_img.mode == "RGB" else safe_img.convert("RGB")
         pix = fitz.Pixmap(fitz.csRGB, rgb_only.width, rgb_only.height, rgb_only.tobytes(), False)

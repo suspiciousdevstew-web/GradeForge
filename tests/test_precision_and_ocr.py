@@ -2399,7 +2399,7 @@ Band 3 (8-10 marks): Balanced analytical judgement supported by precise evidence
     def test_positional_empty_cells_in_docx_and_pdf_tables_and_embedded_trace_table_rubrics(self) -> None:
         import io
         import zipfile
-        import fitz
+        import pymupdf as fitz
         from gradeforge.extraction import UploadedDocument, extract_document
         from gradeforge.precision import enrich_rubric_for_precision
         from gradeforge.rubric import parse_rubric
@@ -2476,7 +2476,7 @@ C: Left ventricle [1]
         self.assertEqual(len(rubric[1].atomicPoints), 3)
 
     def test_pdf_vector_flowchart_shape_and_arrow_extraction(self) -> None:
-        import fitz
+        import pymupdf as fitz
         from gradeforge.extraction import UploadedDocument, _page_has_embedded_graphics, extract_document
 
         doc = fitz.open()
