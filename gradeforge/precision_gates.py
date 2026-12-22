@@ -174,17 +174,10 @@ def _enforce_anti_implication_and_double_counting(
             ).strip()
             warnings.append(f"Q{q_num} [{pt.pointId}]: revoked mark missing required concept '{missing_ent}'.")
 
-    # 3. Anti-double-counting: enforce single-clause deduplication ONLY across independent B-marks!
-    # NEVER deduplicate between [M1] working (markType='M') and [A1] final answer (markType='A')!
-    awarded_b_pts = [
-        pt
-        for pt in ledger
-        if pt.awardedMarks > 0
-        and pt.maxMarks <= 1.0
-        and pt.verbatimQuote
-        and pt.markType == "B"
-        and not (pt.markCode or "").upper().startswith(("M", "DM", "DDM", "A", "LOR"))
-    ]
+    # 3. Anti-double-counting: enforce single-clause deduplication ONLY across independent B-marks (skip math derivations)!
+    _q_blob = f"{question_stem}\n{student_evidence}\n" + "\n".join(f"{p.requirement} {p.verbatimQuote}" for p in ledger)
+    is_math_derivation = bool(re.search(r"(?i)(?:\\frac|\\int|\\sqrt|[∫√²³]|\bd[yvrsx]/d[tx]\b|\b(?:dv/dt|dr/dt|dy/dx|suvat|kinematics|acceleration|velocity|displacement|integrate|differentiate|vector|M1|DM1|A1)\b|\d[ij]\s*[+−\-])", _q_blob))
+    awarded_b_pts = [] if is_math_derivation else [pt for pt in ledger if pt.awardedMarks > 0 and pt.maxMarks <= 1.0 and pt.verbatimQuote and pt.markType == "B" and not (pt.markCode or "").upper().startswith(("M", "DM", "DDM", "A", "LOR"))]
     if len(awarded_b_pts) >= 2:
         for i in range(len(awarded_b_pts)):
             pt_i = awarded_b_pts[i]
@@ -205,7 +198,16 @@ def _enforce_anti_implication_and_double_counting(
                 overlap_ratio = len(set_i & set_j) / max(1, smaller)
                 combined_q = pt_i.verbatimQuote if len(pt_i.verbatimQuote) >= len(pt_j.verbatimQuote) else pt_j.verbatimQuote
                 has_two_clauses = bool(re.search(r"\b(?:and|also|while|whereas|but)\b|[,;.]\s*\S|\([^()]+,[^()]+\)|=.*=", combined_q, re.IGNORECASE))
-                if overlap_ratio >= 0.85 and not has_two_clauses:
+                if overlap_ratio >= 0.85 and not has_two_clauses and len(re.findall(r"[=+\-−*/^∫√²³]", combined_q)) < 3:
+                    # v6.0.0 multi-peak / multi-fact guard: never revoke distinct chemistry peaks (e.g. IR O-H vs C=O) quoted concisely on one line
+                    _wavenum_ranges = re.findall(r"\b\d{3,4}\s*[-–—]\s*\d{3,4}\b", combined_q)
+                    _func_groups = re.findall(r"(?i)\b(?:o\s*[-–]\s*h|c\s*=\s*o|c\s*[-–]\s*o|n\s*[-–]\s*h|c\s*=\s*c|c\s*≡\s*n|ester|hydroxyl?|alcohol|carbonyl|carboxylic|amine|amide|ketone|aldehyde)\b", combined_q)
+                    _req_i_nums = set(re.findall(r"\b\d{3,4}\b", pt_i.requirement or ""))
+                    _req_j_nums = set(re.findall(r"\b\d{3,4}\b", pt_j.requirement or ""))
+                    if len(_wavenum_ranges) >= 2 or len({g.lower().replace(" ", "") for g in _func_groups}) >= 2 or (
+                        _req_i_nums and _req_j_nums and _req_i_nums.isdisjoint(_req_j_nums)
+                    ):
+                        continue
                     # Keep whichever point's requirement has stronger token overlap with the shared quote
                     req_i_ov = len(set(tokenize(pt_i.requirement)) & set_i)
                     req_j_ov = len(set(tokenize(pt_j.requirement)) & set_j)

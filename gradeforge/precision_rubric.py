@@ -67,10 +67,21 @@ def _extract_required_units_safely(criteria: str) -> list[str]:
     """
     found: list[str] = []
     text = criteria or ""
-    for m in UNIT_TOKEN_RE.finditer(text):
+    must_units = bool(re.search(r"(?i)\b(?:must\s+(?:include|state|give)\s+units?|units?\s+required|with\s+units?)\b", text))
+    scan_text = (
+        text
+        if must_units
+        else re.sub(
+            r"\(\s*(?:m\s*s(?:\s*\^?\s*[-−]?\s*[12])?|m/s2?|m|cm|mm|km|s|kg|g|N|J|kJ|W|kW|rad|deg|°|Nm|Ns)\s*\)",
+            " ",
+            text,
+            flags=re.IGNORECASE,
+        )
+    )
+    for m in UNIT_TOKEN_RE.finditer(scan_text):
         u = m.group(0)
         if u in _AMBIGUOUS_SINGLE_UNITS:
-            prefix = text[max(0, m.start() - 8) : m.start()]
+            prefix = scan_text[max(0, m.start() - 8) : m.start()]
             if not re.search(r"\d\s*$", prefix):
                 continue
         if u not in found:
@@ -267,15 +278,17 @@ def enrich_rubric_for_precision(
 
 
 def _extract_scoring_meta(criteria: str, command_word: str, max_marks: float, existing: Optional[dict[str, Any]] = None) -> dict[str, Any]:
-    if existing and existing.get("mode"):
-        return dict(existing)
+    base_meta = dict(existing or {})
+    if base_meta.get("mode"):
+        return base_meta
     low = (criteria or "").lower()
     if _LOR_SCHEME_RE.search(criteria or ""):
-        return {"mode": "level_of_response", "max_pairs": None, "allow_unambiguous_spelling": True}
+        return {**base_meta, "mode": "level_of_response", "max_pairs": None, "allow_unambiguous_spelling": True}
     if "mark in pairs" in low or ("benefit" in low and "expansion" in low) or ("advantage" in low and "expansion" in low):
         m_pairs = re.search(r"(?i)\bmax(?:imum)?\s+([1-4])\s+(?:for\s+)?(?:benefits?|advantages?|pairs?)", criteria or "")
         max_pairs = int(m_pairs.group(1)) if m_pairs else max(1, int(max_marks // 2))
         return {
+            **base_meta,
             "mode": "paired_benefit_expansion",
             "max_pairs": max_pairs,
             "allow_unambiguous_spelling": True,
@@ -285,12 +298,13 @@ def _extract_scoring_meta(criteria: str, command_word: str, max_marks: float, ex
         criteria or "",
     ):
         return {
+            **base_meta,
             "mode": "entity_and_description",
             "max_pairs": None,
             "allow_unambiguous_spelling": True,
             "require_entity_and_mechanism": command_word == "Describe / Outline",
         }
-    return {"mode": "independent_points", "max_pairs": None, "allow_unambiguous_spelling": True}
+    return {**base_meta, "mode": "independent_points", "max_pairs": None, "allow_unambiguous_spelling": True}
 
 
 def decompose_rubric_item(item: RubricItem, *, question_stem: str = "", paper_code: str = "") -> RubricItem:
@@ -763,7 +777,8 @@ def _build_atomic_mark_points(
         per_point_marks = max(0.5, round_half(max_marks / max(1, n_points)))
 
     points: list[AtomicMarkPoint] = []
-    capped_filtered = filtered[:12]
+    point_cap = max(12, int(round(max_marks)) + 2)
+    capped_filtered = filtered[:point_cap]
     saw_m = False
     code_notes_map: dict[str, list[str]] = {}
     general_binding_notes: list[str] = []
@@ -840,6 +855,26 @@ def _build_atomic_mark_points(
                 requiredUnits=list(dict.fromkeys(UNIT_TOKEN_RE.findall(req)))[:4],
             )
         )
+    # GradeForge v6.0.0 Atomic-Point Sum Integrity Guard:
+    # On non-choice items, never let under-parsed coded rows silently hard-cap score below max_marks (e.g. WFM02 Q5(A) 3/4).
+    if not is_choice and points and max_marks >= 1.0:
+        pts_sum = sum(float(p.maxMarks) for p in points)
+        deficit = round_half(max_marks - pts_sum)
+        if deficit >= 0.5:
+            next_idx = len(points) + 1
+            points.append(
+                AtomicMarkPoint(
+                    pointId=f"P{next_idx}",
+                    markCode="",
+                    markType="A" if saw_m else "B",
+                    requirement=f"Additional required mark-scheme step/result ({deficit:g}m) from criteria: {cleaned[:180]}",
+                    examinerNote="Auto-balanced to match declared question total (verify against official MS).",
+                    maxMarks=deficit,
+                    acceptedEquivalents=[],
+                    requiredNumbers=[],
+                    requiredUnits=[],
+                )
+            )
     return points
 
 

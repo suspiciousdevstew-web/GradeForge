@@ -93,6 +93,11 @@ from .gen_postpass import (
     run_postpass_senior_moderation,
     run_targeted_high_dpi_recrop_pass,
 )
+from .gen_retry import (
+    invoke_json_with_transient_backoff,
+    propagate_ink_and_continuation_flags,
+    retry_omitted_pass1_rows,
+)
 
 
 def grade_with_gpt_precision(
@@ -659,10 +664,11 @@ def grade_with_gpt_precision(
         routed_answers_finalized=(pre_mapped_out is not None),
         crossed_out_by_question=vision_crossed_by_q or None,
     )
-    if active_continuation_mains:
-        for ctx_mp in question_contexts:
-            if str(ctx_mp.get("mainQuestionGroup") or "") in active_continuation_mains:
-                ctx_mp["hasActiveContinuationPage"] = True
+    propagate_ink_and_continuation_flags(
+        question_contexts=question_contexts,
+        pages_meta=(active_pages_meta or vision_candidate_pages),
+        active_continuation_mains=active_continuation_mains,
+    )
 
     # v4.4.0 Deterministic Vector Zero-Ink Blank Gate:
     # On born-digital PDF booklets with authoritative vector stylus ink extraction, any sub-question whose
@@ -1152,6 +1158,17 @@ def grade_with_gpt_precision(
                 precision=precision,
                 parent_show_that_penalized=paper_show_that_penalized,
             )
+            if not is_local_vlm:
+                rows, row_warnings, _om_reps = retry_omitted_pass1_rows(
+                    batch=batch, rows=rows, row_warnings=row_warnings,
+                    select_images_fn=lambda b: _select_images_for_batch(batch=b, raw_student_text=raw_student_text, pages_meta=active_pages_meta, call_index=call_index, total_batches=total_batches, routed_pages_by_q=routed_pages_by_q, zone_crops_by_q=zone_crops_by_q)[0],
+                    subject=subject, max_marks=max_marks, question_paper_text=question_paper_text, marker_specs_text=marker_specs_text,
+                    manual_context=manual_context, report_language=report_language, precision=precision, prior_subparts_ledger=prior_subparts_ledger,
+                    compact_mode=(is_gemini or on_device_only_ocr or is_deepseek), paper_question_topics=paper_question_topics,
+                    effective_model=effective_model, api_caller=api_caller, raw_student_text=raw_student_text,
+                    verifier_result=verifier_result, paper_show_that_penalized=paper_show_that_penalized, add_usage_fn=_add_usage,
+                )
+                json_repair_count += _om_reps
             _postprocess_graded_rows(batch, rows)
             breakdown.extend(rows)
             warnings.extend(row_warnings)
@@ -1253,16 +1270,11 @@ def grade_with_gpt_precision(
                                 compact_mode=(is_gemini or on_device_only_ocr or is_deepseek),
                                 paper_question_topics=paper_question_topics,
                             )
-                        sub_payload, sub_repaired, sub_chars, sub_meta = _invoke_json_with_repair(
+                        sub_payload, sub_repaired, sub_chars, sub_meta = invoke_json_with_transient_backoff(
                             prompt=sub_prompt,
-                            system_prompt=(
-                                f"You are GradeForge's Chief Examiner powered by {effective_model}. "
-                                f"Score Q{sub_q} strictly and output a single concise valid JSON object only."
-                            ),
-                            question_count=1,
-                            effort=precision.reasoningEffort,
-                            images=sub_imgs or None,
-                            api_caller=api_caller,
+                            system_prompt=f"You are GradeForge's Chief Examiner powered by {effective_model}. Score Q{sub_q} strictly and output a single concise valid JSON object only.",
+                            question_count=1, effort=precision.reasoningEffort, images=sub_imgs or None,
+                            api_caller=api_caller, label_q=sub_q, max_attempts=3,
                         )
                         sub_elapsed = time.perf_counter() - sub_started
                         total_elapsed += sub_elapsed
@@ -1306,7 +1318,10 @@ def grade_with_gpt_precision(
                             f"Q{sub_q}: AI structured output could not be parsed ({sub_exc}); used conservative fallback."
                         )
                         log(f"Split recovery fallback for Q{sub_q}: {sub_exc}", "WARNING")
-                        split_rows.append(fallback_row_for_context(_ensure_rich_context(sub_ctx), verifier_result))
+                        fb_row = fallback_row_for_context(_ensure_rich_context(sub_ctx), verifier_result)
+                        fb_row.confidence = 0.0
+                        fb_row.reviewFlag = True
+                        split_rows.append(fb_row)
                 if split_rows and (local_batch_fails < len(batch) or ai_question_count > 0):
                     breakdown.extend(split_rows)
                     warnings.extend(split_warnings)
@@ -1392,6 +1407,7 @@ def grade_with_gpt_precision(
             api_caller=api_caller,
             is_local_vlm=is_local_vlm,
             compact_mode=(is_gemini or is_local_vlm or on_device_only_ocr or is_deepseek),
+            max_recrops=2 if is_local_vlm else 6,
             progress_callback=progress_callback,
             label=label,
         )

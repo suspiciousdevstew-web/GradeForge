@@ -1217,8 +1217,16 @@ def compile_budget_aligned_atomic_points(
                 [AtomicMarkPoint(pointId="P1", markCode="", markType="B", requirement=combined_1m[:340], examinerNote=aux_note, maxMarks=1.0, acceptedEquivalents=list(item.acceptedVariants or [])[:4])]
             )
 
+    _pool_choice_re = re.compile(r"(?i)\b(?:any\s+(?:\d+|one|two|three|four|five)|max(?:imum)?\s*\d+|1\s+mark\s+(?:each|per))\b")
+    _mb_codes = [c.upper() for c in re.findall(r"(?<![A-Za-z0-9])(?:d{0,2}M|A|B)[1-9]\*?(?![A-Za-z0-9])", primary_blob, re.I)]
+    if explicit_cap is None and not _pool_choice_re.search(primary_blob) and len(_mb_codes) >= 2:
+        _mb_sum = sum(float(re.search(r"[1-9]", c).group(0)) for c in _mb_codes)
+        if max_q - 1.0 <= _mb_sum <= max_q + 0.05:
+            _m_pts = [AtomicMarkPoint(pointId=f"{c}_{i}" if _mb_codes[:i - 1].count(c) else c, markCode=c, markType="M" if c.startswith(("M", "DM", "DDM")) else ("A" if c.startswith("A") else "B"), requirement=cleaned_pairs[min(i - 1, len(cleaned_pairs) - 1)][1][:300], examinerNote=aux_note if i == len(_mb_codes) else "", maxMarks=float(re.search(r"[1-9]", c).group(0))) for i, c in enumerate(_mb_codes, 1)]
+            return _finalize_item(_m_pts)
     pool_pts: list[AtomicMarkPoint] = []
-    for idx_opt, (c_opt, r_opt) in enumerate(cleaned_pairs[:12], start=1):
+    _pool_noise_re = re.compile(r"^(?:p\.\d+/\d+.*|\([a-h]\)|\d{1,2}[a-h]|(?:d{0,2}M|A|B)[1-9]\*?)$", re.IGNORECASE)
+    for idx_opt, (c_opt, r_opt) in enumerate([p for p in cleaned_pairs if not _pool_noise_re.fullmatch(p[1].strip())][:max(12, int_max + 2)], start=1):
         code_opt = c_opt or ""
         pool_pts.append(
             AtomicMarkPoint(
@@ -1582,15 +1590,11 @@ def resolve_and_audit_rubric_mark_budget(
             for r in rubric
         )
     )
+    is_compiled_ms = any((r.scoringMeta or {}).get("compiledItemNumber") is not None for r in rubric)
     ms_sum_verified = bool(
-        declared_paper_max is not None
-        and abs(initial_rubric_sum - declared_paper_max) <= 1e-6
+        ((declared_paper_max is not None and abs(initial_rubric_sum - declared_paper_max) <= 1e-6) or (is_compiled_ms and abs(initial_rubric_sum - float(requested_max_marks)) <= 1e-6))
         and not qp_has_disagreement
-        and all(
-            0.5 <= float(r.maxQuestionMarks) <= 16.0
-            and abs((float(r.maxQuestionMarks) * 2) % 2 - 1.0) >= 0.05
-            for r in rubric
-        )
+        and all(0.5 <= float(r.maxQuestionMarks) <= 16.0 and abs((float(r.maxQuestionMarks) * 2) % 2 - 1.0) >= 0.05 for r in rubric)
     )
 
     updated_items: list[RubricItem] = []

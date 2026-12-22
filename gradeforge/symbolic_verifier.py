@@ -1597,6 +1597,9 @@ def _extract_own_subquestion_stem_for_gate(question_stem: str, q_num: str) -> st
     return "\n".join(kept_lines).strip()
 
 
+from .math_units import check_numeric_bound_contradiction as check_numeric_bound_contradiction
+
+
 def enforce_show_that_conclusion_gate(
     ledger: list[PointDecision],
     *,

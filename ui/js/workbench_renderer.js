@@ -1,4 +1,4 @@
-// GradeForge v5.6.0 — Classic Spatial Paper & Markings Renderer, Confidence Canton & 2-Column Table
+// GradeForge v6.0.0 — Classic Spatial Paper & Markings Renderer, Confidence Canton & 2-Column Table
 
     const DARK_SCAN_TEST_KEY = "gradeforgeDarkScanReverseTest";
 

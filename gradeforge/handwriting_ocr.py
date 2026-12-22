@@ -966,6 +966,7 @@ CRITICAL TRANSCRIPTION RULES (ALL FORMATS & WORK TYPES — OFFICIAL EXAMS, HOMEW
      b) Diagonal slashes (`/` or `\\`), large `X` crosses, or multi-line strokes cancelling an entire rough attempt, column, block, or diagram.
      c) Dense scribbles, zig-zags, or ink scratch-outs (`~~400~~`, `~~Compiler~~`, `~~So~~`).
      d) Cancelled rough attempts followed by redirection arrows (`↙`, `↓`, `->`) or a rewritten sub-question label (`a)`, `b)`) lower on the page or in another column.
+   - CRITICAL B&W / MONOCHROME TEACHER CHECKMARK (`✓`) DISTINCTION: In monochrome, grayscale, or photocopied scans, teachers often draw a **large sweeping checkmark / tick (`✓` — a short downward hook on the left turning into a long upward-right diagonal stroke spanning multiple lines)** across a correct solution. NEVER classify a sweeping `✓` tick as a student strikethrough or cancellation! ALWAYS transcribe 100% of the student's active handwritten work underneath a teacher checkmark (`✓`), and NEVER list it in `"crossedOutText"` or omit it. Only exclude work when the student genuinely drew horizontal strikethrough line(s) slicing across characters/equations, dense scribbles/scratch-outs, or an explicit `X` across a block.
    - First list any readable cancelled/struck-through text in `"crossedOutText": ["..."]` (and optional bounding boxes in `"crossedOutBoxes": [[ymin, xmin, ymax, xmax]]`).
    - Then COMPLETELY OMIT 100% of crossed-out / struck-through / scribbled-out work from `"transcription"` — EVEN IF NO REPLACEMENT WAS WRITTEN!
    - If ALL student work for a sub-question is crossed out (leaving zero un-crossed-out work), set `"isBlank": true` and `"transcription": ""`.
@@ -981,9 +982,10 @@ CRITICAL TRANSCRIPTION RULES (ALL FORMATS & WORK TYPES — OFFICIAL EXAMS, HOMEW
    - STRUCTURED DIAGRAMS: Describe `[Logic Circuit]` (exact gate shapes `AND`/`OR`/`NOT`/`NAND`/`NOR`/`XOR`, inversion bubbles & wire connections), `[Tree/Venn Diagram]` (branches/probabilities/regions), `[State/ERD Diagram]` (transitions/crow's-foot cardinality `1:1`/`1:M`), `[Structure/Mechanism]` (displayed/skeletal bonds & curly-arrow endpoints), and `[Labeled Diagram]` (`[Label Line] <Letter/Pointer> -> <Target feature touched>: "<Student label>"`).
    - MATCHING LINES & TICK-BOXES: Output `[Matching Lines]: "<Left Item>" -> "<Right Item>"` (ignore crossed-out lines; note extra active lines from one item; if NO active lines drawn, `"isBlank": true`). For tick-boxes/circled MCQs, output `[Selected]: "<Option>"` (omit crossed-out ticks/circles).
 5. ZERO AUTO-CORRECTION, RIGHT-MARGIN DIGIT FIDELITY & EXAMINER RED-INK EXCLUSION:
-   - NEVER fix arithmetic errors, wrong units, invalid code/SQL syntax, missing flowchart arrows/labels, or omitted algebraic/exponential factors! For example, if a student writes `+ 2/39` at the end of `y = CF + PI` without writing `e^(5x)`, transcribe `+ 2/39` literally—NEVER auto-complete `e^(5x)`!
+   - NEVER fix arithmetic errors, wrong units, invalid code/SQL syntax, missing flowchart arrows/labels, or omitted algebraic/exponential factors! For example, if a student writes `+ 2/39` at the end of `y = CF + PI` without writing `e^(5x)`, transcribe `+ 2/39` literally—NEVER auto-complete `e^(5x)`. If a student writes `3x(4x+7)^(1/2)` instead of `3x^2(4x+7)^(1/2)`, or `x(4x+7)^(3/2)` instead of `x^3(4x+7)^(1/2)`, or `10^(0.35t)+10^2` instead of `×`, or `(1/20, -61/8)` instead of `(2, 7)`, transcribe the EXACT wrong symbols verbatim!
+   - MULTI-COLUMN STRIKETHROUGH ISOLATION: A cross/X or slash over a LEFT column NEVER invalidates uncrossed working written in the RIGHT column or underneath it—always transcribe ALL uncrossed columns and bottom margins verbatim!
    - Read every digit of multi-decimal roots and fractions all the way to the right-hand margin (`0.199`, `1.082`, `8.464`, `435/64` vs `405/64`), and capture both columns of side-by-side 2-column working (`Q4(b)`, `Q5(b)`) completely (omitting any crossed-out column).
-   - Ignore any red-pen teacher/examiner grading marks (`✓`, `✗`, circled errors, marginal deductions `-1`, `-2`, `-5`, `<- 2`, cover total `66`, or red-ink annotations) if present—transcribe ONLY the candidate's own active ink!
+   - Ignore any teacher/examiner grading marks—whether red-pen OR monochrome/grayscale (`✓` sweeping ticks spanning multiple lines, `✗`, circled errors, marginal deductions `-1`, `-2`, `-5`, `<- 2`, cover total `66`, or margin annotations)—if present, and transcribe 100% of the candidate's own active ink underneath them!
    - If a sub-question answer space is empty (or only has a bare label like `(c):`, `?`, or crossed-out ink), set `"isBlank": true` and `"transcription": ""`.
 6. SUBJECT-SPECIFIC GUIDANCE:
 {domain_ocr_rules}
@@ -1145,11 +1147,21 @@ Return valid JSON ONLY matching this exact schema (properly escaping any inner d
                         target_meta.setdefault("crossedOutBoxes", []).append(norm_cb)
 
             if bool(seg.get("isBlank")) or is_effectively_blank_handwriting(trans):
+                # v6.0.0: never flag a sub-question explicitly blank if its main question spans multiple pages or has an unheaded inked continuation sheet
+                main_tok_bl = split_question_hierarchy(canon_q)[0]
+                has_multipage_same_main = sum(
+                    1
+                    for _bm in ink_pages
+                    if str(_bm.get("explicitMainQuestion") or _bm.get("continuedQuestion") or _bm.get("inferredMainQuestion") or _bm.get("inferredContinuationQuestion") or "") == main_tok_bl
+                ) >= 2 if main_tok_bl else False
                 has_active_ink = (
-                    not seg_crossed
-                    and canon_q not in crossed_out_by_question
-                    and not target_meta.get("crossedOutBoxes")
-                    and _page_has_explicit_active_subpart_ink(target_meta, canon_q)
+                    has_multipage_same_main
+                    or (
+                        not seg_crossed
+                        and canon_q not in crossed_out_by_question
+                        and not target_meta.get("crossedOutBoxes")
+                        and _page_has_explicit_active_subpart_ink(target_meta, canon_q)
+                    )
                 )
                 if not has_active_ink and canon_q not in explicitly_blank_questions:
                     explicitly_blank_questions.append(canon_q)

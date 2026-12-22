@@ -1109,6 +1109,16 @@ def extract_spatial_pages(
         for pos, i in enumerate(non_cover_idxs)
         if raw_pages[i].get("explicitMainQuestion") is not None
     ]
+    one_to_one_worksheet = (
+        len(locked_positions) >= 4
+        and not any(rp.get("continuedQuestion") is not None for rp in raw_pages)
+        and sum(
+            1
+            for k in range(len(locked_positions) - 1)
+            if (locked_positions[k + 1][0] - locked_positions[k][0]) == (locked_positions[k + 1][1] - locked_positions[k][1]) == 1
+        )
+        >= max(3, int(0.70 * (len(locked_positions) - 1)))
+    )
     for lp_i in range(len(locked_positions) - 1):
         pos_a, q_a = locked_positions[lp_i]
         pos_b, q_b = locked_positions[lp_i + 1]
@@ -1116,7 +1126,8 @@ def extract_spatial_pages(
         if 1 <= gap_count == (pos_b - pos_a - 1):
             mid_raw_idxs = [non_cover_idxs[p] for p in range(pos_a + 1, pos_b)]
             if all(
-                raw_pages[mi].get("continuedQuestion") is None and page_starts_new_unnumbered_question(raw_pages[mi])
+                raw_pages[mi].get("continuedQuestion") is None
+                and (page_starts_new_unnumbered_question(raw_pages[mi]) or one_to_one_worksheet)
                 for mi in mid_raw_idxs
             ):
                 for offset, mi in enumerate(mid_raw_idxs, start=1):

@@ -170,8 +170,9 @@ def _disambiguate_main_question_via_rubric(
 _AUTHORITATIVE_BANNER_Q_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"第\s*([1-9][0-9]?)\s*(?:[题盟问]|[Il1rBn]?t?[eéè]m)", re.IGNORECASE),
     re.compile(r"(?:^|\b|[\s#*·]|(?<=[\u4e00-\u9fff0-9]))(?:[Il1rBn]?t?[eéè]m|nem)\s*([1-9][0-9]?)\b.*(?:edexcel|cambridge|caie|ial|wma|wfm|wme|wdm|may|june|jan|oct|nov|[·.]\s*Q\s*\d)", re.IGNORECASE),
-    re.compile(r"[·.]\s*Q\s*([1-9][0-9]?)\b"),
+    re.compile(r"^\s*([1-9][0-9]?)\s+(?:edexcel|cambridge|caie|ial|aqa|ocr|wma|wfm|wme|wdm|wst|970\d)", re.IGNORECASE),
     re.compile(r"^\s*(?:MP\s*([1-9][0-9]?)\b.*(?:\b[Il1rBn]?t?[eéè]m\b|[·.]\s*Q\b)|question\s+([1-9][0-9]?)\s*$)", re.IGNORECASE),
+    re.compile(r"[·.]\s*Q\s*([1-9][0-9]?)\b"),
 )
 
 
@@ -196,6 +197,11 @@ def extract_authoritative_banner_main_q(line: str) -> Optional[str]:
     if not s or _SCORE_OR_PAGE_FRACTION_PREFIX_RE.match(s):
         return None
     for pat in _AUTHORITATIVE_BANNER_Q_PATTERNS:
+        if pat.pattern == r"[·.]\s*Q\s*([1-9][0-9]?)\b" and re.search(
+            r"(?i)(?:edexcel|cambridge|caie|ial|wma|wfm|wme|wdm|wst|20\d{2}|jan(?:uary)?|may|june?|oct(?:ober)?|nov(?:ember)?)",
+            s,
+        ):
+            continue
         m = pat.search(s)
         if m:
             val = next((g for g in m.groups() if g), "")

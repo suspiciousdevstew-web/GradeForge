@@ -407,7 +407,8 @@ class StructuralAndBugfixRegressionTests(unittest.TestCase):
         from gradeforge.schemas import PrecisionOptions
 
         opts = PrecisionOptions()
-        self.assertEqual(opts.reasoningEffort, "low")
+        self.assertEqual(opts.reasoningEffort, "medium")
+        self.assertEqual(opts.microModerationMode, "auto_uncertain")
         self.assertFalse(opts.enableDoublePassModeration)
         self.assertTrue(opts.multimodalPageGrading)
         self.assertTrue(opts.sendImagesToCloudAi)

@@ -30,6 +30,7 @@ _TOP_PAGE_NUM_RE = re.compile(r"^(?:page\s+|id\s+)?([1-9]|[12][0-9]|3[0-6])(?:\s
 
 
 _WORKSHEET_HEADER_MAIN_Q_PATTERNS = (
+    re.compile(r"^\s*([1-9][0-9]?)\s+(?:Edexcel|CAIE|Cambridge|AQA|OCR|WMA|WME|WFM|WST|970\d)", re.IGNORECASE),
     re.compile(r"第\s*([1-9][0-9]?)\s*(?:[题盟问]|[Il1rBn]?[te]m)", re.IGNORECASE),
     re.compile(r"第\s*[A-Za-z]{2,5}\s*([1-9][0-9]?)\b", re.IGNORECASE),
     re.compile(r"(?:\b|(?<=[\u4e00-\u9fff]))(?:Problem|Prob\.?|Exercise|Ex\.?|Task|[Il1rBn]?tem|nem)\s*([1-9][0-9]?)\b", re.IGNORECASE),
@@ -320,11 +321,11 @@ def _detect_page_booklet_metadata(
         substantive_body = [
             str(ln.get("text") or "").strip()
             for ln in (lines or [])
-            if 0.09 <= float(ln.get("y", 0.5)) <= 0.82
+            if 0.08 <= float(ln.get("y", 0.5)) <= 0.96
             and str(ln.get("text") or "").strip()
             and not _is_boilerplate_line(str(ln.get("text") or "").strip())
             and not _CONTINUED_Q_PAGE_RE.search(str(ln.get("text") or ""))
-            and not re.fullmatch(r"\d{1,2}\s*/\s*\d{1,2}|/\s*\d{1,2}|[A-Za-z0-9\-]{6,14}", str(ln.get("text") or "").strip())
+            and not re.fullmatch(r"\d{1,2}\s*/\s*\d{1,2}|/\s*\d{1,2}|[A-Za-z0-9\-]{6,14}|\d{5,}|[A-Z0-9]{4}-[A-Z0-9]{5,}", str(ln.get("text") or "").strip())
             and len(re.sub(r"[^A-Za-z0-9\u4e00-\u9fff=+\-*/()]", "", str(ln.get("text") or ""))) >= 3
         ]
         has_real_math_or_words = any(
@@ -403,30 +404,12 @@ def _infer_page_exam_signals(lines: list[dict[str, Any]]) -> tuple[Optional[int]
         re.IGNORECASE,
     )
     page_num: Optional[int] = None
+    # v6.0.0: Prefer explicit bottom footer 'k / N' / 'Page k' BEFORE top-header standalone numbers,
+    # so a printed question badge '9' or formula '21/7' never overrides footer '11/12' or '2/12'!
     for ln in lines:
         txt = str(ln.get("text") or "").strip()
         ly = float(ln.get("y", 0.5))
-        lx = float(ln.get("x", 0.5))
-        if ly <= top_header_cut_y:
-            if not re.search(r"(?i)\b(?:marks?|pts?|points?)\b|分", txt):
-                m_top_frac = _footer_fraction_re.search(txt)
-                if m_top_frac:
-                    p_cand, p_tot = int(m_top_frac.group(1)), int(m_top_frac.group(2))
-                    if 1 <= p_cand <= p_tot <= 48:
-                        page_num = p_cand
-                        break
-            # Check clean standalone page number at top header (e.g. '3', '6', '10', 'Page 4')
-            for part in txt.split("|"):
-                p_clean = part.strip()
-                m_top = _TOP_PAGE_NUM_RE.match(p_clean)
-                if m_top and (lx >= 0.20 or "page" in p_clean.lower() or len(lines) >= 3):
-                    cand_p = int(m_top.group(1))
-                    if 1 <= cand_p <= 36:
-                        page_num = cand_p
-                        break
-            if page_num is not None:
-                break
-        elif ly >= 0.80:
+        if ly >= 0.80:
             m_bot = re.search(r"\bpage\s+([1-9]|[12][0-9]|3[0-6])\b", txt, re.IGNORECASE)
             if m_bot:
                 page_num = int(m_bot.group(1))
@@ -438,6 +421,29 @@ def _infer_page_exam_signals(lines: list[dict[str, Any]]) -> tuple[Optional[int]
                     if 1 <= p_cand <= p_tot <= 48:
                         page_num = p_cand
                         break
+    if page_num is None:
+        for ln in lines:
+            txt = str(ln.get("text") or "").strip()
+            ly = float(ln.get("y", 0.5))
+            lx = float(ln.get("x", 0.5))
+            if ly <= top_header_cut_y:
+                if not re.search(r"(?i)\b(?:marks?|pts?|points?)\b|分", txt):
+                    m_top_frac = _footer_fraction_re.search(txt)
+                    if m_top_frac:
+                        p_cand, p_tot = int(m_top_frac.group(1)), int(m_top_frac.group(2))
+                        if 1 <= p_cand <= p_tot <= 48:
+                            page_num = p_cand
+                            break
+                for part in txt.split("|"):
+                    p_clean = part.strip()
+                    m_top = _TOP_PAGE_NUM_RE.match(p_clean)
+                    if m_top and (lx >= 0.20 or "page" in p_clean.lower() or len(lines) >= 3):
+                        cand_p = int(m_top.group(1))
+                        if 1 <= cand_p <= 36:
+                            page_num = cand_p
+                            break
+                if page_num is not None:
+                    break
 
     main_q: Optional[int] = None
     # Pass 1a: Authoritative worksheet/homework question banner ('第 1 题 Item 1 ... · Q8' -> 1) across all top lines first
@@ -460,6 +466,12 @@ def _infer_page_exam_signals(lines: list[dict[str, Any]]) -> tuple[Optional[int]
                 continue
             for wp in _WORKSHEET_HEADER_MAIN_Q_PATTERNS:
                 if raw_txt.lstrip().startswith("[") and lx_w > 0.32:
+                    continue
+                if "Q\\s*" in wp.pattern and re.search(
+                    r"(?:Edexcel|CAIE|Cambridge|WMA|WME|WFM|WST|20\d{2}|Jan(?:uary)?|May|June?|Oct(?:ober)?|Nov(?:ember)?)",
+                    raw_txt,
+                    re.IGNORECASE,
+                ):
                     continue
                 mw = wp.search(raw_txt)
                 if mw:
@@ -551,6 +563,31 @@ def _order_image_spatial_pages_by_exam_sequence(raw_pages: list[dict[str, Any]])
             idx_p += 1
     if len(groups) < 2:
         return raw_pages
+
+    # v6.0.0 Single-PDF Ordered Safety Guard:
+    # NEVER scramble a single PDF whose explicit main-question sequence is already strictly non-decreasing
+    # (e.g. [1,2,3,4,5,6,7,8,9] with unheaded continuation sheets) — noisy OCR page numbers (like '21' from '21/7')
+    # previously moved Q9 between Q8 and Q8(b..e) and orphaned entire sub-questions!
+    unique_files = {str(pg.get("fileName") or "") for pg in raw_pages}
+    exp_q_seq = [s[1] for s in page_signals_cache if s[1] is not None]
+    if (
+        len(unique_files) == 1
+        and len(exp_q_seq) >= 3
+        and all(exp_q_seq[i] <= exp_q_seq[i + 1] for i in range(len(exp_q_seq) - 1))
+    ):
+        return raw_pages
+
+    # Also reject impossible page numbers (> max_valid_page) and duplicate page-number collisions from OCR noise
+    n_total_pages = len(raw_pages)
+    max_valid_page = n_total_pages if len(unique_files) == 1 else 48
+    valid_p_counts: dict[int, int] = {}
+    for s in page_signals_cache:
+        if s[0] is not None and 1 <= s[0] <= max_valid_page:
+            valid_p_counts[s[0]] = valid_p_counts.get(s[0], 0) + 1
+    page_signals_cache = [
+        (p_no if (p_no is not None and 1 <= p_no <= max_valid_page and valid_p_counts.get(p_no, 0) == 1) else None, q_no, is_cov, cont_no)
+        for p_no, q_no, is_cov, cont_no in page_signals_cache
+    ]
 
     # Choose ONE consistent primary sort axis across all groups (printed page numbers OR main-question numbers)
     # so we never mix page-number scale (1..14) with 2*question-number scale (2..18).
@@ -665,6 +702,8 @@ def page_starts_new_unnumbered_question(pg: dict[str, Any]) -> bool:
             return True
         if is_printed and ly <= 0.62:
             printed_prompt_count += 1
+        if ly <= 0.25 and re.search(r"(?i)\b[1-9][0-9]?\s*(?:分\s*marks?|marks?)\b", txt):
+            mark_badge_count += 1
         if ly <= 0.68 and (
             _MARK_BRACKET_END_RE.search(txt)
             or re.search(r"(?:^|\s|\|)(\[[1-9][0-9]?\]|\([1-9][0-9]?\))\s*$", txt)
@@ -772,7 +811,7 @@ def infer_unnumbered_page_main_questions(
         p_marks: list[int] = []
         for l_obj in lns:
             lt = strip_glued_margin_stamp_text(str(l_obj.get("text") or "").strip())
-            if not lt or _is_boilerplate_line(lt) or float(l_obj.get("y", 0.5)) > 0.84:
+            if not lt or _is_boilerplate_line(lt) or float(l_obj.get("y", 0.5)) > 0.96:
                 continue
             ma = re.match(r"^\s*(?:\(([a-h])\)|([a-h])\s*[):])(?:\s|$|[-+0-9A-Za-z(\\[])", lt, re.IGNORECASE)
             if ma:

@@ -24,7 +24,8 @@ from gradeforge.schemas import ExtractedDocument, PrecisionOptions
 class TestOnDeviceHybridOcr(unittest.TestCase):
     def test_precision_options_default_to_hybrid_vision_plus_cloud_multimodal(self) -> None:
         opts = PrecisionOptions()
-        self.assertEqual(opts.reasoningEffort, "low")
+        self.assertEqual(opts.reasoningEffort, "medium")
+        self.assertEqual(opts.microModerationMode, "auto_uncertain")
         self.assertFalse(opts.enableDoublePassModeration)
         self.assertFalse(opts.onDeviceOnlyOcr)
         self.assertTrue(opts.sendImagesToCloudAi)

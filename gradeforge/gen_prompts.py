@@ -287,7 +287,8 @@ def build_precision_grading_prompt(
         )
     if precision.enforceUnitsAndSigFigs:
         policy_bullets.append(
-            "Units & Significant Figures: Verify physical/computing units on final numerical answers and report status in unitAndSigFigCheck."
+            "Units & Significant Figures: Verify physical/computing units on final numerical answers and report status in unitAndSigFigCheck. "
+            "In Edexcel/CAIE mark schemes, units enclosed in parentheses such as (m), (ms⁻¹), (ms⁻²) are OPTIONAL—NEVER withhold an A1 mark solely for omitting a parenthesized unit unless the scheme explicitly mandates units."
         )
     if precision.allowErrorCarriedForward:
         policy_bullets.append(
@@ -303,6 +304,20 @@ def build_precision_grading_prompt(
         policy_bullets.append(
             "Multimodal Script Inspection: Rendered student page images are attached—cross-check handwritten prose, equations, tables, matching lines, tick-boxes, diagrams, graphs, and struck-through work directly on the page images."
         )
+    policy_bullets.append(
+        "Multi-Column & Crossed-Out Isolation: Students often write in two side-by-side columns or continue beneath a crossed-out attempt. "
+        "A cross/X over a left column NEVER invalidates uncrossed work written to the right or below it. If a sub-part's result (e.g. partial fractions) appears cleanly inside the next sub-part's working, credit it where earned."
+    )
+    policy_bullets.append(
+        "Teacher Checkmarks (✓) on B&W Scans Are NOT Cross-Outs: In monochrome/grayscale scanned scripts, a large sweeping V-shaped tick/checkmark (✓) drawn diagonally over a solution is a teacher's grading mark, NEVER a student cancellation — ALWAYS credit the student's underlying uncrossed working normally."
+    )
+    policy_bullets.append(
+        "Anti-Hallucination & Algebraic Jump Check: Verify EVERY step against the actual student handwriting—NEVER silently fix wrong exponents/powers/signs to match a 'Show that' target (e.g. 3x vs 3x^2, + vs ×). Check MS special-case (SC) rules when a student jumps over an invalid step."
+    )
+    policy_bullets.append(
+        "Implied-Method & No-Working-Required Policy: Unless the question stem or Mark Scheme explicitly says 'show your working', 'solutions relying entirely on calculator technology are not acceptable', 'must show all stages', 'Show that', or 'Prove', "
+        "a correct final numerical answer (e.g. 0.086%, 0.132 mol) or correct answer following a valid equation setup earns full implied method + accuracy marks. On Edexcel 'awrt' targets, accept more accurate decimals that round correctly to the target."
+    )
     policy_bullets.extend(_build_subject_grading_guidance(subject, question_contexts))
 
     def _question_entry(ctx: dict[str, Any]) -> dict[str, Any]:

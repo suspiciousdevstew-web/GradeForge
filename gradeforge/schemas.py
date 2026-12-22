@@ -102,7 +102,7 @@ class PointDecision(BaseModel):
 
 
 class PrecisionOptions(BaseModel):
-    reasoningEffort: Literal["low", "medium", "high", "xhigh", "max", "ultra"] = "low"
+    reasoningEffort: Literal["low", "medium", "high", "xhigh", "max", "ultra"] = "medium"
     examBoard: str = "auto"
     strictness: Literal["strict_exam_board", "standard_balanced", "generous_formative"] = "strict_exam_board"
     enableDoublePassModeration: bool = False
@@ -122,7 +122,7 @@ class PrecisionOptions(BaseModel):
     enableLocalGraphCv: bool = True
     enableSympyVerification: bool = True
     enableTargetedHighDpiRecrop: bool = True
-    microModerationMode: Literal["off", "auto_uncertain", "full"] = "off"
+    microModerationMode: Literal["off", "auto_uncertain", "full"] = "auto_uncertain"
 
 
 class RubricItem(BaseModel):

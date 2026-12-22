@@ -226,9 +226,14 @@ def _enforce_post_gate_m_to_a_dependencies(
     scheme_allows_ecf: bool,
     q_num: str,
     warnings: list[str],
+    allow_implied_method: bool = False,
 ) -> None:
     """Re-verify M -> dM -> stage-local A dependency chain after all deterministic post-gates have run."""
     if not ledger:
+        return
+    if allow_implied_method:
+        # v6.0.0: Do NOT cascade-revoke earned A/M marks solely because concise working omitted an intermediate step
+        # when the prompt does NOT forbid calculator-only / working-omitted answers.
         return
     seen_m_total = 0
     seen_m_earned = 0
@@ -399,6 +404,14 @@ def finalize_question_breakdown_item(
             item=item,
             granularity=precision.markGranularity,
         )
+        has_non_zero_ink = bool(context.get("pageHasStudentInk") or context.get("hasMultimodalPageImage")) and not bool(
+            (context.get("deterministicSignals") or {}).get("vectorZeroStudentInk")
+        )
+        blank_conf = 0.50 if has_non_zero_ink else 0.95
+        blank_flag = bool(has_non_zero_ink)
+        blank_reasons = ["blank_after_filter_needs_visual_check"] if has_non_zero_ink else []
+        if has_non_zero_ink:
+            warnings.append(f"Q{q_num}: no readable student text remained after filtering on an inked page; flagged for visual recovery.")
         return (
             BreakdownItem(
                 questionNumber=q_num,
@@ -406,14 +419,15 @@ def finalize_question_breakdown_item(
                 maxQuestionMarks=max_q,
                 reasoning="Awarded 0: no readable student response remained after printed-prompt/boilerplate filtering.",
                 scannedAnswer="",
-                confidence=0.95,
+                confidence=blank_conf,
                 evidence=[],
                 missingPoints=[pt.requirement[:100] for pt in item.atomicPoints[:6]],
                 retrievedRules=list(context.get("retrievedRules") or []),
                 pointLedger=empty_ledger,
-                commandWordCheck="Blank response",
+                commandWordCheck="Blank response" if not has_non_zero_ink else "Needs visual recovery",
                 unitAndSigFigCheck="Not applicable",
-                reviewFlag=False,
+                reviewFlag=blank_flag,
+                reviewReasons=blank_reasons,
             ),
             warnings,
         )
@@ -1084,11 +1098,38 @@ def finalize_question_breakdown_item(
                     sympy_verified = True
                     sympy_notes.append(gate_note)
 
+    # v6.0.0: Detect whether explicit step-by-step working is mandated by prompt or mark scheme
+    _req_work_blob = f"{combined_question_stem}\n{item.criteria or ''}"
+    _requires_explicit_working = bool(
+        re.search(
+            r"(?i)(?:show\s+your\s+working|show\s+all\s+(?:stages|steps|working)|solutions?\s+(?:relying|based)\s+entirely\s+on\s+calculator|"
+            r"must\s+show\s+(?:all\s+)?(?:working|stages)|do\s+not\s+condone\s+missing|answers?\s+only\s+(?:is|scores?|gets?)\s+0|"
+            r"\bshow\s+that\b|\bprove\b|\bby\s+algebra\b|\busing\s+algebra\b|\bcso\b|A1\*|B1\*)",
+            _req_work_blob,
+        )
+    )
+    _ledger_has_verified_exact_final = any(
+        pt.awardedMarks > 0 and (pt.markCode or "").upper().startswith(("A", "B"))
+        for pt in ledger
+    ) or bool(sympy_verified and any("verified" in str(n).lower() for n in sympy_notes))
+    _allow_implied_m = (not _requires_explicit_working) and _ledger_has_verified_exact_final and (
+        not any("do not condone" in str(pt.examinerNote or "").lower() for pt in (item.atomicPoints or []))
+    )
+
+    raw_reasoning_chk = str(raw_row.get("reasoning") or "")
+    if raw_reasoning_chk:
+        from .symbolic_verifier import check_numeric_bound_contradiction
+
+        bound_warn = check_numeric_bound_contradiction(raw_reasoning_chk)
+        if bound_warn:
+            warnings.append(f"Q{q_num}: {bound_warn}")
+            sympy_notes.append(bound_warn)
     _enforce_post_gate_m_to_a_dependencies(
         ledger,
         scheme_allows_ecf=scheme_allows_ecf,
         q_num=q_num,
         warnings=warnings,
+        allow_implied_method=_allow_implied_m,
     )
 
     graph_diag = context.get("graphCvDiagnostic") if isinstance(context.get("graphCvDiagnostic"), dict) else None

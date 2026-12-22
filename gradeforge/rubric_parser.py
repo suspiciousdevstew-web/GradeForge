@@ -244,7 +244,18 @@ def _resolve_hierarchical_question(
     return q, active_main, active_sub
 
 
+from .rubric_compiled import (
+    _extract_compiled_index_entries as _extract_compiled_index_entries,
+    _parse_compiled_item_ordered_rubric as _parse_compiled_item_ordered_rubric,
+    _split_text_by_pdf_pages as _split_text_by_pdf_pages,
+)
+
+
 def parse_rubric(mark_scheme_text: str, max_marks: float) -> list[RubricItem]:
+    return _parse_rubric_core(mark_scheme_text, max_marks, allow_compiled_split=True)
+
+
+def _parse_rubric_core(mark_scheme_text: str, max_marks: float, *, allow_compiled_split: bool = True) -> list[RubricItem]:
     if abs(float(max_marks or 0.0) - 100.0) <= 1e-6:
         declared_max = extract_declared_paper_max_marks(mark_scheme_text or "")
         if declared_max is not None and 5.0 <= declared_max <= 500.0:
@@ -254,6 +265,10 @@ def parse_rubric(mark_scheme_text: str, max_marks: float) -> list[RubricItem]:
         "",
         mark_scheme_text or "",
     )
+    if allow_compiled_split:
+        compiled_items = _parse_compiled_item_ordered_rubric(cleaned_ms_text, max_marks, _parse_rubric_core)
+        if compiled_items:
+            return compiled_items
     text = _expand_inline_mcq_key_lines(cleaned_ms_text.strip())
     if not text:
         return [RubricItem(questionNumber="Overall", maxQuestionMarks=max_marks, criteria="No readable mark scheme text.")]

@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import io
+import re
 import time
 from typing import Any, Callable, Optional
 
@@ -103,7 +104,19 @@ def _locate_high_res_roi_for_question(
 
 def _recrop_priority(row: BreakdownItem, ctx: dict[str, Any]) -> float:
     sigs = ctx.get("deterministicSignals") or {}
-    if sigs.get("answerIsBlank") or sigs.get("vectorZeroStudentInk"):
+    if sigs.get("vectorZeroStudentInk"):
+        return 0.0
+    # v6.0.0: HIGHEST recovery priority for inked pages falsely evicted as blank after boilerplate filtering (C2A!)
+    if (
+        row.marks <= 1e-6
+        and (
+            "blank_after_filter_needs_visual_check" in (row.reviewReasons or [])
+            or "no readable student response remained" in str(row.reasoning or "").lower()
+        )
+        and not bool(sigs.get("vectorZeroStudentInk"))
+    ):
+        return 6.5
+    if sigs.get("answerIsBlank"):
         return 0.0
     if row.marks >= row.maxQuestionMarks - 1e-6:
         return 0.0
@@ -117,6 +130,44 @@ def _recrop_priority(row: BreakdownItem, ctx: dict[str, Any]) -> float:
     if "diagnostic check:" in str(row.sympyNote or "").lower():
         score += 2.0
     return score
+
+
+def _collect_recovery_pages_for_question(
+    ctx: dict[str, Any],
+    *,
+    pages_meta: list[dict[str, Any]],
+    routed_pages_by_q: Optional[dict[str, list[int]]] = None,
+    max_pages: int = 2,
+) -> list[bytes]:
+    """Collect up to 2 crisp full-page images (including adjacent unheaded continuation sheet!) for blank-drop recovery."""
+    active_pages = [pm for pm in pages_meta if not pm.get("isBlankContinuation") and not pm.get("isCoverPage")]
+    if not active_pages:
+        return []
+    main_grp = str(ctx.get("mainQuestionGroup") or "").strip()
+    matched_idx: list[int] = []
+    for idx_pm, pm in enumerate(active_pages):
+        p_lock = str(pm.get("continuedQuestion") or pm.get("explicitMainQuestion") or pm.get("inferredMainQuestion") or pm.get("inferredContinuationQuestion") or "")
+        if main_grp and p_lock == main_grp:
+            matched_idx.append(idx_pm)
+    # Include the immediately following unheaded continuation sheet if inked
+    if matched_idx:
+        last_i = matched_idx[-1]
+        if last_i + 1 < len(active_pages):
+            nxt = active_pages[last_i + 1]
+            if nxt.get("explicitMainQuestion") is None and nxt.get("inferredMainQuestion") is None:
+                matched_idx.append(last_i + 1)
+    if not matched_idx and routed_pages_by_q:
+        qk = normalize_question_key(ctx.get("questionNumber"))
+        r_nums = set(routed_pages_by_q.get(qk) or {normalize_question_key(k): v for k, v in routed_pages_by_q.items()}.get(qk) or [])
+        for idx_pm, pm in enumerate(active_pages):
+            if int(pm.get("globalIndex") or pm.get("pageNumber") or (idx_pm + 1)) in r_nums:
+                matched_idx.append(idx_pm)
+    out: list[bytes] = []
+    for idx_pm in matched_idx[:max_pages]:
+        raw_pg = active_pages[idx_pm].get("rawPngBytes") or active_pages[idx_pm].get("pngBytes") or b""
+        if raw_pg:
+            out.append(prepare_high_dpi_roi_crop(raw_pg, max_side=1800, quality=84))
+    return out
 
 
 def run_targeted_high_dpi_recrop_pass(
@@ -157,12 +208,28 @@ def run_targeted_high_dpi_recrop_pass(
         prio = _recrop_priority(row, ctx)
         if prio < 2.5:
             continue
-        roi_jpeg = _locate_high_res_roi_for_question(
-            ctx,
-            pages_meta=pages_meta,
-            routed_pages_by_q=routed_pages_by_q,
-            zone_crops_by_q=zone_crops_by_q,
+        is_blank_recovery = (
+            row.marks <= 1e-6
+            and (
+                "blank_after_filter_needs_visual_check" in (row.reviewReasons or [])
+                or "no readable student response remained" in str(row.reasoning or "").lower()
+            )
         )
+        roi_jpeg = None
+        if not is_blank_recovery:
+            roi_jpeg = _locate_high_res_roi_for_question(
+                ctx,
+                pages_meta=pages_meta,
+                routed_pages_by_q=routed_pages_by_q,
+                zone_crops_by_q=zone_crops_by_q,
+            )
+        else:
+            rec_pages = _collect_recovery_pages_for_question(ctx, pages_meta=pages_meta, routed_pages_by_q=routed_pages_by_q, max_pages=2)
+            roi_jpeg = rec_pages[0] if rec_pages else None
+            if rec_pages:
+                ctx = dict(ctx)
+                ctx["_recoveryImages"] = rec_pages
+                ctx["_isBlankRecovery"] = True
         if roi_jpeg:
             ranked.append((prio, idx_b, row, ctx, roi_jpeg))
 
@@ -179,16 +246,27 @@ def run_targeted_high_dpi_recrop_pass(
 
     for _prio, idx_b, old_row, ctx, roi_jpeg in chosen:
         q_num = str(old_row.questionNumber)
-        emit_progress(progress_callback, f"{label}: High-DPI 1800px ROI re-verification on Q{q_num}...")
+        is_blank_rec = bool(ctx.get("_isBlankRecovery"))
+        emit_progress(progress_callback, f"{label}: High-DPI 1800px {'blank recovery' if is_blank_rec else 'ROI re-verification'} on Q{q_num}...")
         started = time.perf_counter()
         try:
-            imgs = [roi_jpeg]
+            imgs = list(ctx.get("_recoveryImages") or [roi_jpeg]) if is_blank_rec else [roi_jpeg]
+            if is_blank_rec:
+                ctx_prompt = dict(ctx)
+                ctx_prompt.pop("_recoveryImages", None)
+                ctx_prompt.pop("_isBlankRecovery", None)
+                ctx_prompt["explicitlyBlankQuestion"] = False
+                ctx_prompt["hasActiveContinuationPage"] = True
+                ctx_prompt.setdefault("deterministicSignals", {})["answerIsBlank"] = False
+                ctx_prompt["studentAnswerEvidence"] = ""
+            else:
+                ctx_prompt = ctx
             if is_local_vlm:
                 prompt = build_local_vlm_lean_grading_prompt(
                     subject=subject,
                     report_language=report_language,
                     precision=precision,
-                    question_contexts=[ctx],
+                    question_contexts=[ctx_prompt],
                     prior_subparts=[],
                     has_attached_images=True,
                 )
@@ -201,17 +279,26 @@ def run_targeted_high_dpi_recrop_pass(
                     manual_context=manual_context,
                     report_language=report_language,
                     precision=precision,
-                    question_contexts=[ctx],
+                    question_contexts=[ctx_prompt],
                     prior_subparts=[],
                     has_attached_images=True,
                     compact_mode=compact_mode,
                 )
+            sys_prompt = (
+                f"You are GradeForge's Chief Examiner performing VISUAL BLANK RECOVERY for Q{q_num}. "
+                "Ignore prior blank OCR routing! Carefully inspect ALL columns (left and right), bottom margins, "
+                "and continuation pages. A crossed-out attempt on the left NEVER invalidates uncrossed work on the right or below. "
+                "Transcribe verbatim any uncrossed student work for Q" + q_num + " in studentTranscription (preserving student errors) "
+                "and grade strictly against the mark scheme. Return JSON only."
+                if is_blank_rec
+                else (
+                    f"You are GradeForge's Chief Examiner reading an 1800px High-DPI close-up crop of Q{q_num}. "
+                    "Re-verify every handwritten digit, sign, subscript, and bracket carefully (do NOT auto-correct student errors) and return JSON only."
+                )
+            )
             payload, repaired, _chars, meta = _invoke_json_with_repair(
                 prompt=prompt,
-                system_prompt=(
-                    f"You are GradeForge's Chief Examiner reading an 1800px High-DPI close-up crop of Q{q_num}. "
-                    "Re-verify every handwritten digit, sign, subscript, and bracket carefully and return JSON only."
-                ),
+                system_prompt=sys_prompt,
                 question_count=1,
                 effort=precision.reasoningEffort,
                 images=imgs,
@@ -232,21 +319,35 @@ def run_targeted_high_dpi_recrop_pass(
             calls.append({"pass": "high_dpi_roi_recrop", "questions": [q_num], "status": "ok", "usage": usage, "elapsedSeconds": round(elapsed, 2)})
             if not matched_raw:
                 continue
+            ctx_finalize = ctx_prompt
+            if is_blank_rec:
+                rec_tx = str(matched_raw.get("studentTranscription") or matched_raw.get("scannedAnswer") or "").strip()
+                rec_quotes = " ; ".join(
+                    str(p.get("verbatimQuote") or "").strip()
+                    for p in (matched_raw.get("pointLedger") or [])
+                    if isinstance(p, dict) and str(p.get("verbatimQuote") or "").strip()
+                )
+                rec_ev = rec_tx or rec_quotes
+                if rec_ev and not re.fullmatch(r"(?i)(?:blank|empty|no\s+work.*|no\s+answer.*|none|n/a)", rec_tx):
+                    ctx_finalize = dict(ctx_prompt)
+                    ctx_finalize["studentAnswerEvidence"] = rec_ev
             upd, item_warns = finalize_question_breakdown_item(
                 raw_row=matched_raw,
-                context=ctx,
+                context=ctx_finalize,
                 full_student_text=raw_student_text,
                 precision=precision,
                 verifier_item=verifier_row(q_num, verifier_result),
                 parent_show_that_penalized=parent_show_that_penalized,
             )
             has_cross = bool((ctx.get("deterministicSignals") or {}).get("crossPartMathConsistency"))
-            accept_upd = (upd.confidence >= old_row.confidence + 0.02) or (
-                has_cross and upd.confidence >= old_row.confidence - 1e-6 and (upd.sympyVerified or upd.marks > old_row.marks)
+            accept_upd = (
+                (is_blank_rec and bool(str(upd.scannedAnswer or "").strip()))
+                or (upd.confidence >= old_row.confidence + 0.02)
+                or (has_cross and upd.confidence >= old_row.confidence - 1e-6 and (upd.sympyVerified or upd.marks > old_row.marks))
             )
             if accept_upd:
                 if abs(upd.marks - old_row.marks) > 1e-6:
-                    upd.moderatorNote = f"High-DPI ROI 1800px re-crop updated {old_row.marks:g} -> {upd.marks:g}."
+                    upd.moderatorNote = f"High-DPI ROI 1800px {'blank recovery' if is_blank_rec else 're-crop'} updated {old_row.marks:g} -> {upd.marks:g}."
                 out_breakdown[idx_b] = upd
                 warnings.extend(item_warns)
                 summary["acceptedQuestions"].append(q_num)

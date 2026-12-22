@@ -593,3 +593,29 @@ def verify_symbolic_follow_through(
                 note = f"Symbolic FT verified via {', '.join(sorted(substituted_notes))}: {stu_cand} matches {ft_target_str}."
                 return stu_cand, tgt_raw, note
     return None
+
+
+def check_numeric_bound_contradiction(reasoning: str) -> Optional[str]:
+    """
+    Detect mathematically false LLM inequality claims inside grading rationales
+    (e.g. '1.47 exceeds pi/2', '2.1 > 3*pi/4') using deterministic SymPy evaluation.
+    Returns a warning string if a contradiction is confirmed, else None.
+    """
+    if not reasoning:
+        return None
+    import sympy as sp
+
+    pat = re.compile(
+        r"(?i)(-?\d+(?:\.\d+)?)\s*(?:exceeds?|is\s+greater\s+than|is\s+above|>\s*)\s*"
+        r"((?:\d+\s*\*?\s*)?(?:pi|π)(?:\s*/\s*\d+)?|-?\d+(?:\.\d+)?)"
+    )
+    for m in pat.finditer(reasoning):
+        lhs_s, rhs_s = m.group(1), m.group(2).replace("π", "pi")
+        try:
+            lhs = float(sp.N(sp.sympify(lhs_s), 15))
+            rhs = float(sp.N(sp.sympify(rhs_s), 15))
+            if lhs < rhs - 1e-6:
+                return f"SymPy bound check contradicted claim '{m.group(0)}' ({lhs:.5g} < {rhs:.5g})."
+        except Exception:
+            continue
+    return None

@@ -1,17 +1,27 @@
 # GradeForge — AI Paper Marking Workbench
 
 [![CI](https://github.com/suspiciousdevstew-web/GradeForge/actions/workflows/ci.yml/badge.svg)](https://github.com/suspiciousdevstew-web/GradeForge/actions/workflows/ci.yml)
-[![Release v5.6.0](https://img.shields.io/badge/release-v5.6.0-007AFF.svg)](https://github.com/suspiciousdevstew-web/GradeForge/releases/tag/v5.6.0)
+[![Release v6.0.0](https://img.shields.io/badge/release-v6.0.0-007AFF.svg)](https://github.com/suspiciousdevstew-web/GradeForge/releases/tag/v6.0.0)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](./LICENSE)
 
 ## Download macOS App
 
-- **Direct sealed macOS installer (`.dmg`, Apple Silicon / arm64)**: [`GradeForge-5.6.0.dmg`](https://github.com/suspiciousdevstew-web/GradeForge/releases/download/v5.6.0/GradeForge-5.6.0.dmg). See the GitHub release for the verified SHA-256 digest.
+- **Direct sealed macOS installer (`.dmg`, Apple Silicon / arm64)**: [`GradeForge-6.0.0.dmg`](https://github.com/suspiciousdevstew-web/GradeForge/releases/download/v6.0.0/GradeForge-6.0.0.dmg). See the GitHub release for the verified SHA-256 digest.
 - **macOS compatibility**: built and smoke-tested on Apple Silicon with macOS 27.0. Intel Macs are not supported by this DMG. This build has an ad-hoc signature and is not notarized, so macOS may show a first-launch warning.
 - **All Releases**: [github.com/suspiciousdevstew-web/GradeForge/releases](https://github.com/suspiciousdevstew-web/GradeForge/releases)
-- **Version Release Notes & Download Issues**: [Release Issues (`v3.2.0` → `v5.6.0`)](https://github.com/suspiciousdevstew-web/GradeForge/issues?q=label%3Arelease)
+- **Version Release Notes & Download Issues**: [Release Issues (`v3.2.0` → `v6.0.0`)](https://github.com/suspiciousdevstew-web/GradeForge/issues?q=label%3Arelease)
 
 GradeForge marks scanned or typed student exam scripts against an uploaded mark scheme — or **autonomously synthesizes an exam-board atomic mark scheme (`M1` / `dM1` / `A1` / `B1`)** when the Mark Scheme is omitted, guided by official Edexcel/CAIE/AP/IB rules and optional uploaded Marker Guidelines PDFs. It OCRs handwritten and printed pages on-device, grades each point with your chosen AI provider plus deterministic checks (SymPy maths equivalence, OpenCV graph checks, examiner gates), and presents an Apple HIG spatial side-by-side review workbench with semantic Apple annotations, light/dark appearance with dark-mode scanned script smart-invert, dynamic macOS accents, live text size & vibrance controls, bilingual **English / 简体中文** UI, and one-click PDF / Word / HTML export.
+
+## What's New in `v6.0.0` — 43-Paper Accuracy Benchmark & Architecture
+
+Tested across **43 real scanned exam & custom homework scripts** (`3,861` marks, `17` unique official Mark Scheme PDFs, `17` distinct student handwritings) against a calibrated Blind Gemini Pro benchmark (`mean |Gemini − Human GT| = 2.50m`):
+
+- **24-paper apples-to-apples (`v5.6.0 → v6.0.0`)**: **`74.21% → 92.53%`** (**`+18.32 pp`**); compiled mixed-series homework leaped **`51.14% → 93.04%`** (**`+41.90 pp`**); official single-series reached **`92.16%`** (`CAIE 9701` Chemistry: **`96.88%`**, `MAE 1.88m`).
+- **Full 43 / 43 corpus**: **`91.69%`** overall paper accuracy (**`0 / 43`** runtime errors, **`0 / 43`** max-mark parse mismatches, **`17 / 17`** unique MS PDFs exact, **`20 / 43`** scripts within `±3` marks, **`76.3%`** exact sub-question match across `692` official sub-questions).
+- **Key upgrades**: dedicated compiled mixed-series MS parser (`rubric_compiled.py`) with stacked-row/trailing-total splitting; versioned rubric cache (`6.0.0-r3`); single-PDF order guard, `.Q#` banner hijack fix & skewed-page 1-to-1 sandwich inference; ink-verified visual blank recovery; monochrome teacher checkmark (`✓`) vs strikethrough separation; optional parenthesized Edexcel unit filtering; math/vector double-count exemption; SymPy numeric-bound sanity checks; transient backoff & omitted-row retry (`gen_retry.py`); and A/B-validated defaults (`reasoningEffort="medium"`, `microModerationMode="auto_uncertain"`).
+
+See the full anonymized experiment write-up, root-cause taxonomy, and 43-paper tables in [**`docs/V6_ACCURACY_BENCHMARK.md`**](docs/V6_ACCURACY_BENCHMARK.md).
 
 ## First-Launch Welcome & API Setup Guide
 

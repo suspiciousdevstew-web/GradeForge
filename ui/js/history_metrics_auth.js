@@ -1,4 +1,4 @@
-// GradeForge v5.6.0 — Classic History, Rules, Feedback & Auth Recovery
+// GradeForge v6.0.0 — Classic History, Rules, Feedback & Auth Recovery
 
     function highlightEvidenceInText(rawText, terms) {
       const source = String(rawText || "");
