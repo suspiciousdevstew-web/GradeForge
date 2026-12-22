@@ -532,9 +532,24 @@ def _cluster_vision_observations_to_lines(obs_list: list[dict[str, Any]], page_n
         y = max(0.0, min(1.0, float(obs.get("top", 0.0))))
         w = max(0.005, min(1.0 - x, float(obs.get("w", 0.0))))
         h = max(0.008, min(1.0 - y, float(obs.get("h", 0.016))))
-        # Drop pure vertical margin stamp observations at the far right border (preserve mark badges [1], (2))
-        if x >= 0.795 and not re.search(r"^[\(\[]?[0-9EI]{1,2}[\)\]]?$", txt):
-            continue
+        # Drop pure vertical margin stamp observations at the far right border while preserving
+        # mark badges ([1], (2)), worksheet banner totals ('10 分 marks'), and horizontal student math.
+        if x >= 0.795:
+            is_mark_badge_or_total = bool(
+                re.search(
+                    r"(?i)(?:^[\(\[]?[0-9EI]{1,2}[\)\]]?$|(?:\b\d{1,3}\s*(?:[S分]\s*)?mar[a-z]{1,4}s?\b|\b\d{1,2}\s*分|\btotal\b.*\d))",
+                    txt,
+                )
+            )
+            is_horizontal_right_math = bool(
+                x < 0.905
+                and w >= h * 1.15
+                and re.search(r"[0-9=+\-*/()xy]", txt)
+                and "do not write" not in txt.lower()
+                and not re.fullmatch(r"(?i)(?:do|not|write|in|this|area|v3hv|sihl|ni|3lium|lon|og|\|)+", txt.strip())
+            )
+            if not (is_mark_badge_or_total or is_horizontal_right_math):
+                continue
         native_words = obs.get("words")
         if isinstance(native_words, list) and native_words:
             words = filter_margin_watermark_words(

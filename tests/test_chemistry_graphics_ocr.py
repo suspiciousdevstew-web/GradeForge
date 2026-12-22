@@ -32,16 +32,16 @@ from gradeforge.schemas import BreakdownItem, MarkingResult, PointDecision
 import gradeforge.spatial_layout as sl
 
 
-ALEXPR_MS_21 = PAPER_FIXTURES / "Alexpr/CAIE_Chemistry_9701/2025_May-Jun_s25/9701_s25_ms_21.pdf"
-ALEXPR_QP_21 = PAPER_FIXTURES / "Alexpr/CAIE_Chemistry_9701/2025_May-Jun_s25/9701_s25_qp_21.pdf"
+CHEM_CORPUS_MS_21 = PAPER_FIXTURES / "CAIE_Chemistry_9701/2025_May-Jun_s25/9701_s25_ms_21.pdf"
+CHEM_CORPUS_QP_21 = PAPER_FIXTURES / "CAIE_Chemistry_9701/2025_May-Jun_s25/9701_s25_qp_21.pdf"
 
 
 class TestV451ChemistryGraphicsOcr(unittest.TestCase):
     def test_version_bumped_to_4_5_1(self) -> None:
-        self.assertEqual(gradeforge.__version__, "5.5.9")
-        self.assertEqual(ai_status()["hybridEngineVersion"], "5.5.9")
+        self.assertEqual(gradeforge.__version__, "5.6.0")
+        self.assertEqual(ai_status()["hybridEngineVersion"], "5.6.0")
         ui_html = "\n".join(p.read_text(encoding="utf-8") for p in sorted((Path(__file__).resolve().parents[1] / "ui").rglob("*")) if p.suffix in {".html", ".css", ".js"} and "vendor" not in p.parts)
-        self.assertIn("GradeForge v5.5.9", ui_html)
+        self.assertIn("GradeForge v5.6.0", ui_html)
 
     def test_noisy_bond_ocr_suppressed_during_vlm_structure_fusion(self) -> None:
         self.assertTrue(is_noisy_ocr_on_drawn_structure("O\n11 -Kon\nθ"))
@@ -69,7 +69,7 @@ class TestV451ChemistryGraphicsOcr(unittest.TestCase):
         self.assertIn("METHYL (`-CH3`)", guidance)
         self.assertIn("CH3CH2OCOCH2COOCH2CH3", guidance)
 
-    @unittest.skipUnless(ALEXPR_MS_21.exists() and ALEXPR_QP_21.exists(), "Alexpr 9701_s25_21 test corpus not mounted")
+    @unittest.skipUnless(CHEM_CORPUS_MS_21.exists() and CHEM_CORPUS_QP_21.exists(), "CAIE 9701_s25_21 test corpus not mounted")
     def test_9701_s25_21_q5a_ms_diagram_stem_inheritance_and_full_structure_highlight(self) -> None:
         import pymupdf
 
@@ -78,7 +78,7 @@ class TestV451ChemistryGraphicsOcr(unittest.TestCase):
                 role="mark_scheme",
                 file_name="9701_s25_ms_21.pdf",
                 content_type="application/pdf",
-                data=ALEXPR_MS_21.read_bytes(),
+                data=CHEM_CORPUS_MS_21.read_bytes(),
             )
         )
         # Verify embedded raster diagrams extracted for Q3(a)(i) and Q5(a) while skipping preamble stamp icons
@@ -87,7 +87,7 @@ class TestV451ChemistryGraphicsOcr(unittest.TestCase):
         self.assertEqual(len(ms_doc.referenceGraphics), 2)
 
         # Slice Page 12 (Question 5) for fast deterministic spatial extraction
-        src_pdf = pymupdf.open(str(ALEXPR_QP_21))
+        src_pdf = pymupdf.open(str(CHEM_CORPUS_QP_21))
         sub_pdf = pymupdf.open()
         sub_pdf.insert_pdf(src_pdf, from_page=11, to_page=11)
         qp_up = UploadedDocument(

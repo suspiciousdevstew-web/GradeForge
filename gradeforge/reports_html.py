@@ -14,6 +14,7 @@ from PIL import Image
 
 from .precision import extract_row_scanned_answer
 from .reports_common import (
+    _clean_quote_snippet,
     _clean_xml,
     _compute_diagnostic_metrics,
     _effective_review_state,
@@ -30,12 +31,12 @@ from .reports_common import (
     _report_language,
     _resolve_confidence_canton,
     _resolve_script_page_image,
+    _resolve_total_awarded,
     _row_student_comment,
     _row_verification_badges,
     _sanitize_narrative_for_export,
     _status_color_for_row,
     _truncate_clean,
-    _unicode_bar,
 )
 from .utils import grade_band_for_percentage
 
@@ -65,14 +66,14 @@ def _build_right_explanation_card_html(
 
     is_snug = compact_for_pdf and density == "snug"
     is_dense = compact_for_pdf and density == "dense"
-    hdr_font = "7.8pt" if is_dense else ("8.2pt" if is_snug else "8.6pt")
-    hdr_pad = "2.0pt 5pt" if is_dense else ("2.4pt 5.5pt" if is_snug else "3.2pt 6pt")
-    body_pad = "2.2pt 5pt" if is_dense else ("2.8pt 5.5pt" if is_snug else "3.8pt 6pt")
-    row_pad = "1.1pt 3.5pt" if is_dense else ("1.4pt 4pt" if is_snug else "2pt 4.5pt")
-    row_gap = "1.1pt" if is_dense else ("1.4pt" if is_snug else "2pt")
-    row_font = "7.0pt" if is_dense else ("7.35pt" if is_snug else "7.7pt")
+    hdr_font = "7.9pt" if is_dense else ("8.3pt" if is_snug else "8.8pt")
+    hdr_pad = "2.2pt 5.5pt" if is_dense else ("2.8pt 6pt" if is_snug else "3.6pt 7pt")
+    body_pad = "2.4pt 5.5pt" if is_dense else ("3.2pt 6pt" if is_snug else "4.4pt 7pt")
+    row_pad = "1.2pt 4pt" if is_dense else ("1.6pt 4.5pt" if is_snug else "2.2pt 5pt")
+    row_gap = "1.2pt" if is_dense else ("1.6pt" if is_snug else "2.2pt")
+    row_font = "7.0pt" if is_dense else ("7.4pt" if is_snug else "7.8pt")
     sub_font = "6.7pt" if is_dense else ("7.0pt" if is_snug else "7.2pt")
-    prose_font = "7.2pt" if is_dense else ("7.5pt" if is_snug else "7.8pt")
+    prose_font = "7.2pt" if is_dense else ("7.55pt" if is_snug else "7.9pt")
 
     req_limit = 115 if is_dense else (140 if is_snug else 170)
     quote_limit = 72 if is_dense else (90 if is_snug else 120)
@@ -89,35 +90,42 @@ def _build_right_explanation_card_html(
         st = str(pt.get("status") or "")
         is_ok = st in {"awarded", "ecf_awarded"}
         is_part = st == "partial"
-        sym = "✓" if is_ok else ("~" if is_part else "✗")
-        p_col = "#059669" if is_ok else ("#d97706" if is_part else "#dc2626")
-        p_bg = "#ecfdf5" if is_ok else ("#fffbeb" if is_part else "#fef2f2")
-        p_row_bg = "#f8fafc" if not is_ok and not is_part else ("#f0fdf4" if is_ok else "#fffbeb")
+        sym = "✓" if is_ok else ("~" if is_part else "×")
+        p_col = "#007AFF" if is_ok else ("#C97A10" if is_part else "#B83B3B")
+        p_pill_txt = "#0055B3" if is_ok else ("#7A4F08" if is_part else "#8E2B2B")
+        p_bg = "#EBF3FF" if is_ok else ("#F5F3EE" if is_part else "#F7F1F1")
+        p_row_bg = "#F4F8FF" if is_ok else ("#FAF8F4" if is_part else "#F7F7F9")
+        p_border_l = "#007AFF" if is_ok else ("#C97A10" if is_part else "#C7C7CC")
         code_raw = str(pt.get("markCode") or pt.get("pointId") or "P").strip()
         code_pills.append(
-            f"<span style='background-color:{p_bg};color:{p_col};border:0.5pt solid {p_col};"
-            f"padding:0.8pt 3.8pt;font-size:7.2pt;font-weight:bold;margin-right:2.5pt;'>"
+            f"<span style='background-color:{p_bg};color:{p_pill_txt};"
+            f"padding:0.9pt 4pt;font-size:6.9pt;font-weight:bold;margin-right:2.5pt;'>"
             f"{sym} {escape(_clean_xml(code_raw))}</span>"
         )
-        code_lbl = f"[{escape(_clean_xml(str(pt.get('markCode'))))}] " if pt.get("markCode") else ""
+        has_mark_code = bool(str(pt.get("markCode") or "").strip())
+        id_head = (
+            f"[{escape(_clean_xml(str(pt.get('markCode')).strip()))}]"
+            if has_mark_code
+            else escape(_clean_xml(str(pt.get("pointId") or "P")))
+        )
         req_lbl = escape(_truncate_clean(_clean_xml(str(pt.get("requirement", ""))), req_limit))
-        quote_raw = _clean_xml(str(pt.get("verbatimQuote") or ""))
+        quote_raw = _clean_quote_snippet(pt.get("verbatimQuote") or "")
         quote_sub = ""
         if quote_raw and (is_ok or is_part or not compact_for_pdf):
             q_disp = _truncate_clean(quote_raw, quote_limit)
             hl_tag = (
-                f" · <u>{'原卷已高亮' if language == 'zh' else 'Highlighted on script'}</u>"
+                f" · <span style='color:#007AFF;'>{'原卷已标注' if language == 'zh' else 'Highlighted'}</span>"
                 if (is_ok or is_part) and (pt.get("highlightBoxes") or has_highlight_boxes)
                 else ""
             )
             quote_sub = (
-                f"<div style='color:#475569;font-size:{sub_font};margin-top:0.8pt;'>"
+                f"<div style='color:#6E6E73;font-size:{sub_font};margin-top:0.9pt;'>"
                 f"“{escape(q_disp)}”{hl_tag}</div>"
             )
         elif quote_raw and not is_ok:
             q_disp = _truncate_clean(quote_raw, quote_limit)
             quote_sub = (
-                f"<div style='color:#7f1d1d;font-size:{sub_font};margin-top:0.8pt;'>"
+                f"<div style='color:#6E6E73;font-size:{sub_font};margin-top:0.9pt;'>"
                 f"“{escape(q_disp)}”</div>"
             )
         rat_raw = _clean_xml(str(pt.get("rationale") or ""))
@@ -127,14 +135,14 @@ def _build_right_explanation_card_html(
             if show_rat:
                 r_lim = rat_limit_unmet if not is_ok else rat_limit_ok
                 rat_disp = _truncate_clean(rat_raw, r_lim)
-                rat_col = "#7f1d1d" if (not is_ok and not is_part) else "#334155"
-                rat_sub = f"<div style='color:{rat_col};font-size:{sub_font};margin-top:0.8pt;'>{escape(rat_disp)}</div>"
+                rat_col = "#5A3A3A" if (not is_ok and not is_part) else "#48484A"
+                rat_sub = f"<div style='color:{rat_col};font-size:{sub_font};margin-top:0.9pt;'>{escape(rat_disp)}</div>"
         ledger_cards_html.append(
-            f"<div style='background-color:{p_row_bg};border-left:2pt solid {p_col};"
-            f"padding:{row_pad};margin-bottom:{row_gap};font-size:{row_font};color:#0f172a;'>"
-            f"<span style='color:{p_col};font-weight:bold;'>{sym} {escape(_clean_xml(str(pt.get('pointId', 'P'))))} "
-            f"({_num(pt.get('awardedMarks'))}/{_num(pt.get('maxMarks'))}):</span> "
-            f"<b>{code_lbl}</b>{req_lbl}{quote_sub}{rat_sub}</div>"
+            f"<div style='background-color:{p_row_bg};border-left:1.8pt solid {p_border_l};"
+            f"padding:{row_pad};margin-bottom:{row_gap};font-size:{row_font};color:#1D1D1F;'>"
+            f"<span style='color:{p_col};font-weight:bold;'>{sym} {id_head} "
+            f"({_num(pt.get('awardedMarks'))}/{_num(pt.get('maxMarks'))})</span> "
+            f"<span style='color:#1D1D1F;'>{req_lbl}</span>{quote_sub}{rat_sub}</div>"
         )
 
     warn_html = ""
@@ -143,9 +151,9 @@ def _build_right_explanation_card_html(
             q_reasons.append(f"{labels['confidence_short']} {q_conf_pct}%")
         r_suf = f": {escape('; '.join(q_reasons[:2]))}" if q_reasons else ""
         warn_html = (
-            f"<div style='background-color:#fef2f2;color:#b91c1c;border:0.5pt solid #fca5a5;"
+            f"<div style='background-color:#FAF6F0;color:#7A4F08;border:0.5pt solid #E5D7C3;"
             f"padding:1.6pt 4.5pt;font-size:{sub_font};font-weight:bold;margin-bottom:2pt;'>"
-            f"⚠ {escape(labels['rev_required_badge'])}{r_suf}</div>"
+            f"· {escape(labels['rev_required_badge'])}{r_suf}</div>"
         )
 
     prose_parts: list[str] = []
@@ -157,10 +165,10 @@ def _build_right_explanation_card_html(
         reasoning_disp = _truncate_clean(reasoning_raw, reason_limit) if compact_for_pdf else reasoning_raw
 
         if reasoning_disp:
-            prose_parts.append(f"<div style='color:#0f172a;margin-top:1.5pt;font-size:{prose_font};'>{escape(reasoning_disp)}</div>")
+            prose_parts.append(f"<div style='color:#1D1D1F;margin-top:1.5pt;font-size:{prose_font};'>{escape(reasoning_disp)}</div>")
         if s_comment_raw and s_comment_raw != reasoning_raw and s_comment_raw.lower() not in reasoning_raw.lower():
             sc_disp = _truncate_clean(s_comment_raw, sc_limit) if compact_for_pdf else s_comment_raw
-            prose_parts.append(f"<div style='color:#334155;margin-top:1.2pt;font-size:{row_font};'>{escape(sc_disp)}</div>")
+            prose_parts.append(f"<div style='color:#48484A;margin-top:1.2pt;font-size:{row_font};'>{escape(sc_disp)}</div>")
 
         miss_raw = [
             _truncate_clean(_clean_xml(str(x)), 95 if compact_for_pdf else 140)
@@ -169,19 +177,19 @@ def _build_right_explanation_card_html(
         ]
         if miss_raw and m_val < max_q:
             miss = "; ".join(escape(x) for x in miss_raw[:2])
-            miss_prefix = "缺失采分点:" if language == "zh" else "Missing for full marks:"
-            prose_parts.append(f"<div style='color:#b45309;margin-top:1.5pt;font-size:{sub_font};'><b>{miss_prefix}</b> {miss}</div>")
+            miss_prefix = "缺失采分点:" if language == "zh" else "Missing:"
+            prose_parts.append(f"<div style='color:#8E2B2B;margin-top:1.6pt;font-size:{sub_font};'><b>{miss_prefix}</b> {miss}</div>")
         if row.get("ecfApplied"):
             ecf_note = escape(_truncate_clean(_clean_xml(str(row.get("ecfNote") or "Error Carried Forward credit applied.")), 160))
-            prose_parts.append(f"<div style='color:#0369a1;margin-top:1.2pt;font-size:{sub_font};'><b>ECF:</b> {ecf_note}</div>")
+            prose_parts.append(f"<div style='color:#0055B3;margin-top:1.2pt;font-size:{sub_font};'><b>ECF:</b> {ecf_note}</div>")
         if row.get("moderatorNote") and not (compact_for_pdf and _is_routine_moderator_confirmation(row.get("moderatorNote"))):
             mod_disp = _truncate_clean(_clean_xml(str(row.get("moderatorNote"))), 160 if compact_for_pdf else 260)
             prose_parts.append(
-                f"<div style='color:#1d4ed8;margin-top:1.2pt;font-size:{sub_font};'><b>Moderator:</b> {escape(mod_disp)}</div>"
+                f"<div style='color:#48484A;margin-top:1.2pt;font-size:{sub_font};'><b>Moderator:</b> {escape(mod_disp)}</div>"
             )
         if row.get("unitAndSigFigCheck") and not _is_benign_unit_check(row.get("unitAndSigFigCheck")):
             prose_parts.append(
-                f"<div style='margin-top:1.2pt;font-size:{sub_font};'><b>Units:</b> {escape(_clean_xml(str(row.get('unitAndSigFigCheck'))))}</div>"
+                f"<div style='color:#48484A;margin-top:1.2pt;font-size:{sub_font};'><b>Units:</b> {escape(_clean_xml(str(row.get('unitAndSigFigCheck'))))}</div>"
             )
 
     scanned_excerpt_html = ""
@@ -192,20 +200,20 @@ def _build_right_explanation_card_html(
             if compact_for_pdf:
                 excerpt = _truncate_clean(excerpt, 115)
             scanned_excerpt_html = (
-                f"<div style='background-color:#f8fafc;border-left:1.5pt solid #94a3b8;padding:1.5pt 4pt;"
-                f"margin-bottom:2pt;font-size:{sub_font};color:#334155;'>"
+                f"<div style='background-color:#F5F5F7;border-left:1.5pt solid #C7C7CC;padding:1.6pt 4.5pt;"
+                f"margin-bottom:2pt;font-size:{sub_font};color:#6E6E73;'>"
                 f"<b>{escape(labels['scanned_col'])}</b> "
-                f"<span style='color:#0f172a;'>{escape(excerpt)}</span></div>"
+                f"<span style='color:#1D1D1F;'>{escape(excerpt)}</span></div>"
             )
         else:
             scanned_excerpt_html = (
-                f"<div style='background-color:#f8fafc;border-left:1.5pt solid #cbd5e1;padding:1.5pt 4pt;"
-                f"margin-bottom:2pt;font-size:{sub_font};color:#64748b;font-style:italic;'>"
+                f"<div style='background-color:#F5F5F7;border-left:1.5pt solid #D2D2D7;padding:1.6pt 4.5pt;"
+                f"margin-bottom:2pt;font-size:{sub_font};color:#8E8E93;font-style:italic;'>"
                 f"<b>{escape(labels['scanned_col'])}</b> {escape(labels['blank_scanned'])}</div>"
             )
 
     flag_hdr = (
-        f" &nbsp;|&nbsp; <span style='color:#b91c1c;'>⚠ {escape(labels['rev_required_badge'])}</span>"
+        f" &nbsp;·&nbsp; <span style='color:#7A4F08;font-weight:bold;'>{escape(labels['rev_required_badge'])}</span>"
         if q_flagged
         else ""
     )
@@ -214,42 +222,48 @@ def _build_right_explanation_card_html(
     if v_badges:
         pills_b = []
         for b in v_badges:
-            b_bg, b_col, b_bdr = (
-                ("#ecfdf5", "#047857", "#6ee7b7") if "SymPy" in b else ("#eef2ff", "#3730a3", "#a5b4fc")
-            )
+            b_bg, b_col = ("#EBF3FF", "#0055B3") if "SymPy" in b else ("#F2F2F7", "#3A3A3C")
             pills_b.append(
-                f"<span style='background-color:{b_bg};color:{b_col};border:0.5pt solid {b_bdr};"
-                f"padding:0.7pt 3.5pt;font-size:6.8pt;font-weight:bold;margin-left:3pt;'>{escape(b)}</span>"
+                f" &nbsp;·&nbsp; <span style='background-color:{b_bg};color:{b_col};"
+                f"padding:0.6pt 3.5pt;font-size:6.5pt;font-weight:bold;'>{escape(b)}</span>"
             )
         v_badges_html = "".join(pills_b)
     show_pills_row = bool(code_pills) and ((not compact_for_pdf) or density == "normal" or not ledger_cards_html)
-    pills_row = f"<div style='margin:1pt 0 2pt 0;'>{' '.join(code_pills)}</div>" if show_pills_row else ""
+    pills_row = f"<div style='margin:1pt 0 2.2pt 0;'>{' '.join(code_pills)}</div>" if show_pills_row else ""
     prose_hdr = (
-        f"<div style='font-size:{sub_font};font-weight:bold;color:#475569;margin-top:1.5pt;'>{escape(labels['explanations_col'])}</div>"
+        f"<div style='font-size:{sub_font};font-weight:bold;color:#6E6E73;margin-top:1.8pt;'>{escape(labels['explanations_col'])}</div>"
         if prose_parts
         else ""
     )
 
-    return f"""
-    <table style="width:100%;border-collapse:collapse;margin:0;border:0.9pt solid {pal['hex_border']};">
-      <tr>
-        <td style="background-color:{pal['hex_bg']};border-bottom:0.6pt solid {pal['hex_border']};border-left:3pt solid {pal['hex_border']};padding:{hdr_pad};font-weight:bold;font-size:{hdr_font};color:{pal['hex_text']};">
-          Q{q_num}{part_sfx} &nbsp;—&nbsp; {escape(labels['score_prefix'])}: {_num(m_val)} / {_num(max_q)}
-          &nbsp;|&nbsp; <span style="font-size:{sub_font};color:#475569;">{escape(labels['confidence_short'])}: {q_conf_pct}%</span>{flag_hdr}{v_badges_html}
-        </td>
-      </tr>
-      <tr>
-        <td style="background-color:#ffffff;border-left:3pt solid {pal['hex_border']};padding:{body_pad};">
-          {warn_html}
-          {scanned_excerpt_html}
-          {pills_row}
-          {''.join(ledger_cards_html)}
-          {prose_hdr}
-          {''.join(prose_parts)}
-        </td>
-      </tr>
-    </table>
-    """
+    score_col = "#0055B3" if st_col == "green" else ("#7A4F08" if st_col == "yellow" else "#8E2B2B")
+    hdr_block = (
+        f"<div style='border-bottom:0.5pt solid #E5E5EA;padding:{hdr_pad};font-size:{hdr_font};color:#1D1D1F;'>"
+        f"<b>Q{q_num}{part_sfx}</b> &nbsp;—&nbsp; "
+        f"<span style='color:{score_col};font-weight:bold;'>{escape(labels['score_prefix'])}: {_num(m_val)} / {_num(max_q)}</span>"
+        f" &nbsp;·&nbsp; <span style='font-size:{sub_font};color:#6E6E73;'>{escape(labels['confidence_short'])} {q_conf_pct}%</span>"
+        f"{flag_hdr}{v_badges_html}</div>"
+    )
+    body_block = (
+        f"<div style='padding:{body_pad};'>"
+        f"{warn_html}"
+        f"{scanned_excerpt_html}"
+        f"{pills_row}"
+        f"{''.join(ledger_cards_html)}"
+        f"{prose_hdr}"
+        f"{''.join(prose_parts)}"
+        f"</div>"
+    )
+    if compact_for_pdf:
+        return f"<div style='margin:0;padding:0;'>{hdr_block}{body_block}</div>"
+
+    return (
+        f"<div style='border:1px solid #E5E5EA;border-left:3.5px solid {pal['hex_border']};"
+        f"border-radius:10px;background-color:#FFFFFF;overflow:hidden;"
+        f"box-shadow:0 1px 3px rgba(0,0,0,0.04);'>"
+        f"<div style='background-color:{pal['hex_card_bg']};'>{hdr_block}</div>"
+        f"{body_block}</div>"
+    )
 
 
 def _build_left_text_highlight_box_html(
@@ -271,26 +285,21 @@ def _build_left_text_highlight_box_html(
         body = f"<span style='font-size:7.9pt;color:#64748b;font-style:italic;'>{escape(labels['blank_scanned'])}</span>"
 
     earned_stamps = [
-        f"<span style='background-color:#059669;color:#ffffff;padding:0.8pt 3.5pt;font-size:7pt;font-weight:bold;'>"
+        f"<span style='background-color:#EBF3FF;color:#0055B3;padding:0.9pt 4pt;font-size:7pt;font-weight:bold;'>"
         f"✓ {escape(_clean_xml(str(pt.get('markCode') or pt.get('pointId'))))}</span>"
         for pt in (row.get("pointLedger") or [])
         if isinstance(pt, dict) and str(pt.get("status") or "") in {"awarded", "ecf_awarded"}
     ]
-    stamps_div = f"<div style='margin-top:3pt;'>{' &nbsp; '.join(earned_stamps)}</div>" if earned_stamps else ""
+    stamps_div = f"<div style='margin-top:3.5pt;'>{' &nbsp; '.join(earned_stamps)}</div>" if earned_stamps else ""
 
-    return f"""
-    <table style="width:100%;border-collapse:collapse;margin:0;border:0.9pt solid {pal['hex_border']};background-color:{pal['hex_bg']};">
-      <tr>
-        <td style="padding:3.5pt 6pt;border-left:3.5pt solid {pal['hex_border']};">
-          <div style="font-size:7.8pt;font-weight:bold;color:{pal['hex_text']};margin-bottom:2pt;">
-            Q{q_num} · {_num(m_val)}/{_num(max_q)} &nbsp;<span style="font-weight:normal;color:#64748b;">({escape(labels['scanned_col'])})</span>
-          </div>
-          {body}
-          {stamps_div}
-        </td>
-      </tr>
-    </table>
-    """
+    return (
+        f"<div style='border:0.7pt solid #E5E5EA;border-left:2.6pt solid {pal['hex_border']};"
+        f"border-radius:8px;background-color:{pal['hex_card_bg']};padding:4pt 6.5pt;'>"
+        f"<div style='font-size:7.9pt;font-weight:bold;color:#1D1D1F;margin-bottom:2pt;'>"
+        f"Q{q_num} · <span style='color:{pal['hex_text']};'>{_num(m_val)}/{_num(max_q)}</span> "
+        f"&nbsp;<span style='font-weight:normal;color:#6E6E73;'>({escape(labels['scanned_col'])})</span></div>"
+        f"{body}{stamps_div}</div>"
+    )
 
 
 def _build_end_summary_blocks(
@@ -301,10 +310,11 @@ def _build_end_summary_blocks(
     language: str,
     labels: dict[str, str],
     chart_chunk_size: int = 10,
+    vector_bars: bool = False,
 ) -> list[str]:
-    """Build discrete, self-contained HTML blocks for the End-of-Report Synthesis."""
+    """Build discrete, self-contained Apple HIG HTML blocks for the End-of-Report Synthesis."""
     breakdown = list(result.get("breakdown") or [])
-    total_f = _float_val(result.get("totalAwarded"))
+    total_f = _resolve_total_awarded(result, breakdown)
     max_f = max(0.0, _float_val(result.get("maxMarks")))
     pct = (total_f / max_f * 100.0) if max_f > 0 else 0.0
     band = grade_band_for_percentage(pct)
@@ -320,10 +330,17 @@ def _build_end_summary_blocks(
     conf_val = float(conf_info["overallConfidence"])
     conf_pct = round(conf_val * 100)
     conf_level = str(conf_info.get("confidenceLevel") or ("high" if conf_val >= 0.85 else ("moderate" if conf_val >= 0.72 else "low")))
-    conf_bar = _unicode_bar(conf_val, width=14)
     needs_rev = bool(conf_info["definitelyNeedsHumanRevision"])
     rev_warns: list[str] = [_clean_xml(w) for w in conf_info["humanRevisionWarnings"]]
-    conf_color = "#059669" if conf_val >= 0.85 and not needs_rev else ("#d97706" if conf_val >= 0.70 else "#dc2626")
+    conf_bar_col = "#007AFF" if conf_val >= 0.85 and not needs_rev else ("#C97A10" if conf_val >= 0.70 else "#B83B3B")
+
+    def _html_bar(ratio: float, color: str, width_px: int = 72) -> str:
+        w_fill = max(0, min(100, round(max(0.0, min(1.0, ratio)) * 100)))
+        return (
+            f"<span style='display:inline-block;width:{width_px}px;height:6px;background-color:#E5E5EA;"
+            f"border-radius:999px;vertical-align:middle;overflow:hidden;margin-right:5px;'>"
+            f"<span style='display:block;width:{w_fill}%;height:6px;background-color:{color};border-radius:999px;'></span></span>"
+        )
 
     blocks: list[str] = []
 
@@ -354,13 +371,13 @@ def _build_end_summary_blocks(
             tp_pal = _palette_for_status(tp_col)
             pills.append(
                 f"<span style='background-color:{tp_pal['hex_bg']};color:{tp_pal['hex_text']};"
-                f"border:0.5pt solid {tp_pal['hex_border']};padding:1.5pt 5pt;margin-right:4pt;font-size:8pt;font-weight:bold;'>"
+                f"padding:1.5pt 5pt;margin-right:4pt;font-size:7.8pt;font-weight:bold;'>"
                 f"{escape(tp['question'])}: {_num(tp['earned'])}/{_num(tp['max'])} ({round(tp_ratio * 100)}%)</span>"
             )
         topic_hdr = "大题/模块得分汇总:" if language == "zh" else "Main-Question Mastery:"
         topic_pills_html = (
-            f"<div class='box' style='padding:4.5pt 7pt;margin-bottom:5pt;'>"
-            f"<b style='font-size:8.2pt;color:#334155;'>{topic_hdr}</b> &nbsp; {''.join(pills)}</div>"
+            f"<div class='box' style='padding:4.5pt 7pt;margin-bottom:4pt;'>"
+            f"<b style='font-size:8pt;color:#6E6E73;'>{topic_hdr}</b> &nbsp; {' &nbsp; '.join(pills)}</div>"
         )
 
     blocks.append(
@@ -401,16 +418,19 @@ def _build_end_summary_blocks(
         pal = _palette_for_status(st_col)
         s_comment_raw = _clean_xml(str(row.get("studentComment") or _row_student_comment(row, language)))
         s_comment = escape(s_comment_raw[:135] + ("…" if len(s_comment_raw) > 137 else ""))
-        bar_glyphs = _unicode_bar(ratio, width=10)
-        conf_cell_col = "#b91c1c" if is_flg else ("#059669" if q_conf_pct >= 85 else "#475569")
-        conf_badge = f"{'⚠ ' if is_flg else ''}{q_conf_pct}%"
+        conf_cell_col = "#7A4F08" if is_flg else ("#0055B3" if q_conf_pct >= 85 else "#6E6E73")
+        conf_badge = f"{'· ' if is_flg else ''}{q_conf_pct}%"
+        if vector_bars:
+            perf_cell = f"<span style='color:{pal['hex_text']};font-weight:bold;'>{pct_q}%</span>"
+        else:
+            perf_cell = f"{_html_bar(ratio, pal['hex_border'], width_px=64)}<b>{pct_q}%</b>"
         bar_rows_html.append(
             f"<tr>"
-            f"<td style='width:10%;font-weight:bold;'>Q{q_num}</td>"
+            f"<td style='width:10%;font-weight:bold;color:#1D1D1F;'>Q{q_num}</td>"
             f"<td style='width:13%;font-weight:bold;background-color:{pal['hex_bg']};color:{pal['hex_text']};'>{_num(m_val)} / {_num(max_q)}</td>"
-            f"<td style='width:22%;font-size:8.1pt;'><span style='color:{pal['hex_border']};font-family:monospace;'>{bar_glyphs}</span> <b>{pct_q}%</b></td>"
+            f"<td style='width:22%;font-size:8.1pt;'>{perf_cell}</td>"
             f"<td style='width:10%;font-size:8pt;font-weight:bold;color:{conf_cell_col};'>{conf_badge}</td>"
-            f"<td style='width:45%;font-size:8.2pt;color:#1e293b;'>{s_comment}</td>"
+            f"<td style='width:45%;font-size:8.1pt;color:#3A3A3C;'>{s_comment}</td>"
             f"</tr>"
         )
 
@@ -447,9 +467,9 @@ def _build_end_summary_blocks(
             rec_lbl = f" ({r_idx + 1}/{total_rec_chunks})" if total_rec_chunks > 1 else ""
             target_rows = "".join(
                 f"<tr>"
-                f"<td style='width:13%;font-weight:bold;color:#991b1b;'>Q{escape(_clean_xml(t['questionNumber']))}</td>"
-                f"<td style='width:17%;font-weight:bold;background-color:#fef2f2;color:#b91c1c;'>-{_num(t['lost'])} ({_num(t['marks'])}/{_num(t['maxMarks'])})</td>"
-                f"<td style='width:70%;font-size:8.3pt;color:#1e293b;'>{escape(_truncate_clean(_clean_xml(t['detail']), 240))}</td>"
+                f"<td style='width:13%;font-weight:bold;color:#1D1D1F;'>Q{escape(_clean_xml(t['questionNumber']))}</td>"
+                f"<td style='width:17%;font-weight:bold;background-color:#F7F1F1;color:#8E2B2B;'>-{_num(t['lost'])} ({_num(t['marks'])}/{_num(t['maxMarks'])})</td>"
+                f"<td style='width:70%;font-size:8.2pt;color:#3A3A3C;'>{escape(_truncate_clean(_clean_xml(t['detail']), 240))}</td>"
                 f"</tr>"
                 for t in rec_chunk
             )
@@ -471,7 +491,7 @@ def _build_end_summary_blocks(
     else:
         blocks.append(
             f"<h2>{escape(labels['recovery_heading'])}</h2>"
-            f"<div class='box' style='background-color:#ecfdf5;border-color:#16a34a;color:#065f46;font-weight:bold;'>"
+            f"<div class='box' style='background-color:#EBF3FF;color:#0055B3;font-weight:bold;'>"
             f"✓ {escape(labels['full_marks_congrats'])}</div>"
         )
 
@@ -480,7 +500,7 @@ def _build_end_summary_blocks(
     blocks.append(
         f"""
         <h2>{escape(labels['feedback'])} &amp; {escape(labels['student_section'])}</h2>
-        <div class="box" style="border-left:3pt solid #1e3a8a;">
+        <div class="box" style="border-left:2.4pt solid #007AFF;">
           <div style="margin-bottom:5pt;"><b>{escape(labels['feedback'])}:</b><br/>{feedback_html}</div>
           <div><b>{escape(labels['student_section'])}:</b><br/>{student_html}</div>
         </div>
@@ -534,63 +554,64 @@ def _build_end_summary_blocks(
         w_items = "".join(f"<li>{escape(w[:220])}</li>" for w in display_warnings[:10])
         blocks.append(f"<h2>{escape(labels['warnings'])}</h2><ul>{w_items}</ul>")
 
-    tier_lbl = (
-        ("高置信度" if conf_level == "high" else ("中等置信度" if conf_level == "moderate" else "低置信度"))
-        if language == "zh"
-        else (
-            "High Confidence"
-            if conf_level == "high"
-            else ("Moderate Confidence" if conf_level == "moderate" else "Low Confidence")
-        )
-    )
+    if language == "zh":
+        if conf_pct >= 85 and needs_rev:
+            tier_lbl = "高置信度 · 请查阅下方提示"
+        elif conf_level == "high":
+            tier_lbl = "高置信度"
+        elif conf_level == "moderate":
+            tier_lbl = "中等置信度"
+        else:
+            tier_lbl = "低置信度"
+    else:
+        if conf_pct >= 85 and needs_rev:
+            tier_lbl = "High Confidence · Review Notes Below"
+        elif conf_level == "high":
+            tier_lbl = "High Confidence"
+        elif conf_level == "moderate":
+            tier_lbl = "Moderate Confidence"
+        else:
+            tier_lbl = "Low Confidence"
+
     telemetry_line = (
-        f"<div style='font-size:8.3pt;color:#334155;margin-top:4pt;'>"
-        f"<b>{escape(labels['verified_items'])}:</b> {high_conf_q_count + mod_conf_q_count} / {max(1, len(breakdown))} &nbsp;|&nbsp; "
-        f"<b>{escape(labels['flagged_items'])}:</b> {flagged_q_count} &nbsp;|&nbsp; "
-        f"<b>{escape(labels['quote_grounding'])}:</b> {diag['quoteRate']}% &nbsp;|&nbsp; "
+        f"<div style='font-size:8.2pt;color:#6E6E73;margin-top:4pt;'>"
+        f"<b>{escape(labels['verified_items'])}:</b> {high_conf_q_count + mod_conf_q_count} / {max(1, len(breakdown))} &nbsp;·&nbsp; "
+        f"<b>{escape(labels['flagged_items'])}:</b> {flagged_q_count} &nbsp;·&nbsp; "
+        f"<b>{escape(labels['quote_grounding'])}:</b> {diag['quoteRate']}% &nbsp;·&nbsp; "
         f"<b>{escape(labels['engine'])}:</b> {escape(engine)}</div>"
     )
+    conf_meter_inline = "" if vector_bars else f" {_html_bar(conf_val, conf_bar_col, width_px=92)}"
     if needs_rev:
         warn_items_html = "".join(
             f"<li style='margin-bottom:2pt;'>{escape(w[:200])}</li>" for w in rev_warns[:10]
         )
         canton_html = f"""
-        <table>
-          <tr>
-            <td style="background-color:#fef2f2;border:1.2pt solid #dc2626;border-left:4pt solid #dc2626;padding:8pt 10pt;">
-              <div style="color:#991b1b;font-weight:bold;font-size:10.6pt;margin-bottom:3pt;">
-                ⚠ {escape(labels['rev_required_banner'])} — {escape(labels['confidence_label'])}:
-                <span style="font-family:monospace;color:{conf_color};">{conf_bar}</span> {conf_pct}% ({escape(tier_lbl)})
-              </div>
-              <ul style="margin:4pt 0 4pt 15pt;padding:0;color:#7f1d1d;font-size:8.6pt;">
-                {warn_items_html}
-              </ul>
-              {telemetry_line}
-            </td>
-          </tr>
-        </table>
+        <div style="background-color:#FAF6F0;border:0.6pt solid #D9C7B2;border-left:2.8pt solid #C97A10;padding:8pt 10pt;margin-bottom:6pt;border-radius:8px;">
+          <div style="color:#7A4F08;font-weight:bold;font-size:10pt;margin-bottom:3pt;">
+            {escape(labels['rev_required_banner'])} — {escape(labels['confidence_label'])}:{conf_meter_inline} {conf_pct}% ({escape(tier_lbl)})
+          </div>
+          <ul style="margin:4pt 0 4pt 15pt;padding:0;color:#48484A;font-size:8.4pt;">
+            {warn_items_html}
+          </ul>
+          {telemetry_line}
+        </div>
         """
     else:
         canton_html = f"""
-        <table>
-          <tr>
-            <td style="background-color:#ecfdf5;border:1pt solid #16a34a;border-left:4pt solid #16a34a;padding:8pt 10pt;">
-              <div style="color:#065f46;font-weight:bold;font-size:10.6pt;">
-                ✓ {escape(labels['rev_verified_banner'])} — {escape(labels['confidence_label'])}:
-                <span style="font-family:monospace;color:#059669;">{conf_bar}</span> {conf_pct}% ({escape(tier_lbl)})
-              </div>
-              {telemetry_line}
-            </td>
-          </tr>
-        </table>
+        <div style="background-color:#F4F8FF;border:0.6pt solid #C9DDF8;border-left:2.8pt solid #007AFF;padding:8pt 10pt;margin-bottom:6pt;border-radius:8px;">
+          <div style="color:#0055B3;font-weight:bold;font-size:10pt;">
+            ✓ {escape(labels['rev_verified_banner'])} — {escape(labels['confidence_label'])}:{conf_meter_inline} {conf_pct}% ({escape(tier_lbl)})
+          </div>
+          {telemetry_line}
+        </div>
         """
 
     signoff_html = f"""
     <table>
       <tr>
-        <td style="background-color:#f8fafc;width:36%;"><b>{escape(labels['signoff_reviewer'])}:</b> ______________________</td>
-        <td style="background-color:#f8fafc;width:34%;"><b>{escape(labels['signoff_score'])}:</b> ______ / {_num(max_f)}</td>
-        <td style="background-color:#f8fafc;width:30%;"><b>{escape(labels['signoff_date'])}:</b> ______________</td>
+        <td style="background-color:#F8F8FA;width:36%;"><b>{escape(labels['signoff_reviewer'])}:</b> ______________________</td>
+        <td style="background-color:#F8F8FA;width:34%;"><b>{escape(labels['signoff_score'])}:</b> ______ / {_num(max_f)}</td>
+        <td style="background-color:#F8F8FA;width:30%;"><b>{escape(labels['signoff_date'])}:</b> ______________</td>
       </tr>
     </table>
     """
@@ -617,7 +638,7 @@ def build_report_html(
         result = result.model_dump()
     breakdown: list[dict[str, Any]] = list(result.get("breakdown") or [])
     script_pages: list[dict[str, Any]] = list(result.get("scriptPages") or [])
-    total_f = _float_val(result.get("totalAwarded"))
+    total_f = _resolve_total_awarded(result, breakdown)
     max_f = max(0.0, _float_val(result.get("maxMarks")))
     pct = (total_f / max_f * 100.0) if max_f > 0 else 0.0
     band = grade_band_for_percentage(pct)
@@ -678,8 +699,8 @@ def build_report_html(
             spread_rows_html.append(
                 f"""
                 <tr style="page-break-inside:avoid;">
-                  <td style="width:48%;background-color:#f8fafc;">{left_cell}</td>
-                  <td style="width:52%;">{cards_html}</td>
+                  <td style="width:48%;background-color:#FFFFFF;border-radius:10px;">{left_cell}</td>
+                  <td style="width:52%;background-color:transparent;border:none;padding:0 0 0 12px;">{cards_html}</td>
                 </tr>
                 """
             )
@@ -695,8 +716,8 @@ def build_report_html(
             spread_rows_html.append(
                 f"""
                 <tr style="page-break-inside:avoid;">
-                  <td style="width:45%;background-color:#f8fafc;">{left_box}</td>
-                  <td style="width:55%;">{right_card}</td>
+                  <td style="width:45%;background-color:#FFFFFF;">{left_box}</td>
+                  <td style="width:55%;background-color:transparent;border:none;padding:0 0 0 12px;">{right_card}</td>
                 </tr>
                 """
             )
@@ -709,6 +730,7 @@ def build_report_html(
             language=language,
             labels=labels,
             chart_chunk_size=40,
+            vector_bars=False,
         )
     )
 
@@ -719,29 +741,30 @@ def build_report_html(
 <title>{escape(labels['title'])} — {escape(_clean_xml(paper_title))}</title>
 <style>
   @page {{ size: A4 landscape; margin: 11mm; }}
-  body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 9.4pt; color: #0f172a; line-height: 1.42; max-width: 1260px; margin: 0 auto; padding: 12pt; }}
-  h1 {{ font-size: 15.5pt; color: #0f172a; margin: 10pt 0 6pt 0; }}
-  h2 {{ font-size: 11.8pt; color: #1e3a8a; margin: 14pt 0 6pt 0; border-bottom: 1pt solid #cbd5e1; padding-bottom: 3pt; }}
-  table {{ width: 100%; border-collapse: collapse; margin-bottom: 10pt; }}
-  th, td {{ border: 0.6pt solid #cbd5e1; padding: 6pt 7pt; vertical-align: top; text-align: left; }}
-  th {{ background-color: #f1f5f9; font-size: 9pt; color: #334155; }}
-  .top-banner {{ background-color: #0f172a; color: #ffffff; padding: 8pt 12pt; margin-bottom: 10pt; border-radius: 5px; display: flex; justify-content: space-between; align-items: center; }}
-  .box {{ background-color: #f8fafc; border: 0.6pt solid #cbd5e1; padding: 8pt 10pt; margin-bottom: 10pt; border-radius: 4px; }}
-  .end-section {{ page-break-before: always; margin-top: 18pt; border-top: 2pt solid #0f172a; padding-top: 10pt; }}
+  body {{ font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", sans-serif; font-size: 9.4pt; color: #1D1D1F; background-color: #F5F5F7; line-height: 1.44; max-width: 1260px; margin: 0 auto; padding: 14pt; }}
+  h1 {{ font-size: 15pt; font-weight: 600; color: #1D1D1F; margin: 10pt 0 7pt 0; letter-spacing: -0.015em; }}
+  h2 {{ font-size: 11.2pt; font-weight: 600; color: #1D1D1F; margin: 14pt 0 6pt 0; border-bottom: 0.75pt solid #E5E5EA; padding-bottom: 3pt; }}
+  table {{ width: 100%; border-collapse: separate; border-spacing: 0 8px; margin-bottom: 10pt; }}
+  th, td {{ border: 0.6pt solid #E5E5EA; padding: 7pt 8.5pt; vertical-align: top; text-align: left; background-color: #FFFFFF; }}
+  th {{ background-color: #F2F2F7; font-size: 8.6pt; font-weight: 600; color: #6E6E73; border-bottom: 1px solid #E5E5EA; }}
+  .top-banner {{ background-color: #FFFFFF; color: #1D1D1F; border: 1px solid #E5E5EA; padding: 10pt 14pt; margin-bottom: 12pt; border-radius: 12px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 4px rgba(0,0,0,0.04); }}
+  .score-pill {{ background-color: #F2F2F7; color: #1D1D1F; padding: 4pt 10pt; border-radius: 999px; font-weight: 600; font-size: 9.2pt; }}
+  .box {{ background-color: #FFFFFF; border: 1px solid #E5E5EA; padding: 9pt 12pt; margin-bottom: 10pt; border-radius: 10px; box-shadow: 0 1px 2px rgba(0,0,0,0.03); }}
+  .end-section {{ page-break-before: always; margin-top: 18pt; border-top: 1px solid #D2D2D7; padding-top: 12pt; }}
 </style>
 </head>
 <body>
   <div class="top-banner">
-    <div><b>{escape(labels['title'])}</b> &nbsp;·&nbsp; {escape(_clean_xml(paper_title))} ({escape(_clean_xml(student_name))})</div>
-    <div><b>{escape(labels['score'])}: {_num(total_f)} / {_num(max_f)} ({pct:.1f}% · {escape(band)})</b> &nbsp;|&nbsp; {escape(labels['confidence_short'])}: {conf_pct}%</div>
+    <div><b style="font-size:11pt;">{escape(labels['title'])}</b> &nbsp;·&nbsp; <span style="color:#6E6E73;">{escape(_clean_xml(paper_title))} ({escape(_clean_xml(student_name))})</span></div>
+    <div style="display:flex;align-items:center;gap:10px;"><span class="score-pill">{escape(labels['score'])}: {_num(total_f)} / {_num(max_f)} ({pct:.1f}% · {escape(band)})</span><span style="color:#6E6E73;font-size:8.8pt;">{escape(labels['confidence_short'])}: {conf_pct}%</span></div>
   </div>
 
   <h2>{escape(labels['breakdown'])}</h2>
   <table>
     <thead>
       <tr>
-        <th style="width:48%;">{escape(labels['scanned_col'])}</th>
-        <th style="width:52%;">{escape(labels['explanations_col'])}</th>
+        <th style="width:48%;border-radius:8px 0 0 8px;">{escape(labels['scanned_col'])}</th>
+        <th style="width:52%;border-radius:0 8px 8px 0;">{escape(labels['explanations_col'])}</th>
       </tr>
     </thead>
     <tbody>

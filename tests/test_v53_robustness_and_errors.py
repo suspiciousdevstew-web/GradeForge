@@ -42,7 +42,7 @@ class _FakeResponse:
 
 class V53RobustnessAndErrorsTests(unittest.TestCase):
     def test_version_bumped_to_530(self) -> None:
-        self.assertEqual(gradeforge.__version__, "5.5.9")
+        self.assertEqual(gradeforge.__version__, "5.6.0")
 
     def test_redact_secrets_masks_tokens_and_preserves_plain_text(self) -> None:
         sk_msg = "key sk-abcdefghijklmnopqrstuv"
@@ -450,6 +450,16 @@ class V559MojibakeAndOcrTests(unittest.TestCase):
             parse_json_fn=json.loads,
         )
         self.assertNotIn("6(B)", tel.get("explicitlyBlankQuestions") or [])
+
+    def test_sympy_trig_high_multiple_angle_does_not_hang(self) -> None:
+        import time
+        from gradeforge.symbolic_verifier import verify_mathematical_equivalence
+
+        t0 = time.perf_counter()
+        res = verify_mathematical_equivalence("12 - sqrt(109)*cos(30*t + 16.70)", "10*cos(theta) - 3*sin(theta)")
+        elapsed = time.perf_counter() - t0
+        self.assertIs(res.equivalent, False)
+        self.assertLess(elapsed, 0.5)
 
 
 if __name__ == "__main__":

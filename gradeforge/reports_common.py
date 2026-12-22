@@ -98,6 +98,18 @@ _LATEX_SYMBOL_MAP: tuple[tuple[str, str], ...] = (
     (r"\pi", "π"),
     (r"\sigma", "σ"),
     (r"\omega", "ω"),
+    (r"\varphi", "φ"),
+    (r"\phi", "φ"),
+    (r"\notin", "∉"),
+    (r"\in", "∈"),
+    (r"\angle", "∠"),
+    (r"\perp", "⊥"),
+    (r"\parallel", "∥"),
+    (r"\cup", "∪"),
+    (r"\cap", "∩"),
+    (r"\emptyset", "∅"),
+    (r"\ldots", "…"),
+    (r"\cdots", "…"),
 )
 _LATEX_SYMBOL_DICT: dict[str, str] = dict(_LATEX_SYMBOL_MAP)
 _LATEX_SYMBOL_ALT_RE = re.compile(
@@ -106,11 +118,21 @@ _LATEX_SYMBOL_ALT_RE = re.compile(
 
 _LATEX_ALIGN_ENV_RE = re.compile(r"\\(?:begin|end)\{(?:aligned|align\*?|array|matrix|pmatrix|bmatrix|cases)\}")
 _LATEX_LEFT_RIGHT_RE = re.compile(r"\\(?:left|right)\b")
+_LATEX_INLINE_DELIM_RE = re.compile(r"\\[\(\)\[\]]")
 _LATEX_SPACE_CMD_RE = re.compile(r"\\(?:quad|qquad|,|;|!)")
 _LATEX_TEXT_CMD_RE = re.compile(r"\\(?:text|mathrm|mathbf|mathit)\{([^{}]*)\}")
 _LATEX_SQRT_RE = re.compile(r"\\sqrt\s*\{([^{}]+)\}")
-_LATEX_FRAC_RE = re.compile(r"\\frac\s*\{([^{}]+)\}\s*\{([^{}]+)\}")
+_LATEX_SQRT_SHORT_RE = re.compile(r"\\sqrt\s*([A-Za-z0-9])(?![A-Za-z0-9{])")
+_LATEX_FRAC_RE = re.compile(r"\\[dt]?frac\s*\{([^{}]+)\}\s*\{([^{}]+)\}")
+_LATEX_FRAC_SHORT_RE = re.compile(r"\\[dt]?frac\s*([A-Za-z0-9])\s*([A-Za-z0-9])(?![A-Za-z0-9{])")
 _SIMPLE_FRAC_OPERAND_RE = re.compile(r"[A-Za-z0-9α-ωπθ√]+")
+_LATEX_MATHBB_RE = re.compile(r"\\mathbb\{([RNZQC])\}")
+_LATEX_FUNC_BS_RE = re.compile(
+    r"\\(arcsin|arccos|arctan|sinh|cosh|tanh|cosec|sin|cos|tan|sec|csc|cot|ln|log|exp|lim|max|min)(?![A-Za-z])"
+)
+_LATEX_DEG_RE = re.compile(r"\^\{\s*\\circ\s*\}|\^\\circ|\\circ(?![A-Za-z])")
+_LATEX_INV_RE = re.compile(r"\^\{\s*-1\s*\}")
+_MATHBB_MAP = {"R": "ℝ", "N": "ℕ", "Z": "ℤ", "Q": "ℚ", "C": "ℂ"}
 _LATEX_SUM_BOUNDS_RE = re.compile(r"\\sum_\{([^{}]+)\}\^\{([^{}]+)\}")
 _LATEX_INT_BOUNDS_RE = re.compile(r"\\int_\{([^{}]+)\}\^\{([^{}]+)\}")
 _DISPLAY_DOLLAR_RE = re.compile(r"\$\$([\s\S]+?)\$\$")
@@ -143,6 +165,31 @@ def _float_val(value: Any, default: float = 0.0) -> float:
         return float(value)
     except (TypeError, ValueError):
         return default
+
+
+def _resolve_total_awarded(result: dict[str, Any], breakdown: Optional[list[dict[str, Any]]] = None) -> float:
+    """Resolve awarded total from modern `totalAwarded`, history `awardedMarks`, or sum of breakdown rows."""
+    for key in ("totalAwarded", "awardedMarks"):
+        raw = result.get(key)
+        if raw is not None and str(raw).strip() != "":
+            try:
+                return float(raw)
+            except (TypeError, ValueError):
+                continue
+    rows = breakdown if breakdown is not None else list(result.get("breakdown") or [])
+    return sum(_float_val(r.get("marks")) for r in rows if isinstance(r, dict))
+
+
+def _clean_quote_snippet(value: Any) -> str:
+    """Strip redundant outer ASCII/curly quotation marks from extracted verbatim quotes."""
+    txt = _clean_xml(str(value or "")).strip()
+    while len(txt) >= 2 and (
+        (txt[0] == '"' and txt[-1] == '"')
+        or (txt[0] == "“" and txt[-1] == "”")
+        or (txt[0] == "'" and txt[-1] == "'")
+    ):
+        txt = txt[1:-1].strip()
+    return txt.strip('“”"')
 
 
 def _num(value: Any) -> str:
@@ -207,17 +254,24 @@ def _prettify_math_text(value: Any) -> str:
         text = _REVOKED_BRACKET_RE.sub(r"\1", text)
         text = _REVOKED_OPEN_RE.sub("", text)
 
-    if "\\" in text or "&=" in text:
+    if "\\" in text or "&=" in text or "^{-1}" in text:
+        text = _LATEX_INLINE_DELIM_RE.sub("", text)
         text = _LATEX_ALIGN_ENV_RE.sub("", text)
         text = _LATEX_LEFT_RIGHT_RE.sub("", text)
         text = _LATEX_SPACE_CMD_RE.sub(" ", text)
         text = _LATEX_TEXT_CMD_RE.sub(r"\1", text)
+        text = _LATEX_MATHBB_RE.sub(lambda m: _MATHBB_MAP.get(m.group(1), m.group(1)), text)
+        text = _LATEX_DEG_RE.sub("°", text)
+        text = _LATEX_INV_RE.sub("⁻¹", text)
         text = text.replace("&=", "=").replace("\\\\", "\n")
         text = _LATEX_SQRT_RE.sub(_repl_sqrt, text)
+        text = _LATEX_SQRT_SHORT_RE.sub(r"√\1", text)
         for _ in range(2):
-            if "\\frac" not in text:
+            if "frac" not in text:
                 break
             text = _LATEX_FRAC_RE.sub(_repl_frac, text)
+            text = _LATEX_FRAC_SHORT_RE.sub(r"\1/\2", text)
+        text = _LATEX_FUNC_BS_RE.sub(r"\1", text)
         if "\\sum" in text or "\\int" in text:
             text = _LATEX_SUM_BOUNDS_RE.sub(r"∑(\1..\2)", text)
             text = _LATEX_INT_BOUNDS_RE.sub(r"∫(\1..\2)", text)
@@ -299,49 +353,50 @@ def _status_color_for_row(row: dict[str, Any]) -> str:
 
 
 def _palette_for_status(status_color: str) -> dict[str, Any]:
+    """Calm Apple HIG tonal palette matching workbench.css (Apple Blue / warm amber-slate / quiet graphite)."""
     if status_color == "green":
         return {
-            "hex_border": "#16a34a",
-            "hex_bg": "#ecfdf5",
-            "hex_card_bg": "#f0fdf4",
-            "hex_text": "#065f46",
-            "docx_fill": "DCFCE7",
-            "docx_border": "16A34A",
-            "rgba_fill": (34, 197, 94, 40),
-            "rgba_dim_fill": (34, 197, 94, 14),
-            "rgba_border": (22, 163, 74, 228),
-            "rgba_dim_border": (22, 163, 74, 92),
-            "rgba_badge": (21, 128, 61, 245),
-            "pdf_rgb": (0.086, 0.639, 0.290),
+            "hex_border": "#007AFF",
+            "hex_bg": "#EBF3FF",
+            "hex_card_bg": "#F5F9FF",
+            "hex_text": "#0055B3",
+            "docx_fill": "EBF3FF",
+            "docx_border": "007AFF",
+            "rgba_fill": (0, 122, 255, 22),
+            "rgba_dim_fill": (0, 122, 255, 9),
+            "rgba_border": (0, 122, 255, 175),
+            "rgba_dim_border": (0, 122, 255, 68),
+            "rgba_badge": (29, 29, 31, 232),
+            "pdf_rgb": (0.0, 0.478, 1.0),
         }
     if status_color == "yellow":
         return {
-            "hex_border": "#d97706",
-            "hex_bg": "#fffbeb",
-            "hex_card_bg": "#fefce8",
-            "hex_text": "#92400e",
-            "docx_fill": "FEF3C7",
-            "docx_border": "D97706",
-            "rgba_fill": (245, 158, 11, 46),
-            "rgba_dim_fill": (245, 158, 11, 16),
-            "rgba_border": (217, 119, 6, 232),
-            "rgba_dim_border": (217, 119, 6, 96),
-            "rgba_badge": (180, 83, 9, 245),
-            "pdf_rgb": (0.851, 0.467, 0.024),
+            "hex_border": "#C97A10",
+            "hex_bg": "#F5F3EE",
+            "hex_card_bg": "#FAF8F4",
+            "hex_text": "#7A4F08",
+            "docx_fill": "F5F3EE",
+            "docx_border": "C97A10",
+            "rgba_fill": (0, 122, 255, 14),
+            "rgba_dim_fill": (120, 132, 152, 9),
+            "rgba_border": (120, 132, 152, 165),
+            "rgba_dim_border": (120, 132, 152, 66),
+            "rgba_badge": (44, 44, 46, 228),
+            "pdf_rgb": (0.76, 0.49, 0.08),
         }
     return {
-        "hex_border": "#dc2626",
-        "hex_bg": "#fef2f2",
-        "hex_card_bg": "#fff5f5",
-        "hex_text": "#991b1b",
-        "docx_fill": "FEE2E2",
-        "docx_border": "DC2626",
-        "rgba_fill": (239, 68, 68, 40),
-        "rgba_dim_fill": (239, 68, 68, 14),
-        "rgba_border": (220, 38, 38, 230),
-        "rgba_dim_border": (220, 38, 38, 92),
-        "rgba_badge": (185, 28, 28, 245),
-        "pdf_rgb": (0.863, 0.149, 0.149),
+        "hex_border": "#8E8E93",
+        "hex_bg": "#F2F2F7",
+        "hex_card_bg": "#F8F8FA",
+        "hex_text": "#6E6E73",
+        "docx_fill": "F2F2F7",
+        "docx_border": "8E8E93",
+        "rgba_fill": (142, 142, 147, 16),
+        "rgba_dim_fill": (142, 142, 147, 8),
+        "rgba_border": (142, 142, 147, 145),
+        "rgba_dim_border": (142, 142, 147, 62),
+        "rgba_badge": (58, 58, 60, 224),
+        "pdf_rgb": (0.557, 0.557, 0.576),
     }
 
 
@@ -578,9 +633,10 @@ def _render_annotated_page_image(
 
             fill_rgba = seg_pal["rgba_fill"] if is_focused else seg_pal["rgba_dim_fill"]
             border_rgba = seg_pal["rgba_border"] if is_focused else seg_pal["rgba_dim_border"]
-            draw.rectangle([x0, y0, x1, y1], fill=fill_rgba, outline=border_rgba, width=2 if is_focused else 1)
-            stripe_w = max(4, round(w * 0.0052)) if is_focused else max(2, round(w * 0.003))
-            draw.rectangle([x0, y0, min(x1, x0 + stripe_w), y1], fill=border_rgba)
+            rad_box = max(5, min(10, round(min(x1 - x0, y1 - y0) * 0.16)))
+            draw.rounded_rectangle([x0, y0, x1, y1], radius=rad_box, fill=fill_rgba, outline=border_rgba, width=2 if is_focused else 1)
+            stripe_w = max(3, round(w * 0.0040)) if is_focused else max(2, round(w * 0.0026))
+            draw.rounded_rectangle([x0, y0, min(x1, x0 + stripe_w), y1], radius=2, fill=border_rgba)
 
             if sg_idx == 0:
                 label_txt = f"Q{q_key} · {m_str}/{max_str}"
@@ -589,10 +645,11 @@ def _render_annotated_page_image(
                     tw, th = tb[2] - tb[0], tb[3] - tb[1]
                 except Exception:
                     tw, th = len(label_txt) * 7, 13
-                pad_x, pad_y = 7, 3
-                pill_h = th + pad_y * 2
-                pill_w = tw + pad_x * 2
-                py0 = max(3, y0 - pill_h + 1) if y0 >= pill_h + 4 else y0 + 2
+                dot_d = max(5, round(th * 0.45))
+                pad_x, pad_y = 8, 3
+                pill_h = th + pad_y * 2 + 2
+                pill_w = tw + pad_x * 2 + dot_d + 5
+                py0 = max(3, y0 - pill_h - 2) if y0 >= pill_h + 6 else y0 + 3
                 px0 = x0
                 for ox0, oy0, ox1, oy1 in occupied_pill_rects:
                     if not (px0 + pill_w < ox0 - 3 or px0 > ox1 + 3 or py0 + pill_h < oy0 - 2 or py0 > oy1 + 2):
@@ -603,9 +660,17 @@ def _render_annotated_page_image(
                 px1 = min(w - 3, px0 + pill_w)
                 py1 = py0 + pill_h
                 occupied_pill_rects.append((px0, py0, px1, py1))
-                badge_rgba = seg_pal["rgba_badge"] if is_focused else (100, 116, 139, 185)
-                draw.rectangle([px0, py0, px1, py1], fill=badge_rgba)
-                draw.text((px0 + pad_x, py0 + pad_y - 1), label_txt, fill=(255, 255, 255, 255), font=tag_font)
+                badge_rgba = (29, 29, 31, 234) if is_focused else (110, 110, 115, 190)
+                draw.rounded_rectangle([px0, py0, px1, py1], radius=max(6, pill_h // 2), fill=badge_rgba)
+                dot_cx = px0 + pad_x
+                dot_cy = py0 + (pill_h - dot_d) // 2
+                dot_rgb = (
+                    (0, 122, 255, 255)
+                    if st_col == "green"
+                    else ((217, 148, 38, 255) if st_col == "yellow" else (174, 174, 178, 255))
+                )
+                draw.ellipse([dot_cx, dot_cy, dot_cx + dot_d, dot_cy + dot_d], fill=dot_rgb)
+                draw.text((px0 + pad_x + dot_d + 5, py0 + pad_y), label_txt, fill=(255, 255, 255, 255), font=tag_font)
                 if is_focused or q_key not in anchors_by_q:
                     anchors_by_q[q_key] = (min(0.985, x1 / float(w)), min(0.95, max(0.05, (y0 + y1) * 0.5 / float(h))))
 
@@ -621,8 +686,8 @@ def _render_annotated_page_image(
             pt_meta = ledger_by_id.get(str(ch.get("pointId") or ""), {})
             code_lbl = str(ch.get("markCode") or pt_meta.get("markCode") or f"+{_num(ch.get('awardedMarks'))}").strip()
             is_part = str(ch.get("status") or "") == "partial"
-            c_fill = (245, 158, 11, 56) if is_part else (16, 185, 129, 50)
-            c_line = (217, 119, 6, 238) if is_part else (5, 150, 105, 238)
+            c_fill = (201, 122, 16, 26) if is_part else (0, 122, 255, 26)
+            c_line = (194, 118, 16, 224) if is_part else (0, 122, 255, 224)
 
             bx0 = max(4, min(round(w * 0.84), round(_float_val(box.get("x"), 0.1) * w)))
             by0 = max(4, min(round(h * 0.91), round(_float_val(box.get("y"), 0.1) * h)))
@@ -631,8 +696,8 @@ def _render_annotated_page_image(
             bx1 = max(bx0 + 14, min(round(w * 0.90) if w < h else (w - 6), bx0 + bw))
             by1 = max(by0 + 10, min(round(h * 0.93), by0 + bh))
 
-            draw.rectangle([bx0, by0, bx1, by1], fill=c_fill)
-            draw.line([(bx0, by1), (bx1, by1)], fill=c_line, width=max(2, round(h * 0.0024)))
+            draw.rounded_rectangle([bx0, by0, bx1, by1], radius=4, fill=c_fill)
+            draw.line([(bx0 + 2, by1), (bx1 - 2, by1)], fill=c_line, width=max(2, round(h * 0.0020)))
 
             if code_lbl:
                 stamp_txt = f"~ {code_lbl}" if is_part else code_lbl
@@ -642,19 +707,19 @@ def _render_annotated_page_image(
                 except Exception:
                     sw, sh = len(stamp_txt) * 6, 11
                 icon_w = 0 if is_part else 12
-                total_w = sw + icon_w + 10
-                sx0 = min(w - total_w - 4, bx1 + 3)
+                total_w = sw + icon_w + 11
+                sx0 = min(w - total_w - 4, bx1 + 4)
                 sy0 = max(2, by0 - 1)
-                sh_box = max(14, sh + 5)
-                draw.rectangle([sx0, sy0, sx0 + total_w, sy0 + sh_box], fill=c_line)
+                sh_box = max(15, sh + 6)
+                draw.rounded_rectangle([sx0, sy0, sx0 + total_w, sy0 + sh_box], radius=max(6, sh_box // 2), fill=(29, 29, 31, 234))
                 if not is_part:
                     cy_mid = sy0 + sh_box // 2
                     draw.line(
-                        [(sx0 + 4, cy_mid), (sx0 + 7, cy_mid + 3), (sx0 + 12, cy_mid - 3)],
-                        fill=(255, 255, 255, 255),
+                        [(sx0 + 5, cy_mid), (sx0 + 8, cy_mid + 3), (sx0 + 13, cy_mid - 3)],
+                        fill=(120, 186, 255, 255),
                         width=2,
                     )
-                draw.text((sx0 + 5 + icon_w, sy0 + 2), stamp_txt, fill=(255, 255, 255, 255), font=stamp_font)
+                draw.text((sx0 + 6 + icon_w, sy0 + 2), stamp_txt, fill=(255, 255, 255, 255), font=stamp_font)
 
             if q_key not in anchors_by_q:
                 anchors_by_q[q_key] = (min(0.985, bx1 / float(w)), min(0.95, max(0.05, (by0 + by1) * 0.5 / float(h))))
@@ -981,7 +1046,7 @@ def _ensure_student_summary(result: dict[str, Any], *, language: str) -> str:
     ]
     strengths, targets = rank_student_summary_highlights(breakdown_items)
     mr = MarkingResult(
-        totalAwarded=_float_val(result.get("totalAwarded")),
+        totalAwarded=_resolve_total_awarded(result),
         maxMarks=max(0.5, _float_val(result.get("maxMarks"), 1.0)),
         breakdown=breakdown_items,
         overallFeedback=_clean_xml(str(result.get("overallFeedback") or "")),
@@ -1036,7 +1101,7 @@ def _format_clean_explanation_lines(row: dict[str, Any], *, language: str) -> li
 
 def _fallback_narrative_from_dict(result: dict[str, Any], *, language: str = "en") -> str:
     breakdown = result.get("breakdown") or []
-    total = _num(result.get("totalAwarded"))
+    total = _num(_resolve_total_awarded(result, breakdown))
     max_marks = _num(result.get("maxMarks"))
     if language == "zh":
         lines = [

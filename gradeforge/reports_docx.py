@@ -34,6 +34,7 @@ from .reports_common import (
     _report_language,
     _resolve_confidence_canton,
     _resolve_script_page_image,
+    _resolve_total_awarded,
     _row_student_comment,
     _sanitize_narrative_for_export,
     _status_color_for_row,
@@ -308,7 +309,7 @@ def build_docx_report(
         result = result.model_dump()
     breakdown: list[dict[str, Any]] = list(result.get("breakdown") or [])
     script_pages: list[dict[str, Any]] = list(result.get("scriptPages") or [])
-    total_f = _float_val(result.get("totalAwarded"))
+    total_f = _resolve_total_awarded(result, breakdown)
     max_f = max(0.0, _float_val(result.get("maxMarks")))
     pct = (total_f / max_f * 100.0) if max_f > 0 else 0.0
     band = grade_band_for_percentage(pct)

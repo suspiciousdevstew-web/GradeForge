@@ -1072,6 +1072,14 @@ def align_breakdown_to_spatial_pages(
                     sg_item.segmentIndex = idx_sg
 
         if segments:
+            q_main_num = split_question_hierarchy(row.questionNumber)[0]
+            if q_main_num:
+                own_page_segs = [
+                    sg for sg in segments
+                    if page_owner_map.get(int(sg.page)) == q_main_num
+                ]
+                if own_page_segs:
+                    segments = own_page_segs
             row.answerSegments = segments
             row.questionRegions = [
                 SpatialBox(page=s.page, x=s.x, y=s.y, w=s.w, h=s.h)

@@ -1189,6 +1189,10 @@ def finalize_question_breakdown_item(
             elif pt.awardedMarks < pt.maxMarks:
                 label = f"[{pt.markCode}] {pt.requirement}" if pt.markCode else pt.requirement
                 missing_points.append(label[:110])
+        coded_mp_tok_sets = [
+            {t for t in tokenize(mp) if len(t) >= 2}
+            for mp in missing_points
+        ]
         for raw_mp in raw_row.get("missingPoints") or []:
             mp_str = str(raw_mp).strip()
             if not mp_str:
@@ -1197,6 +1201,11 @@ def finalize_question_breakdown_item(
             if mp_toks and any(
                 len(mp_toks & c_set) / float(len(mp_toks)) >= 0.78
                 for c_set in credited_alt_tok_sets
+            ):
+                continue
+            if mp_toks and not mp_str.startswith("[") and any(
+                c_set and len(mp_toks & c_set) / float(len(mp_toks)) >= 0.50
+                for c_set in coded_mp_tok_sets
             ):
                 continue
             missing_points.append(mp_str[:110])

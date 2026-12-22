@@ -314,6 +314,7 @@ def run_marking_workflow(
         total_marks_source = synth.total_marks_source
         synthesis_warnings = list(synth.warnings)
         non_student_docs = [mark_scheme_doc, *non_student_docs]
+        _sync_page_owners_from_synthesized_rubric(precomputed_rubric, script.spatial_pages, script.pages_meta)
 
     docs = student_docs + non_student_docs
 
@@ -446,6 +447,46 @@ def store_new_rules(rules: Iterable[Heuristic]) -> int:
     return len(new_rules)
 
 
+def _sync_page_owners_from_synthesized_rubric(
+    rubric_items: Optional[list[Any]],
+    spatial_pages: list[dict[str, Any]],
+    pages_meta: list[dict[str, Any]],
+) -> None:
+    """Keep explicitMainQuestion aligned with synthesized rubric question numbers & pageIdxs."""
+    if not rubric_items or not spatial_pages:
+        return
+    from .rubric import split_question_hierarchy
+
+    rubric_mains: set[str] = set()
+    page_mains: dict[int, list[str]] = {}
+    for it in rubric_items:
+        mq = split_question_hierarchy(str(getattr(it, "questionNumber", "") or ""))[0]
+        if not mq or not mq.isdigit():
+            continue
+        rubric_mains.add(mq)
+        for p_idx in ((getattr(it, "scoringMeta", None) or {}).get("pageIdxs") or []):
+            if isinstance(p_idx, int) and p_idx >= 0:
+                lst = page_mains.setdefault(p_idx + 1, [])
+                if mq not in lst:
+                    lst.append(mq)
+    if not rubric_mains:
+        return
+    seen_started: set[str] = set()
+    resolved_by_pno: dict[int, int] = {}
+    for p_no in sorted(page_mains):
+        candidates = page_mains[p_no]
+        new_here = [m for m in candidates if m not in seen_started]
+        pick = new_here[-1] if new_here else candidates[-1]
+        seen_started.update(candidates)
+        resolved_by_pno[p_no] = int(pick)
+    for collection in (spatial_pages, pages_meta):
+        for pg in collection:
+            pno = int(pg.get("pageNumber") or 0)
+            cur = pg.get("explicitMainQuestion")
+            if pno in resolved_by_pno and (cur is None or str(int(cur)) not in rubric_mains):
+                pg["explicitMainQuestion"] = resolved_by_pno[pno]
+
+
 def build_history_payload(
     *,
     result: MarkingResult,
@@ -462,6 +503,7 @@ def build_history_payload(
         "studentName": student_name,
         "paperTitle": paper_title,
         "awardedMarks": result.totalAwarded,
+        "totalAwarded": result.totalAwarded,
         "maxMarks": result.maxMarks,
         "breakdown": [row.model_dump() for row in result.breakdown],
         "rubric": [row.model_dump() for row in result.rubric],

@@ -205,7 +205,7 @@ class CrossPaperDatasetFixesTests(unittest.TestCase):
         self.assertEqual(extract_authoritative_banner_main_q("# 2 E2 Item 2 EdexcelIAL·WMA13P3January2026(A).Q9"), "2")
         self.assertEqual(extract_authoritative_banner_main_q("第6题Item6 Edexcel IALWMA13P3October2025(A)·Q8"), "6")
         page_lines = [
-            {"text": "2026-12-16 QK Q7 0819 | Steven", "x": 0.12, "y": 0.05, "w": 0.55, "h": 0.02},
+            {"text": "2026-12-16 QK Q7 0819 | Candidate A", "x": 0.12, "y": 0.05, "w": 0.55, "h": 0.02},
             {"text": "# 1 E Item 1 Edexcel1ALWMA13P3May2026.Q8", "x": 0.09, "y": 0.12, "w": 0.65, "h": 0.02},
         ]
         _pno, main_q, _cov = _infer_page_exam_signals(page_lines)

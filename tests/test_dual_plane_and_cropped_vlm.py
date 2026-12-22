@@ -21,7 +21,7 @@ from gradeforge.spatial_layout import crop_question_zone_images, extract_spatial
 
 
 def test_v44_version_and_reference_blank_filler_detection() -> None:
-    assert gradeforge.__version__ == "5.5.9"
+    assert gradeforge.__version__ == "5.6.0"
     assert is_exam_reference_or_blank_filler_text("BLANK PAGE")
     assert is_exam_reference_or_blank_filler_text(
         "Important values, constants and standards\nmolar gas constant R = 8.31 J K^-1 mol^-1"
@@ -260,7 +260,7 @@ def test_v44_smooth_cpu_roi_cropping_and_post_cropmark_ink() -> None:
 
 import unittest
 
-class TestV44AlexprDualPlaneAndCroppedVlm(unittest.TestCase):
+class TestV44DualPlaneAndCroppedVlm(unittest.TestCase):
     def test_all_v44_subsystems(self) -> None:
         test_v44_version_and_reference_blank_filler_detection()
         test_v44_dual_plane_vector_ink_excludes_red_teacher_strokes()

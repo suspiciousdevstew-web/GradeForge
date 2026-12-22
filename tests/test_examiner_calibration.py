@@ -314,10 +314,10 @@ class V33ExaminerCalibrationTests(unittest.TestCase):
                 }
             ],
         }
-        html = build_report_html(sample_res, student_name="Alexander", paper_title="FP2")
+        html = build_report_html(sample_res, student_name="Candidate B", paper_title="FP2")
         self.assertNotIn("ቄ", html)
         self.assertNotIn("<div style=\"background-color:#e2e8f0", html)
-        pdf_bytes = build_pdf_report(sample_res, student_name="Alexander", paper_title="FP2")
+        pdf_bytes = build_pdf_report(sample_res, student_name="Candidate B", paper_title="FP2")
         self.assertTrue(pdf_bytes.startswith(b"%PDF-"))
 
         # Verify red examiner pen masking preserves black student ink while removing red annotations

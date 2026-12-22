@@ -458,9 +458,25 @@ class CanonicalInequalitySet:
 
 
 _INEQ_TOKEN_SPLIT_RE = re.compile(r"(<=|>=|<|>)")
+_PROSE_WRAPPER_LEAD_RE = re.compile(r"(?i)^\s*(?:(?:gives?|obtains?|states?|finds?|reaches?|deduces?|writes?|shows?|accepts?|allows?|condones?|evaluates?\s+to|simplifies?\s+to|rearranges?\s+to|solves?\s+to|leads?\s+to|hence|therefore|thus|so|range|domain|values?|answer|result|roots?)\b[\s:,\-]*)+")
+_PROSE_WRAPPER_TAIL_RE = re.compile(r"(?i)[\s,;\.]*(?:\b(?:o\.?e\.?|cao|cso|isw|only)\b[\s,;\.]*)+$")
+_KNOWN_MATH_ALPHA_WORDS = frozenset({"sin","cos","tan","sec","csc","cosec","cot","arcsin","arccos","arctan","sinh","cosh","tanh","asinh","acosh","atanh","sqrt","root","log","ln","exp","abs","min","max","mod","arg","theta","alpha","beta","gamma","delta","lambda","omega","sigma","floor","ceil","sign","pi"})
+
+
+def strip_math_prose_wrapper(raw: str) -> str:
+    """Strip leading/trailing examiner prose verbs and tags ('Gives 7/k < x < 11/k oe' -> '7/k < x < 11/k')."""
+    s, prev = str(raw or "").strip(), None
+    while s and s != prev:
+        prev, s = s, _PROSE_WRAPPER_TAIL_RE.sub("", _PROSE_WRAPPER_LEAD_RE.sub("", s)).strip()
+    return s.strip(" ;:.")
+
+
+def _has_unknown_prose_word(expr_str: str) -> bool:
+    return any(w.lower() not in _KNOWN_MATH_ALPHA_WORDS for w in re.findall(r"[A-Za-z]{4,}", expr_str or ""))
 
 
 def _parse_inequality_expression(pre: str) -> Optional[CanonicalInequalitySet]:
+    pre = strip_math_prose_wrapper(pre)
     if not any(op in pre for op in ("<", ">")) or "=>" in pre or "->" in pre:
         return None
     # Support conjunctions like 'x > 7/k and x < 11/k' or 'x > 7/k , x < 11/k' as well as chained '7/k < x < 11/k'
@@ -480,6 +496,8 @@ def _parse_inequality_expression(pre: str) -> Optional[CanonicalInequalitySet]:
                     return None
                 ops.append(tk)
             else:
+                if _has_unknown_prose_word(tk):
+                    return None
                 e_obj = parse_math_expression(tk)
                 if not isinstance(e_obj, sp.Expr):
                     return None
@@ -1366,8 +1384,12 @@ def _verify_mathematical_equivalence_inner(
         )
         if eq_full_res is not None:
             return eq_full_res
+        mc = _numeric_monte_carlo_equivalent(s_obj, t_obj, tol=tol)
+        if mc is not None:
+            mc_msg = "Verified across 5 complex/real Monte-Carlo points." if mc else f"Numeric mismatch detected between {s_obj} and {t_obj}."
+            return SympyEquivalenceResult(parsed_ok=True, equivalent=mc, method="monte_carlo", student_normalized=str(s_obj), target_normalized=str(t_obj), difference_summary=mc_msg)
         ops = sp.count_ops(diff)
-        if elapsed_ms < timeout_ms * 0.65 and ops <= 45:
+        if elapsed_ms < timeout_ms * 0.65 and ops <= 20 and not diff.has(sp.TrigonometricFunction):
             simp = sp.simplify(diff)
             if simp == 0:
                 return SympyEquivalenceResult(
@@ -1389,27 +1411,6 @@ def _verify_mathematical_equivalence_inner(
                 )
     except Exception:
         pass
-
-
-    mc = _numeric_monte_carlo_equivalent(s_obj, t_obj, tol=tol)
-    if mc is True:
-        return SympyEquivalenceResult(
-            parsed_ok=True,
-            equivalent=True,
-            method="monte_carlo",
-            student_normalized=str(s_obj),
-            target_normalized=str(t_obj),
-            difference_summary="Verified across 5 complex/real Monte-Carlo points in [1.7, 4.3].",
-        )
-    if mc is False:
-        return SympyEquivalenceResult(
-            parsed_ok=True,
-            equivalent=False,
-            method="monte_carlo",
-            student_normalized=str(s_obj),
-            target_normalized=str(t_obj),
-            difference_summary=f"Numeric mismatch detected between {s_obj} and {t_obj}.",
-        )
 
     return SympyEquivalenceResult(
         parsed_ok=True,

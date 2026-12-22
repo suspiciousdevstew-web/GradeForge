@@ -370,9 +370,9 @@ def _normalize_box_2d(
     if xmax < xmin:
         xmin, xmax = xmax, xmax
 
-    # Clamp ymin below top-grouped printed header ONLY when the box extends into the answer zone below it
-    # (preserves interleaved write-on boxes that genuinely sit above a lower badge!).
-    if top_printed_cutoff_y > 0.05 and ymin < top_printed_cutoff_y - 0.01 and ymax > top_printed_cutoff_y + 0.025:
+    # Clamp ymin below top-grouped printed header ONLY for full-width/left-aligned boxes bleeding into the
+    # printed prompt (never clamp right-margin student work written beside figures or printed sub-parts!).
+    if xmin < 0.44 and top_printed_cutoff_y > 0.05 and ymin < top_printed_cutoff_y - 0.01 and ymax > top_printed_cutoff_y + 0.025:
         ymin = min(max(ymin, top_printed_cutoff_y + 0.006), 0.90)
         if ymax <= ymin + 0.025:
             ymax = min(0.95, ymin + 0.18)
@@ -802,10 +802,16 @@ def transcribe_handwritten_pages_multimodal(
     }
     subparts_by_main: dict[str, list[str]] = {}
     rubric_topic_hints: list[str] = []
+    rubric_pages_by_main: dict[str, set[int]] = {}
+    rubric_mains_by_page_idx: dict[int, set[str]] = {}
     for r in rubric:
         m_grp = split_question_hierarchy(r.questionNumber)[0]
         if m_grp:
             subparts_by_main.setdefault(m_grp, []).append(r.questionNumber)
+            for p_idx in ((r.scoringMeta or {}).get("pageIdxs") or []):
+                if isinstance(p_idx, int) and p_idx >= 0:
+                    rubric_pages_by_main.setdefault(m_grp, set()).add(p_idx)
+                    rubric_mains_by_page_idx.setdefault(p_idx, set()).add(m_grp)
         topic_snip = re.sub(r"\s+", " ", f"{r.questionStem or ''} | {r.criteria or ''}").strip()[:110]
         rubric_topic_hints.append(f"- Q{r.questionNumber} ({r.maxQuestionMarks:g}m): {topic_snip}")
     valid_q_list = ["HOLISTIC"] if holistic_mode else [r.questionNumber for r in rubric]
@@ -843,6 +849,9 @@ def transcribe_handwritten_pages_multimodal(
         for img_idx, m in enumerate(batch, start=1):
             pno = int(m.get("pageNumber") or img_idx)
             main_q = m.get("explicitMainQuestion")
+            if main_q is not None and subparts_by_main and str(int(main_q)) not in subparts_by_main:
+                p_mains = sorted(rubric_mains_by_page_idx.get(int(m.get("pageNumber") or img_idx) - 1, set()), key=lambda x: int(x) if x.isdigit() else 999)
+                main_q = int(p_mains[-1]) if p_mains and p_mains[-1].isdigit() else None
             cont_q = m.get("continuedQuestion")
             inf_main = m.get("inferredMainQuestion")
             inf_cont = m.get("inferredContinuationQuestion")
@@ -875,7 +884,11 @@ def transcribe_handwritten_pages_multimodal(
             elif main_q is not None and cut_y > 0.05:
                 sub_hint_list = subparts_by_main.get(str(main_q), [])
                 sub_hint_str = f"; expected sub-parts: {', '.join(sub_hint_list)}" if sub_hint_list else ""
-                desc += f" (Question {main_q}{sub_hint_str}; top-grouped printed question occupies y=0..{int(cut_y * 1000)}/1000 — DO NOT transcribe printed top block; student work is below y={int(cut_y * 1000)}/1000)"
+                desc += (
+                    f" (Question {main_q}{sub_hint_str}; typeset printed prompts occupy the top/left area down to y≈{int(cut_y * 1000)}/1000 "
+                    f"— DO NOT transcribe typeset printed question text, but DO transcribe all freehand student handwriting both below "
+                    f"y={int(cut_y * 1000)}/1000 AND written in open right-hand margins / beside figures or printed sub-parts above y={int(cut_y * 1000)}/1000!)"
+                )
             elif main_q is not None:
                 sub_hint_list = subparts_by_main.get(str(main_q), [])
                 sub_hint_str = f"; expected sub-parts: {', '.join(sub_hint_list)}" if sub_hint_list else ""
@@ -1061,8 +1074,12 @@ Return valid JSON ONLY matching this exact schema (properly escaping any inner d
                     p_int = page_nums[0]
 
             target_meta = by_pnum.get(p_int, batch[0])
+            exp_q_meta = target_meta.get("explicitMainQuestion")
+            if exp_q_meta is not None and subparts_by_main and str(int(exp_q_meta)) not in subparts_by_main:
+                p_mains_m = sorted(rubric_mains_by_page_idx.get(p_int - 1, set()), key=lambda x: int(x) if x.isdigit() else 999)
+                exp_q_meta = int(p_mains_m[-1]) if p_mains_m and p_mains_m[-1].isdigit() else None
             p_hint = (
-                target_meta.get("explicitMainQuestion")
+                exp_q_meta
                 or target_meta.get("continuedQuestion")
                 or target_meta.get("inferredMainQuestion")
                 or target_meta.get("inferredContinuationQuestion")

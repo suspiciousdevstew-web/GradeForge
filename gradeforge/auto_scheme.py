@@ -449,6 +449,9 @@ def _raw_question_dict_to_rubric_item(
         "commonPitfalls": str(raw_q.get("commonPitfalls") or "").strip(),
         "topic": str(raw_q.get("topic") or "").strip(),
     }
+    pq_entry = parsed_by_norm.get(nk)
+    if pq_entry and pq_entry.get("pageIdxs"):
+        scoring_meta["pageIdxs"] = [int(i) for i in pq_entry["pageIdxs"] if isinstance(i, int) and i >= 0]
     return RubricItem(
         questionNumber=q_num,
         maxQuestionMarks=max_q,

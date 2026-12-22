@@ -80,14 +80,16 @@ _MARK_LIKE_MARGIN_RE = re.compile(
     re.IGNORECASE,
 )
 _WORKSHEET_BANNER_RE = re.compile(
-    r"(?:"
-    r"(?:第\s*([1-9][0-9]?)\s*(?:[题盟问]|[A-Za-z]{2,5})?|(?:^|[\s#])(?:\d+\s+[A-Z0-9]+\s+)?[Il1tB]?[te]m\s*([1-9][0-9]?)\b).*?"
-    r"(?:(?:Edexcel|Cambridge|IAL|WMA|WFM|WME|WPH|WDM)[A-Za-z0-9().·.\-\s]*?[·.\-]\s*Q\s*([1-9][0-9]?)\b|[·.\-]\s*Q\s*([1-9][0-9]?)\b)?"
-    r"|(?:Edexcel|Cambridge|IAL|WMA|WFM|WME|WPH|WDM)[A-Za-z0-9().·.\-\s]*?[·.\-]\s*Q\s*([1-9][0-9]?)\b"
-    r")"
-    r"(?:.*?(\d{1,2})\s*(?:(?:[S分]\s*)?mar[a-z]{1,4}s?\b|分))?",
+    r"(?:第\s*[1-9][0-9]?\s*(?:[题盟问]|[Il1rBn]?t?[eéè]m)"
+    r"|(?:^|[\s#*·])(?:\d+\s+[A-Z0-9]+\s+)?[Il1rBn]?t?[eéè]m\s*[1-9][0-9]?\b"
+    r"|(?:Edexcel|Cambridge|CAIE|IAL|WMA|WFM|WME|WPH|WDM)[A-Za-z0-9().·.\-\s]*?(?:[·.\-]\s*Q|(?:May|Jun|June|Jan|January|Oct|October|Nov|November)\s*20\d{2}[A-Za-z()]*\s+Q)\s*[1-9][0-9]?\b)",
     re.IGNORECASE,
 )
+_BANNER_EXPLICIT_ITEM_RE = re.compile(
+    r"(?:第\s*([1-9][0-9]?)\s*(?:[题盟问]|[Il1rBn]?t?[eéè]m)|[Il1rBn]?t?[eéè]m\s*([1-9][0-9]?)\b)",
+    re.IGNORECASE,
+)
+_BANNER_Q_PAST_RE = re.compile(r"[·.\-]\s*Q\s*([1-9][0-9]?)\b", re.IGNORECASE)
 _BANNER_MARGIN_MARK_RE = re.compile(r"\b(\d{1,2})\s*(?:(?:[S分]\s*)?mar[a-z]{1,4}s?\b|分)", re.IGNORECASE)
 _PUNCT_MAIN_Q_HEAD_RE = re.compile(
     r"^\s*(?:Q(?:uestion)?\s*([1-9][0-9]?)|([1-9][0-9]?)\s*(?:\.(?!\d)|[)、．:]))\s*(.*)$",
@@ -178,7 +180,8 @@ def _strip_trailing_mark_bracket(
         if has_spatial and col_x is not None:
             right_edge = float(col_x) + float(col_w or 0.0)
             if (col_x >= 0.66 or right_edge >= 0.72) and not re.search(
-                r"(?i)\b(?:question|figure|diagram|table|pass)\s*$|=\s*$", prefix
+                r"(?i)(?:\b(?:question|figure|diagram|table|pass|item|sin|cos|tan|sec|csc|cosec|cot|arcsin|arccos|arctan|ln|log|exp|sqrt)|[=+\-*/^,]|(?:^|[^A-Za-z])[fghFpPQvV]\s*(?:[-−^]\s*1|[⁻¹'])?)\s*$",
+                prefix,
             ):
                 allow_bare = True
         elif not prefix:
@@ -205,6 +208,10 @@ def _split_pipe_segments(ln: dict[str, Any]) -> list[tuple[float, float, float, 
         parts = [p.strip() for p in txt.split(" | ") if p.strip()]
         if len(parts) >= 2:
             total_ch = max(1, sum(len(p) for p in parts))
+            trailing_is_bracket = any(
+                bool(_STANDALONE_BRACKET_RE.match(p) or _STRICT_BRACKET_END_RE.search(p))
+                for p in parts[1:]
+            )
             out: list[tuple[float, float, float, str, str, bool, bool, bool]] = []
             cur_ch = 0
             preceded_by_new_sub = False
@@ -213,6 +220,8 @@ def _split_pipe_segments(ln: dict[str, Any]) -> list[tuple[float, float, float, 
                 px = x + (cur_ch / total_ch) * w
                 pw = max(0.02, (len(part) / total_ch) * w)
                 is_bracket_seg = bool(_STANDALONE_BRACKET_RE.match(part))
+                if trailing_is_bracket and idx_p < len(parts) - 1 and not is_bracket_seg:
+                    pw = min(pw, max(0.04, 0.62 - px))
                 detached = bool(idx_p > 0 and is_bracket_seg and preceded_by_new_sub)
                 if idx_p > 0 and (
                     _WORKSHEET_BANNER_RE.search(part)
@@ -366,7 +375,9 @@ def _extract_ordered_printed_entries(
                     ):
                         keep = True
                 elif sl in {"student_answer", ""}:
-                    if sy <= prn_cap_y:
+                    if sy <= 0.85 and _WORKSHEET_BANNER_RE.search(st):
+                        keep = True
+                    elif sy <= prn_cap_y:
                         looks_like_printed_sub = bool(
                             col_x <= 0.24 and re.match(r"^\((?:[a-h]|i{1,3}|iv|v|vi{0,3})\)\s+(?:[A-Z]|\()", st)
                         )
@@ -390,7 +401,7 @@ def _extract_ordered_printed_entries(
                 if keep:
                     ban_margin_marks: Optional[float] = None
                     m_ban_check = _WORKSHEET_BANNER_RE.search(st)
-                    if m_ban_check and not m_ban_check.group(6):
+                    if m_ban_check and _parse_banner_match(m_ban_check, 1)[2] is None:
                         for ox, _ow, oy, ot, _ol, _osp, _odet in col_items:
                             if ox >= 0.68 and abs(oy - sy) <= 0.025:
                                 m_bm = _BANNER_MARGIN_MARK_RE.search(ot)
@@ -452,10 +463,15 @@ def _is_false_main_candidate(
 
 
 def _parse_banner_match(m_ban: re.Match[str], fallback_item_no: int) -> tuple[str, Optional[str], Optional[float]]:
-    item_no = m_ban.group(1) or m_ban.group(2) or str(fallback_item_no)
-    q_past = m_ban.group(3) or m_ban.group(4) or m_ban.group(5)
-    ban_m = m_ban.group(6)
-    return item_no, (str(int(q_past)) if q_past else None), (float(ban_m) if ban_m else None)
+    raw_line = m_ban.string
+    m_item = _BANNER_EXPLICIT_ITEM_RE.search(raw_line)
+    explicit_item = (m_item.group(1) or m_item.group(2)) if m_item else ""
+    item_no = str(int(explicit_item)) if explicit_item else str(fallback_item_no)
+    m_qp = _BANNER_Q_PAST_RE.search(raw_line)
+    q_past = m_qp.group(1) if m_qp else None
+    m_bm = _BANNER_MARGIN_MARK_RE.search(raw_line)
+    ban_m = float(m_bm.group(1)) if m_bm else None
+    return item_no, (str(int(q_past)) if q_past else None), ban_m
 
 
 def _apply_mark_conservation(
@@ -515,6 +531,9 @@ def _apply_mark_conservation(
                 u_q = unknown_kids[0]
                 u_q["printedMarks"] = rem
                 printed_subq_marks[normalize_question_key(u_q["questionNumber"])] = rem
+        elif len(children) == 1 and children[0]["printedMarks"] is None and tot >= 0.5:
+            children[0]["printedMarks"] = round_half(tot)
+            printed_subq_marks[normalize_question_key(children[0]["questionNumber"])] = round_half(tot)
 
     # Rule A: Promote trailing shared Roman sibling bracket when per-question footer is missing
     by_main_no_footer: dict[str, list[dict[str, Any]]] = {}
@@ -685,6 +704,7 @@ def extract_paper_problem_context(
     seen_item_counter = 0
     printed_prompt_lines: list[str] = []
     alpha_a_origin: dict[str, tuple[int, int]] = {}
+    active_banner_state: Optional[dict[str, Any]] = None
 
     for ent in ordered_entries:
         ln = ent["text"]
@@ -712,19 +732,45 @@ def extract_paper_problem_context(
         if m_ban:
             seen_item_counter += 1
             item_no, q_past, ban_marks = _parse_banner_match(m_ban, seen_item_counter)
+            has_explicit_item = bool(_BANNER_EXPLICIT_ITEM_RE.search(ln))
             if ban_marks is None and ent.get("bannerMarks") is not None:
                 ban_marks = float(ent["bannerMarks"])
-            target_main = str(int(item_no)) if (use_sequential_item_ids or not q_past) else str(int(q_past))
+            if has_explicit_item:
+                target_main = str(int(item_no))
+            else:
+                target_main = str(int(item_no)) if (use_sequential_item_ids or not q_past) else str(int(q_past))
             current_main = target_main
             current_alpha = ""
             current_roman = ""
             roman_outer = False
             prev_main_int = int(target_main)
-            last_q_idx = -1
+            ent_pidx_b = int(ent.get("pageIdx", 0))
+            active_banner_state = {
+                "pageIdx": ent_pidx_b,
+                "y": float(y_pos or 0.0),
+                "qPast": q_past,
+                "main": current_main,
+            }
             if q_past:
                 main_past_ref[current_main] = f"Past Paper Q{int(q_past)}"
             if ban_marks and 1.0 <= ban_marks <= 30.0:
                 banner_mark_hints[current_main] = ban_marks
+            # Create a parent placeholder entry so un-subdivided items (e.g. 'Item 12 [7]') retain full stem & marks
+            # (and automatically drop out via `has_child` when `(a), (b)` sub-parts follow).
+            parent_idx = next((i for i, pq in enumerate(parsed_questions) if pq["questionNumber"] == current_main), None)
+            if parent_idx is None:
+                past_hdr = f"[Past Paper Q{int(q_past)}]" if q_past else ""
+                parsed_questions.append(
+                    {
+                        "questionNumber": current_main,
+                        "stem": past_hdr,
+                        "printedMarks": None,
+                        "pageIdxs": [ent_pidx_b],
+                    }
+                )
+                last_q_idx = len(parsed_questions) - 1
+            else:
+                last_q_idx = parent_idx
             printed_prompt_lines.append(f"[Item {item_no} -> Question {current_main}] {ln}")
             continue
 
@@ -738,7 +784,11 @@ def extract_paper_problem_context(
             if is_detached and last_q_idx >= 1 and parsed_questions[last_q_idx]["printedMarks"] is None:
                 prev_q = parsed_questions[last_q_idx - 1]
                 cur_q = parsed_questions[last_q_idx]
-                if prev_q["printedMarks"] is None and main_question_prefix(prev_q["questionNumber"]) == main_question_prefix(cur_q["questionNumber"]):
+                if (
+                    "(" in prev_q["questionNumber"]
+                    and prev_q["printedMarks"] is None
+                    and main_question_prefix(prev_q["questionNumber"]) == main_question_prefix(cur_q["questionNumber"])
+                ):
                     prev_q["printedMarks"] = marks_here
                     continue
             if last_q_idx >= 0 and parsed_questions[last_q_idx]["printedMarks"] is None:
@@ -756,7 +806,19 @@ def extract_paper_problem_context(
         )
 
         matched_main = False
-        if m_pmain:
+        ent_pidx_cur = int(ent.get("pageIdx", 0))
+        in_banner_echo_zone = bool(
+            active_banner_state is not None
+            and active_banner_state["pageIdx"] == ent_pidx_cur
+            and not is_explicit_q_kw
+            and (
+                (y_pos is not None and 0.0 <= float(y_pos) - float(active_banner_state["y"]) <= 0.085)
+                or (y_pos is None and active_banner_state.get("qPast") is not None)
+            )
+            and current_alpha == ""
+            and current_roman == ""
+        )
+        if m_pmain and not in_banner_echo_zone:
             cand = int(m_pmain.group(1) or m_pmain.group(2))
             cand_rest = (m_pmain.group(3) or "").strip()
             if not _is_false_main_candidate(
@@ -776,7 +838,7 @@ def extract_paper_problem_context(
                 roman_outer = False
                 prev_main_int = cand
                 rest_after = cand_rest
-        elif m_bmain:
+        elif m_bmain and not in_banner_echo_zone:
             cand = int(m_bmain.group(1))
             cand_rest = (m_bmain.group(2) or "").strip()
             if not _is_false_main_candidate(
@@ -900,6 +962,8 @@ def extract_paper_problem_context(
 
         ent_pidx = int(ent.get("pageIdx", 0))
         if q_id:
+            if active_banner_state is not None and active_banner_state["pageIdx"] == ent_pidx and ("(" in q_id):
+                active_banner_state = None
             if "(A)" in q_id and not roman_outer:
                 alpha_a_origin.setdefault(current_main, (ent_pidx, int(ent.get("colId", 0))))
             past_note = main_past_ref.get(current_main, "")

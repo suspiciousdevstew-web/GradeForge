@@ -23,6 +23,7 @@ from .reports_common import (
     _report_language,
     _resolve_confidence_canton,
     _resolve_script_page_image,
+    _resolve_total_awarded,
     _status_color_for_row,
     _truncate_clean,
 )
@@ -61,6 +62,47 @@ def _solve_non_overlapping_card_positions(
     return pos
 
 
+def _rect_radius(rect: Any, pts: float = 8.5) -> tuple[float, float]:
+    """Convert desired corner radius in points into PyMuPDF relative (rx, ry) tuple."""
+    w = max(1.0, float(rect.width))
+    h = max(1.0, float(rect.height))
+    return (min(0.49, pts / w), min(0.49, pts / h))
+
+
+def _paint_apple_canvas(pdf_page: Any, fitz_mod: Any, page_w: float, page_h: float) -> None:
+    """Fill page with authentic Apple grouped light-canvas neutral (#F8F8FA)."""
+    sh = pdf_page.new_shape()
+    sh.draw_rect(fitz_mod.Rect(0, 0, page_w, page_h))
+    sh.finish(color=None, fill=(0.973, 0.973, 0.980), width=0.0)
+    sh.commit()
+
+
+def _draw_apple_platter(
+    pdf_page: Any,
+    fitz_mod: Any,
+    rect: Any,
+    *,
+    radius_pts: float = 8.5,
+    accent_rgb: Optional[tuple[float, float, float]] = None,
+    fill_rgb: tuple[float, float, float] = (1.0, 1.0, 1.0),
+    border_rgb: tuple[float, float, float] = (0.886, 0.886, 0.906),
+    border_width: float = 0.55,
+) -> None:
+    """Draw a rounded white Apple HIG card platter with ultra-subtle shadow and optional slim left accent bar."""
+    rad = _rect_radius(rect, radius_pts)
+    sh = pdf_page.new_shape()
+    sh_rect = fitz_mod.Rect(rect.x0, rect.y0 + 1.1, rect.x1, rect.y1 + 1.1)
+    sh.draw_rect(sh_rect, radius=rad)
+    sh.finish(color=None, fill=(0.89, 0.89, 0.91), fill_opacity=0.42, width=0.0)
+    sh.draw_rect(rect, radius=rad)
+    sh.finish(color=border_rgb, fill=fill_rgb, width=border_width)
+    if accent_rgb is not None:
+        bar_rect = fitz_mod.Rect(rect.x0 + 0.6, rect.y0 + 4.0, rect.x0 + 3.0, max(rect.y0 + 8.0, rect.y1 - 4.0))
+        sh.draw_rect(bar_rect, radius=_rect_radius(bar_rect, 1.4))
+        sh.finish(color=None, fill=accent_rgb, width=0.0)
+    sh.commit()
+
+
 def _draw_connector_curve(
     pdf_page: Any,
     fitz_mod: Any,
@@ -68,7 +110,7 @@ def _draw_connector_curve(
     p_end: tuple[float, float],
     rgb: tuple[float, float, float],
 ) -> None:
-    """Draw a smooth dashed Bezier connector curve + endpoint pin dots between left highlight and right explanation card."""
+    """Draw a calm continuous Bezier connector curve + haloed pin dots between script highlight and card."""
     x0, y0 = p_start
     x3, y3 = p_end
     mid_x = (x0 + x3) * 0.5
@@ -78,11 +120,12 @@ def _draw_connector_curve(
     p3 = fitz_mod.Point(x3, y3)
     shape = pdf_page.new_shape()
     shape.draw_bezier(p0, p1, p2, p3)
-    shape.finish(color=rgb, width=1.35, dashes="[3 2] 0", stroke_opacity=0.88, closePath=False)
-    shape.draw_circle(p0, 2.7)
-    shape.finish(color=rgb, fill=rgb, width=0.8)
-    shape.draw_circle(p3, 2.7)
-    shape.finish(color=rgb, fill=rgb, width=0.8)
+    shape.finish(color=rgb, width=0.95, stroke_opacity=0.52, closePath=False)
+    for pt in (p0, p3):
+        shape.draw_circle(pt, 3.0)
+        shape.finish(color=(1.0, 1.0, 1.0), fill=(1.0, 1.0, 1.0), width=0.4)
+        shape.draw_circle(pt, 1.9)
+        shape.finish(color=rgb, fill=rgb, width=0.4)
     shape.commit()
 
 
@@ -105,7 +148,7 @@ def build_pdf_report(
 
     breakdown: list[dict[str, Any]] = list(result.get("breakdown") or [])
     script_pages: list[dict[str, Any]] = list(result.get("scriptPages") or [])
-    total_f = _float_val(result.get("totalAwarded"))
+    total_f = _resolve_total_awarded(result, breakdown)
     max_f = max(0.0, _float_val(result.get("maxMarks")))
     pct = (total_f / max_f * 100.0) if max_f > 0 else 0.0
     band = grade_band_for_percentage(pct)
@@ -172,37 +215,76 @@ def build_pdf_report(
             return measured_h
 
         def _draw_running_banner(pdf_page: Any, *, is_first: bool, page_badge: str, show_split_headers: bool = True) -> float:
-            hdr_html = (
-                f"<table style='width:100%;border-collapse:collapse;background-color:#0f172a;color:#ffffff;'>"
-                f"<tr>"
-                f"<td style='padding:4.5pt 8pt;font-weight:bold;font-size:{'10.2pt' if is_first else '9pt'};color:#ffffff;'>"
-                f"{escape(labels['title'])} &nbsp;·&nbsp; {escape(_clean_xml(paper_title))} "
-                f"<span style='font-weight:normal;color:#cbd5e1;'>({escape(_clean_xml(student_name))})</span></td>"
-                f"<td style='padding:4.5pt 8pt;text-align:right;font-size:8.4pt;color:#e2e8f0;'>"
-                f"<b>{escape(page_badge)}</b> &nbsp;|&nbsp; "
-                f"<b>{escape(labels['score'])}: {_num(total_f)}/{_num(max_f)} ({pct:.1f}% · {escape(band)})</b> &nbsp;|&nbsp; "
-                f"{escape(labels['confidence_short'])}: {conf_pct}%</td>"
-                f"</tr></table>"
+            _paint_apple_canvas(pdf_page, fitz, page_w, page_h)
+            # Crisp Apple light white header bar + bottom hairline
+            hdr_sh = pdf_page.new_shape()
+            hdr_sh.draw_rect(fitz.Rect(0, 0, page_w, 40.5))
+            hdr_sh.finish(color=None, fill=(1.0, 1.0, 1.0), width=0.0)
+            hdr_sh.draw_line(fitz.Point(0, 40.5), fitz.Point(page_w, 40.5))
+            hdr_sh.finish(color=(0.824, 0.824, 0.843), width=0.55)
+            hdr_sh.commit()
+
+            # Rounded vector score capsule pill on the right
+            pill_rect = fitz.Rect(586.0, 11.5, 760.0, 29.5)
+            pill_sh = pdf_page.new_shape()
+            pill_sh.draw_rect(pill_rect, radius=_rect_radius(pill_rect, 9.0))
+            pill_sh.finish(color=(0.886, 0.886, 0.906), fill=(0.949, 0.949, 0.969), width=0.45)
+            pill_sh.commit()
+
+            title_html = (
+                f"<div style='font-size:{'10.0pt' if is_first else '9.0pt'};color:#1D1D1F;padding-top:1pt;'>"
+                f"<b>{escape(labels['title'])}</b> &nbsp;·&nbsp; "
+                f"<span style='color:#6E6E73;'>{escape(_clean_xml(paper_title))} ({escape(_clean_xml(student_name))})</span></div>"
             )
-            pdf_page.insert_htmlbox(fitz.Rect(left_x0, 13.0, right_x1, 42.0), hdr_html, css=card_css, scale_low=0.75)
+            badge_html = (
+                f"<div style='text-align:right;font-size:7.6pt;color:#6E6E73;padding-top:2pt;'>"
+                f"{escape(page_badge)}</div>"
+            )
+            pill_html = (
+                f"<div style='text-align:center;font-size:7.9pt;color:#1D1D1F;padding-top:1.2pt;'>"
+                f"<b>{escape(labels['score'])}: {_num(total_f)}/{_num(max_f)}</b> "
+                f"<span style='color:#6E6E73;'>({pct:.1f}% · {escape(band)})</span></div>"
+            )
+            conf_html = (
+                f"<div style='text-align:right;font-size:7.8pt;color:#6E6E73;padding-top:1.5pt;'>"
+                f"{escape(labels['confidence_short'])} <b style='color:#1D1D1F;'>{conf_pct}%</b></div>"
+            )
+            pdf_page.insert_htmlbox(fitz.Rect(left_x0, 12.5, 456.0, 32.0), title_html, css=card_css, scale_low=0.72)
+            pdf_page.insert_htmlbox(fitz.Rect(458.0, 13.0, 581.0, 31.0), badge_html, css=card_css, scale_low=0.68)
+            pdf_page.insert_htmlbox(fitz.Rect(pill_rect.x0 + 4.0, 13.0, pill_rect.x1 - 4.0, 30.0), pill_html, css=card_css, scale_low=0.68)
+            pdf_page.insert_htmlbox(fitz.Rect(764.0, 13.0, right_x1, 31.0), conf_html, css=card_css, scale_low=0.72)
+
             if not show_split_headers:
-                return 47.0
-            col_bar_html_l = (
-                f"<div style='background-color:#f1f5f9;border:0.6pt solid #cbd5e1;padding:2.5pt 6pt;"
-                f"font-size:7.9pt;font-weight:bold;color:#334155;'>"
-                f"{escape(labels['scanned_col'])} &nbsp;<span style='font-weight:normal;color:#64748b;'>({escape(page_badge)})</span></div>"
+                return 49.0
+
+            cap_l = (
+                f"<div style='font-size:7.6pt;font-weight:bold;color:#6E6E73;'>"
+                f"{escape(labels['scanned_col'])} &nbsp;<span style='font-weight:normal;color:#8E8E93;'>({escape(page_badge)})</span></div>"
             )
-            col_bar_html_r = (
-                f"<div style='background-color:#f1f5f9;border:0.6pt solid #cbd5e1;padding:2.5pt 6pt;"
-                f"font-size:7.9pt;font-weight:bold;color:#334155;'>"
-                f"{escape(labels['explanations_col'])} &nbsp;"
-                f"<span style='font-weight:normal;font-size:7.3pt;color:#16a34a;'>■ Full</span> "
-                f"<span style='font-weight:normal;font-size:7.3pt;color:#d97706;'>■ Partial</span> "
-                f"<span style='font-weight:normal;font-size:7.3pt;color:#dc2626;'>■ Lost/Review</span></div>"
+            cap_r = (
+                f"<div style='font-size:7.6pt;font-weight:bold;color:#6E6E73;'>"
+                f"{escape(labels['explanations_col'])}</div>"
             )
-            pdf_page.insert_htmlbox(fitz.Rect(left_x0, 43.0, left_x1, 61.5), col_bar_html_l, css=card_css, scale_low=0.75)
-            pdf_page.insert_htmlbox(fitz.Rect(right_x0, 43.0, right_x1, 61.5), col_bar_html_r, css=card_css, scale_low=0.75)
-            return 65.0
+            pdf_page.insert_htmlbox(fitz.Rect(left_x0 + 2.0, 46.5, left_x1, 61.0), cap_l, css=card_css, scale_low=0.75)
+            pdf_page.insert_htmlbox(fitz.Rect(right_x0 + 2.0, 46.5, 692.0, 61.0), cap_r, css=card_css, scale_low=0.75)
+            leg_items = (
+                (706.0, (0.0, 0.478, 1.0), "Full"),
+                (742.0, (0.76, 0.49, 0.08), "Partial"),
+                (784.0, (0.557, 0.557, 0.576), "Review"),
+            )
+            leg_sh = pdf_page.new_shape()
+            for dot_x, rgb, _lbl in leg_items:
+                leg_sh.draw_circle(fitz.Point(dot_x, 51.8), 2.3)
+                leg_sh.finish(color=None, fill=rgb, width=0.0)
+            leg_sh.commit()
+            for dot_x, _rgb, lbl_txt in leg_items:
+                pdf_page.insert_htmlbox(
+                    fitz.Rect(dot_x + 5.0, 46.8, dot_x + 38.0, 60.5),
+                    f"<div style='font-size:7.1pt;color:#6E6E73;'>{lbl_txt}</div>",
+                    css=card_css,
+                    scale_low=0.75,
+                )
+            return 64.0
 
         def _safe_insert_card_htmlbox(
             pdf_page: Any,
@@ -216,35 +298,83 @@ def build_pdf_report(
             left_image_dims: tuple[int, int] = (960, 1356),
             page_badge: str = "",
             pane_width: Optional[float] = None,
+            draw_platter: bool = True,
         ) -> tuple[Any, float]:
-            """Insert a right-pane HTML card with strict spare >= 0 verification and guaranteed continuation fallback."""
+            """Insert a right-pane borderless card inside a native rounded Apple vector platter with strict spare >= 0."""
             _ = pane_width
-            try:
-                spare, _sc = pdf_page.insert_htmlbox(c_rect, html_snippet, css=css_str, scale_low=0.45)
-                if spare >= 0:
-                    return pdf_page, float(c_rect.y1) - float(spare)
-            except Exception:
-                spare = -1.0
+            st_col_c = _status_color_for_row(row)
+            pal_c = _palette_for_status(st_col_c)
+            inner_pad_l = 5.5 if draw_platter else 0.0
+            inner_pad_r = 3.5 if draw_platter else 0.0
+            inner_pad_y = 2.5 if draw_platter else 0.0
+
+            def _try_draw_on(target_p: Any, outer_r: Any, scale_min: float) -> Optional[float]:
+                inner_r = fitz.Rect(
+                    outer_r.x0 + inner_pad_l,
+                    outer_r.y0 + inner_pad_y,
+                    outer_r.x1 - inner_pad_r,
+                    outer_r.y1 - inner_pad_y,
+                )
+                try:
+                    # Measure exact used height on scratch page first? Use outer_r directly via spare check; draw platter cleanly underneath.
+                    if draw_platter:
+                        # Compute exact rendered bottom so platter hugs card content nicely
+                        spare_chk, _sc_chk = measure_probe_spare(inner_r, html_snippet, css_str, scale_min)
+                        if spare_chk < 0:
+                            return None
+                        used_end = min(outer_r.y1, max(outer_r.y0 + 26.0, inner_r.y1 - spare_chk + inner_pad_y + 1.0))
+                        # Re-measure against a generous rect to prevent extra bottom gap from outer_r padding
+                        if spare_chk < 6.0 and outer_r.y1 < pane_bottom_y - 4.0:
+                            probe_h = _measure_html_height(html_snippet, inner_r.width, css_str=css_str, floor_h=24.0, scale_low=scale_min)
+                            used_end = min(outer_r.y1, max(outer_r.y0 + 26.0, outer_r.y0 + probe_h + inner_pad_y * 2.0))
+                        _draw_apple_platter(
+                            target_p,
+                            fitz,
+                            fitz.Rect(outer_r.x0, outer_r.y0, outer_r.x1, used_end),
+                            radius_pts=8.0,
+                            accent_rgb=pal_c["pdf_rgb"],
+                        )
+                    spare, _sc = target_p.insert_htmlbox(inner_r, html_snippet, css=css_str, scale_low=scale_min)
+                    if spare >= 0:
+                        return float(inner_r.y1) - float(spare)
+                except Exception:
+                    return None
+                return None
+
+            def measure_probe_spare(rect_in: Any, snip: str, css_s: str, sc_min: float) -> tuple[float, float]:
+                if not measure_doc_closed:
+                    tp = measure_doc.new_page(width=page_w, height=page_h)
+                    try:
+                        return tp.insert_htmlbox(rect_in, snip, css=css_s, scale_low=sc_min)
+                    finally:
+                        try:
+                            measure_doc.delete_page(0)
+                        except Exception:
+                            pass
+                tmp_d = fitz.open()
+                try:
+                    tp = tmp_d.new_page(width=page_w, height=page_h)
+                    return tp.insert_htmlbox(rect_in, snip, css=css_s, scale_low=sc_min)
+                finally:
+                    tmp_d.close()
+
+            used_b = _try_draw_on(pdf_page, c_rect, 0.45)
+            if used_b is not None:
+                return pdf_page, used_b
 
             expanded_rect = fitz.Rect(c_rect.x0, c_rect.y0, c_rect.x1, pane_bottom_y)
-            try:
-                spare, _sc = pdf_page.insert_htmlbox(expanded_rect, html_snippet, css=css_str, scale_low=0.24)
-                if spare >= 0:
-                    return pdf_page, float(expanded_rect.y1) - float(spare)
-            except Exception:
-                pass
+            used_b = _try_draw_on(pdf_page, expanded_rect, 0.24)
+            if used_b is not None:
+                return pdf_page, used_b
 
             ov_page = doc.new_page(width=page_w, height=page_h)
             ov_badge = f"{page_badge} · cont." if page_badge else f"Q{row.get('questionNumber', '')}"
             ov_top = _draw_running_banner(ov_page, is_first=False, page_badge=ov_badge, show_split_headers=True)
             left_frame = fitz.Rect(left_x0, ov_top, left_x1, pane_bottom_y)
-            shape_bg = ov_page.new_shape()
-            shape_bg.draw_rect(left_frame)
-            shape_bg.finish(color=(0.79, 0.83, 0.88), fill=(0.973, 0.980, 0.988), width=0.7)
-            shape_bg.commit()
+            _draw_apple_platter(ov_page, fitz, left_frame, radius_pts=9.0, border_rgb=(0.824, 0.824, 0.843))
             if left_image_bytes:
                 iw, ih = left_image_dims
-                pad = 5.0
+                pad = 6.0
                 sc = min((left_frame.width - pad * 2) / float(max(1, iw)), (left_frame.height - pad * 2) / float(max(1, ih)))
                 dw, dh = iw * sc, ih * sc
                 ix0 = left_frame.x0 + (left_frame.width - dw) * 0.5
@@ -252,23 +382,27 @@ def build_pdf_report(
                 ov_page.insert_image(fitz.Rect(ix0, iy0, ix0 + dw, iy0 + dh), stream=left_image_bytes)
 
             full_rect = fitz.Rect(c_rect.x0, ov_top + 4.0, c_rect.x1, pane_bottom_y)
-            try:
-                spare2, _sc2 = ov_page.insert_htmlbox(full_rect, html_snippet, css=css_str, scale_low=0.16)
-                if spare2 >= 0:
-                    return ov_page, float(full_rect.y1) - float(spare2)
-            except Exception:
-                pass
+            used_b = _try_draw_on(ov_page, full_rect, 0.16)
+            if used_b is not None:
+                return ov_page, used_b
 
             qk = escape(_clean_xml(str(row.get("questionNumber") or "")))
             m_v = _num(row.get("marks"))
             mx_v = _num(row.get("maxQuestionMarks"))
             r_txt = escape(_truncate_clean(_clean_xml(str(row.get("reasoning") or "")), 420))
+            _draw_apple_platter(
+                ov_page,
+                fitz,
+                fitz.Rect(full_rect.x0, full_rect.y0, full_rect.x1, min(pane_bottom_y, full_rect.y0 + 96.0)),
+                radius_pts=8.0,
+                accent_rgb=pal_c["pdf_rgb"],
+            )
             safe_div = (
-                f"<div style='border:1pt solid #64748b;padding:6pt;font-size:7.6pt;color:#0f172a;'>"
+                f"<div style='padding:5pt 7pt;font-size:7.6pt;color:#1D1D1F;'>"
                 f"<b>Q{qk} — {escape(labels['score_prefix'])}: {m_v} / {mx_v}</b><br/>{r_txt}</div>"
             )
-            ov_page.insert_htmlbox(full_rect, safe_div, css=card_css, scale_low=0.25)
-            return ov_page, ov_top + 90.0
+            ov_page.insert_htmlbox(fitz.Rect(full_rect.x0 + 5.0, full_rect.y0 + 2.0, full_rect.x1 - 3.0, pane_bottom_y), safe_div, css=card_css, scale_low=0.25)
+            return ov_page, ov_top + 96.0
 
         def _build_subcards_for_row(
             row: dict[str, Any],
@@ -432,13 +566,10 @@ def build_pdf_report(
                     is_first_spread = False
 
                     left_frame = fitz.Rect(left_x0, pane_top, left_x1, pane_bottom)
-                    shape_bg = pdf_page.new_shape()
-                    shape_bg.draw_rect(left_frame)
-                    shape_bg.finish(color=(0.79, 0.83, 0.88), fill=(0.973, 0.980, 0.988), width=0.7)
-                    shape_bg.commit()
+                    _draw_apple_platter(pdf_page, fitz, left_frame, radius_pts=9.0, border_rgb=(0.824, 0.824, 0.843))
 
                     if ann_png:
-                        pad = 5.0
+                        pad = 6.0
                         avail_iw = left_frame.width - pad * 2
                         avail_ih = left_frame.height - pad * 2
                         sc = min(avail_iw / float(max(1, img_w)), avail_ih / float(max(1, img_h)))
@@ -453,13 +584,14 @@ def build_pdf_report(
 
                     if not chunk:
                         empty_note = labels["cover_excluded_note"] if is_cov else labels["blank_page_note"]
+                        note_rect = fitz.Rect(right_x0, pane_top + 10.0, right_x1, pane_top + 78.0)
+                        _draw_apple_platter(pdf_page, fitz, note_rect, radius_pts=8.5, accent_rgb=(0.557, 0.557, 0.576))
                         note_html = (
-                            f"<div style='background-color:#f8fafc;border:0.9pt solid #94a3b8;border-left:3pt solid #64748b;"
-                            f"padding:10pt 12pt;color:#334155;font-size:9pt;'>"
-                            f"<b>✓ {escape(badge_lbl)}</b><br/>{escape(empty_note)}</div>"
+                            f"<div style='padding:8pt 10pt;color:#48484A;font-size:8.6pt;'>"
+                            f"<b style='color:#1D1D1F;'>✓ {escape(badge_lbl)}</b><br/>{escape(empty_note)}</div>"
                         )
                         pdf_page.insert_htmlbox(
-                            fitz.Rect(right_x0, pane_top + 12.0, right_x1, pane_top + 130.0),
+                            fitz.Rect(note_rect.x0 + 5.0, note_rect.y0 + 3.0, note_rect.x1 - 4.0, note_rect.y1 - 3.0),
                             note_html,
                             css=card_css,
                             scale_low=0.75,
@@ -487,19 +619,28 @@ def build_pdf_report(
                             else ""
                         )
                         nav_prefix = "同页题目分布:" if language == "zh" else "Same-Page Questions:"
+                        nav_rect = fitz.Rect(right_x0, pane_top, right_x1, pane_top + 22.0)
+                        _draw_apple_platter(
+                            pdf_page,
+                            fitz,
+                            nav_rect,
+                            radius_pts=6.5,
+                            fill_rgb=(0.957, 0.973, 1.0),
+                            border_rgb=(0.788, 0.867, 0.973),
+                            accent_rgb=(0.0, 0.478, 1.0),
+                        )
                         nav_html = (
-                            f"<div style='background-color:#eff6ff;border:0.6pt solid #bfdbfe;border-left:2.5pt solid #2563eb;"
-                            f"padding:2pt 5pt;font-size:7.2pt;color:#1e3a8a;'>"
+                            f"<div style='padding:2pt 6pt;font-size:7.1pt;color:#0055B3;'>"
                             f"<b>{escape(nav_prefix)}</b> {shown_qs}{sib_txt}</div>"
                         )
                         nav_sp, _ = pdf_page.insert_htmlbox(
-                            fitz.Rect(right_x0, pane_top, right_x1, pane_top + 22.0),
+                            fitz.Rect(nav_rect.x0 + 4.0, nav_rect.y0 + 1.0, nav_rect.x1 - 3.0, nav_rect.y1 - 1.0),
                             nav_html,
                             css=card_css,
                             scale_low=0.65,
                         )
-                        used_nav_h = (22.0 - float(nav_sp)) if nav_sp >= 0 else 18.0
-                        eff_pane_top = pane_top + max(16.0, used_nav_h + 3.0)
+                        used_nav_h = (20.0 - float(nav_sp)) if nav_sp >= 0 else 18.0
+                        eff_pane_top = pane_top + max(16.0, used_nav_h + 5.0)
 
                     ideal_tops: list[float] = []
                     heights: list[float] = []
@@ -595,16 +736,13 @@ def build_pdf_report(
                 is_first_spread = False
 
                 left_frame = fitz.Rect(left_x0, pane_top, left_x1, pane_bottom)
-                shape_bg = pdf_page.new_shape()
-                shape_bg.draw_rect(left_frame)
-                shape_bg.finish(color=(0.79, 0.83, 0.88), fill=(0.985, 0.988, 0.992), width=0.7)
-                shape_bg.commit()
+                _draw_apple_platter(pdf_page, fitz, left_frame, radius_pts=9.0, border_rgb=(0.824, 0.824, 0.843))
 
-                cy = pane_top + 4.0
+                cy = pane_top + 6.0
                 for idx_b, (row, l_html, r_html, pair_h) in enumerate(chunk_b):
                     st_col = _status_color_for_row(row)
                     pal = _palette_for_status(st_col)
-                    y_end = pane_bottom - 2.0 if idx_b == len(chunk_b) - 1 else min(pane_bottom - 2.0, cy + pair_h + 6.0)
+                    y_end = pane_bottom - 4.0 if idx_b == len(chunk_b) - 1 else min(pane_bottom - 4.0, cy + pair_h + 6.0)
                     _safe_insert_card_htmlbox(
                         pdf_page,
                         fitz.Rect(left_x0 + 6.0, cy, left_x1 - 6.0, y_end),
@@ -613,6 +751,7 @@ def build_pdf_report(
                         pane_bottom_y=pane_bottom,
                         row=row,
                         page_badge=badge_b,
+                        draw_platter=False,
                     )
                     target_p_b, _b_end = _safe_insert_card_htmlbox(
                         pdf_page,
@@ -634,13 +773,13 @@ def build_pdf_report(
                     cy = min(pane_bottom, cy + pair_h + 10.0)
 
         end_style = (
-            "body, div, td, th, span, p, li { font-family: sans-serif; font-size: 8.8pt; color: #0f172a; line-height: 1.34; } "
-            "h1 { font-size: 13.2pt; color: #0f172a; margin: 0 0 4pt 0; } "
-            "h2 { font-size: 10.2pt; color: #1e3a8a; margin: 5pt 0 3.5pt 0; border-bottom: 0.8pt solid #cbd5e1; padding-bottom: 1.5pt; } "
-            "table { width: 100%; border-collapse: collapse; margin-bottom: 5pt; } "
-            "th, td { border: 0.6pt solid #cbd5e1; padding: 3pt 5.5pt; vertical-align: top; text-align: left; } "
-            "th { background-color: #f1f5f9; font-size: 8.2pt; color: #334155; } "
-            ".box { background-color: #f8fafc; border: 0.6pt solid #cbd5e1; padding: 5.5pt 7.5pt; margin-bottom: 5pt; }"
+            "body, div, td, th, span, p, li { font-family: sans-serif; font-size: 8.5pt; color: #1D1D1F; line-height: 1.34; } "
+            "h1 { font-size: 12.6pt; color: #1D1D1F; margin: 0 0 4pt 0; } "
+            "h2 { font-size: 9.8pt; color: #1D1D1F; margin: 4pt 0 3.5pt 0; border-bottom: 0.6pt solid #E5E5EA; padding-bottom: 1.5pt; } "
+            "table { width: 100%; border-collapse: collapse; margin-bottom: 4pt; } "
+            "th, td { border: 0.5pt solid #E5E5EA; padding: 3pt 5.5pt; vertical-align: top; text-align: left; } "
+            "th { background-color: #F5F5F7; font-size: 8.0pt; color: #6E6E73; } "
+            ".box { background-color: #F8F8FA; border: 0.5pt solid #E5E5EA; padding: 5.5pt 7.5pt; margin-bottom: 4pt; }"
         )
         end_blocks = _build_end_summary_blocks(
             result,
@@ -649,14 +788,15 @@ def build_pdf_report(
             language=language,
             labels=labels,
             chart_chunk_size=10,
+            vector_bars=True,
         )
-        summary_w = right_x1 - left_x0
-        summary_top = 48.0
+        summary_w = right_x1 - left_x0 - 16.0
+        summary_top = 49.0
         summary_bottom = page_h - 18.0
         summary_avail_h = summary_bottom - summary_top
 
         measured_end_blocks: list[tuple[str, float]] = [
-            (blk, min(summary_avail_h - 2.0, _measure_html_height(f"<div>{blk}</div>", summary_w, css_str=end_style, floor_h=34.0)))
+            (blk, min(summary_avail_h - 4.0, _measure_html_height(f"<div>{blk}</div>", summary_w, css_str=end_style, floor_h=34.0) + 10.0))
             for blk in end_blocks
             if blk.strip()
         ]
@@ -667,7 +807,7 @@ def build_pdf_report(
         cur_pack: list[tuple[str, float]] = []
         cur_ph = 0.0
         for blk_html, blk_h in measured_end_blocks:
-            need_h = blk_h + (5.0 if cur_pack else 0.0)
+            need_h = blk_h + (8.0 if cur_pack else 0.0)
             if cur_pack and (cur_ph + need_h > summary_avail_h):
                 packed_pages.append(cur_pack)
                 cur_pack = [(blk_html, blk_h)]
@@ -689,20 +829,36 @@ def build_pdf_report(
             for i_b, (blk_html, blk_h) in enumerate(pack):
                 is_last_in_page = i_b == len(pack) - 1
                 y_box_end = summary_bottom if is_last_in_page else min(summary_bottom, y_cur + blk_h + 6.0)
+                inner_rect = fitz.Rect(left_x0 + 8.0, y_cur + 5.0, right_x1 - 8.0, y_box_end - 5.0)
+                platter_h = min(y_box_end, y_cur + blk_h + 2.0)
+                _draw_apple_platter(
+                    end_p,
+                    fitz,
+                    fitz.Rect(left_x0, y_cur, right_x1, max(y_cur + 28.0, platter_h)),
+                    radius_pts=9.0,
+                    border_rgb=(0.824, 0.824, 0.843),
+                )
                 spare, _sc = end_p.insert_htmlbox(
-                    fitz.Rect(left_x0, y_cur, right_x1, y_box_end),
+                    inner_rect,
                     f"<div>{blk_html}</div>",
                     css=end_style,
                     scale_low=0.38,
                 )
                 if spare >= 0:
-                    used = max(24.0, (y_box_end - y_cur) - float(spare))
-                    y_cur = min(summary_bottom, y_cur + used + 5.0)
+                    used = max(28.0, (inner_rect.height - float(spare)) + 10.0)
+                    y_cur = min(summary_bottom, y_cur + used + 8.0)
                 else:
                     fresh_p = doc.new_page(width=page_w, height=page_h)
                     fy = _draw_running_banner(fresh_p, is_first=False, page_badge=sum_badge, show_split_headers=False)
-                    fresh_p.insert_htmlbox(
+                    _draw_apple_platter(
+                        fresh_p,
+                        fitz,
                         fitz.Rect(left_x0, fy, right_x1, summary_bottom),
+                        radius_pts=9.0,
+                        border_rgb=(0.824, 0.824, 0.843),
+                    )
+                    fresh_p.insert_htmlbox(
+                        fitz.Rect(left_x0 + 8.0, fy + 5.0, right_x1 - 8.0, summary_bottom - 5.0),
                         f"<div>{blk_html}</div>",
                         css=end_style,
                         scale_low=0.25,

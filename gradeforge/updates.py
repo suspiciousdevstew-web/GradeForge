@@ -13,7 +13,7 @@ import requests
 from . import __version__
 
 
-DEFAULT_RELEASES_API = "https://api.github.com/repos/kairuisu/GradeForge/releases/latest"
+DEFAULT_RELEASES_API = "https://api.github.com/repos/suspiciousdevstew-web/GradeForge/releases/latest"
 
 
 def check_for_updates(*, timeout: float = 5.0) -> dict[str, Any]:

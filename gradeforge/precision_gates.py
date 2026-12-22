@@ -25,6 +25,7 @@ from .schemas import (
 from .symbolic_verifier import (
     _SHOW_ALL_WORKING_RE,
     parse_math_expression,
+    strip_math_prose_wrapper,
 )
 from .precision_rubric import (
     NUMBER_TOKEN_RE,
@@ -203,7 +204,7 @@ def _enforce_anti_implication_and_double_counting(
                 smaller = min(len(set_i), len(set_j))
                 overlap_ratio = len(set_i & set_j) / max(1, smaller)
                 combined_q = pt_i.verbatimQuote if len(pt_i.verbatimQuote) >= len(pt_j.verbatimQuote) else pt_j.verbatimQuote
-                has_two_clauses = bool(re.search(r"\b(?:and|also|while|whereas|but)\b|[,;.]\s+\S", combined_q, re.IGNORECASE))
+                has_two_clauses = bool(re.search(r"\b(?:and|also|while|whereas|but)\b|[,;.]\s*\S|\([^()]+,[^()]+\)|=.*=", combined_q, re.IGNORECASE))
                 if overlap_ratio >= 0.85 and not has_two_clauses:
                     # Keep whichever point's requirement has stronger token overlap with the shared quote
                     req_i_ov = len(set(tokenize(pt_i.requirement)) & set_i)
@@ -782,7 +783,7 @@ def _extract_target_math_candidates(
             flags=re.IGNORECASE,
         ).strip(" ;:.")
         core_target = re.sub(r"(?i)\s+(?:or\s+e\.?g\.?|condone|accept|allow)\b.*$", "", core_target).strip(" ;:.")
-        core_target = re.sub(r"[\(\[\{]+\s*$", "", core_target).strip(" ;:.")
+        core_target = strip_math_prose_wrapper(re.sub(r"[\(\[\{]+\s*$", "", core_target).strip(" ;:."))
         if core_target and not re.search(r"(?i)\b(?:attempt|substitut|eliminat|differenti|integrat|correct|valid|method|working|form)\b", core_target):
             if parse_math_expression(core_target) is not None and not _BARE_SINGLE_VAR_LHS_RE.match(core_target):
                 cands.append(core_target)
@@ -792,7 +793,7 @@ def _extract_target_math_candidates(
             r"([0-9a-zA-Zθ\\()+\-−*/.\s]{1,36}(?:<=|>=|≤|≥|<|>)[0-9a-zA-Zθ\\()+\-−*/.\s]{1,36}(?:(?:<=|>=|≤|≥|<|>)[0-9a-zA-Zθ\\()+\-−*/.\s]{1,36})?)",
             core_target or req_clean,
         ):
-            iq_s = ineq_m.group(1).strip(" ;,:")
+            iq_s = strip_math_prose_wrapper(ineq_m.group(1).strip(" ;,:"))
             if parse_math_expression(iq_s) is not None:
                 cands.append(iq_s)
 

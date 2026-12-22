@@ -168,10 +168,10 @@ def _disambiguate_main_question_via_rubric(
 
 
 _AUTHORITATIVE_BANNER_Q_PATTERNS: tuple[re.Pattern[str], ...] = (
-    re.compile(r"第\s*([1-9][0-9]?)\s*(?:[题盟问]|[Il1rBnt]?[te]m)", re.IGNORECASE),
-    re.compile(r"(?:^|\b|(?<=[\u4e00-\u9fff0-9]))(?:[Il1rBnt]?tem|nem)\s*([1-9][0-9]?)\b.*(?:edexcel|cambridge|caie|ial|wma|wfm|wme|wdm|may|june|jan|oct|nov|[·.]\s*Q\s*\d)", re.IGNORECASE),
+    re.compile(r"第\s*([1-9][0-9]?)\s*(?:[题盟问]|[Il1rBn]?t?[eéè]m)", re.IGNORECASE),
+    re.compile(r"(?:^|\b|[\s#*·]|(?<=[\u4e00-\u9fff0-9]))(?:[Il1rBn]?t?[eéè]m|nem)\s*([1-9][0-9]?)\b.*(?:edexcel|cambridge|caie|ial|wma|wfm|wme|wdm|may|june|jan|oct|nov|[·.]\s*Q\s*\d)", re.IGNORECASE),
     re.compile(r"[·.]\s*Q\s*([1-9][0-9]?)\b"),
-    re.compile(r"^\s*(?:MP\s*([1-9][0-9]?)\b.*(?:\b[Il1rBnt]?tem\b|[·.]\s*Q\b)|question\s+([1-9][0-9]?)\s*$)", re.IGNORECASE),
+    re.compile(r"^\s*(?:MP\s*([1-9][0-9]?)\b.*(?:\b[Il1rBn]?t?[eéè]m\b|[·.]\s*Q\b)|question\s+([1-9][0-9]?)\s*$)", re.IGNORECASE),
 )
 
 
@@ -185,7 +185,7 @@ _OCR_ALPHA_B_CONFUSION_RE = re.compile(r"^\s*\(([q6])\)\s+([A-Za-z].{4,})$", re.
 
 
 _WORKSHEET_BANNER_STRIP_RE = re.compile(
-    r"^\s*(?:\[Question\s+\d+\s+Context\]\s*:\s*)?(?:MP\d+\s*(?:\d+\s*)?|第\s*\d+\s*[题盟问]?\s*)?(?:[Il1rBnt]?tem|nem)\s*\d+\b.*(?:Edexcel|Cambridge|IAL|WMA|WFM|[·.]\s*Q\s*\d).*$",
+    r"^\s*(?:\[Question\s+\d+\s+Context\]\s*:\s*)?(?:MP\d+\s*(?:\d+\s*)?|第\s*\d+\s*[题盟问]?\s*|[*#·\s]+\d*\s*\d*\s*)?(?:[Il1rBn]?t?[eéè]m|nem)\s*\d+\b.*(?:Edexcel|Cambridge|IAL|WMA|WFM|WME|[·.]\s*Q\s*\d).*$",
     re.IGNORECASE,
 )
 

@@ -1,4 +1,4 @@
-# GradeForge v5.5.9 regression test suite:
+# GradeForge v5.6.0 regression test suite:
 # 1. Sub-part (a)(i) / (a)(ii) duplicated parent total-mark conservation & cover-page preamble removal
 # 2. Mark-scheme OR / '/' / owtte / block-level OR routes vs conjunctive AND operator semantics
 # 3. On-device ROI-strip dual-engine OCR (Apple Vision + RapidOCR PP-OCRv4) & clean scannedAnswer display
@@ -31,7 +31,7 @@ from gradeforge.schemas import ExtractedDocument, MarkingResult, PrecisionOption
 
 
 def test_version_bumped_to_470() -> None:
-    assert __version__ == "5.5.9"
+    assert __version__ == "5.6.0"
 
 
 def test_roman_subpart_duplicate_three_mark_parent_total_fixed() -> None:

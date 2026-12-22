@@ -442,6 +442,16 @@ def _close_top_grouped_printed_block(out: list[dict[str, Any]]) -> None:
     if not printed_idx:
         return
 
+    # Pre-scan right-half handwritten sub-question markers (e.g. 'a)', 'b)', '5) 9=a+10b') so
+    # student working written beside left-aligned printed stems is never erased into printed_question.
+    right_hw_marker_ys = [
+        float(it.get("y", 1.0))
+        for it in out
+        if it.get("ocrLayer") == "student_answer"
+        and float(it.get("x", 0.0)) >= 0.45
+        and re.match(r"^\s*(?:\(?[a-h1-9]\)|[a-h]\s*[:.])", str(it.get("text") or "").strip(), re.I)
+    ]
+
     # 1. Close lines sandwiched between verified top printed prompts
     for p_pos in range(len(printed_idx) - 1):
         i0, i1 = printed_idx[p_pos], printed_idx[p_pos + 1]
@@ -478,7 +488,28 @@ def _close_top_grouped_printed_block(out: list[dict[str, Any]]) -> None:
         eq_cnt = sum(1 for item in mid_student if "=" in str(item.get("text") or ""))
         if y_gap > 0.055 and eq_cnt >= 2 and not is_compact_figure_labels:
             continue
+        prev_p_txt = str(out[i0].get("text") or "").strip()
+        introduces_centered_eq = bool(
+            re.search(
+                r"(?i)\b(?:show\s+that|equation|where|given\s+that|defined\s+by|curve|graph|such\s+that|find|solve)\s*$",
+                prev_p_txt,
+            )
+        )
         for item in mid_student:
+            it_x = float(item.get("x", 0.0))
+            it_y = float(item.get("y", 1.0))
+            it_txt = str(item.get("text") or "").strip()
+            if not is_compact_figure_labels:
+                if it_x >= 0.60 and not _STANDALONE_PAREN_MARK_RE.match(it_txt):
+                    continue
+                if re.match(r"^\s*[1-9a-h]\s*\)", it_txt, re.I):
+                    continue
+                if (
+                    it_x >= 0.46
+                    and "=" in it_txt
+                    and (any(ym <= it_y + 0.04 for ym in right_hw_marker_ys) or not introduces_centered_eq)
+                ):
+                    continue
             item["ocrLayer"] = "printed_question"
             item["isPrintedQuestion"] = True
             item["printedConfidence"] = 0.88

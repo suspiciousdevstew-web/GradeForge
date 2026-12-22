@@ -193,7 +193,7 @@ class V36SideBySideAnnotatedExportTests(unittest.TestCase):
             # 1. Verify Landscape Side-by-Side PDF Report
             pdf_bytes = build_pdf_report(
                 sample_result,
-                student_name="Steven",
+                student_name="Candidate A",
                 paper_title="WFM01 Summer 2023",
                 report_language="en",
             )
@@ -224,7 +224,7 @@ class V36SideBySideAnnotatedExportTests(unittest.TestCase):
             # 2. Verify Landscape Side-by-Side DOCX Report with embedded annotated page PNGs
             docx_bytes = build_docx_report(
                 sample_result,
-                student_name="Steven",
+                student_name="Candidate A",
                 paper_title="WFM01 Summer 2023",
                 report_language="en",
             )
@@ -247,7 +247,7 @@ class V36SideBySideAnnotatedExportTests(unittest.TestCase):
             # 3. Verify Standalone HTML Report & Server HTML/History export routes
             html_str = build_report_html(
                 sample_result,
-                student_name="Steven",
+                student_name="Candidate A",
                 paper_title="WFM01 Summer 2023",
                 report_language="en",
             )
@@ -255,7 +255,7 @@ class V36SideBySideAnnotatedExportTests(unittest.TestCase):
             self.assertLess(html_str.find("data:image/png;base64,"), html_str.find("Overall Marking Confidence Rating"))
 
             html_resp = export_report(
-                {"result": sample_result, "format": "html", "studentName": "Steven", "paperTitle": "WFM01"}
+                {"result": sample_result, "format": "html", "studentName": "Candidate A", "paperTitle": "WFM01"}
             )
             self.assertEqual(html_resp.status_code, 200)
             self.assertIn("text/html", html_resp.media_type)
@@ -265,7 +265,7 @@ class V36SideBySideAnnotatedExportTests(unittest.TestCase):
             _hs_before = _hs_test.read()
             hist_backup = HISTORY_FILE.read_bytes() if HISTORY_FILE.exists() else None
             try:
-                rows = add_history({**sample_result, "awardedMarks": 8.0, "studentName": "Steven", "paperTitle": "WFM01"})
+                rows = add_history({**sample_result, "awardedMarks": 8.0, "studentName": "Candidate A", "paperTitle": "WFM01"})
                 hid = rows[0]["id"]
                 hist_pdf_resp = export_history_entry(hid, {"format": "pdf"})
                 self.assertEqual(hist_pdf_resp.status_code, 200)
@@ -330,7 +330,7 @@ class V36SideBySideAnnotatedExportTests(unittest.TestCase):
             + "\n".join(f"Q{(i // 4) + 1}({chr(65 + (i % 4))}): Detailed examiner check completed." for i in range(32)),
             "breakdown": breakdown,
         }
-        pdf_bytes = build_pdf_report(large_result, student_name="Steven Su", paper_title="FP1 32-Part Paper", report_language="en")
+        pdf_bytes = build_pdf_report(large_result, student_name="Sample Candidate", paper_title="FP1 32-Part Paper", report_language="en")
         with fitz.open(stream=pdf_bytes, filetype="pdf") as doc:
             self.assertGreaterEqual(len(doc), 12)
             for idx, page in enumerate(doc):

@@ -127,7 +127,7 @@ class V310PdfExplanationCompletenessTests(unittest.TestCase):
                 ],
             }
 
-            pdf_bytes = build_pdf_report(sample_result, student_name="Steven", paper_title="FP1", report_language="zh")
+            pdf_bytes = build_pdf_report(sample_result, student_name="Candidate A", paper_title="FP1", report_language="zh")
             with fitz.open(stream=pdf_bytes, filetype="pdf") as doc:
                 page2_txt = unicodedata.normalize("NFKC", doc[1].get_text("text"))
                 all_txt = unicodedata.normalize("NFKC", "\n".join(p.get_text("text") for p in doc))
@@ -204,7 +204,7 @@ class V310PdfExplanationCompletenessTests(unittest.TestCase):
                 ],
                 "breakdown": breakdown,
             }
-            pdf_bytes = build_pdf_report(result, student_name="Alex", paper_title="Dense FP1", report_language="en")
+            pdf_bytes = build_pdf_report(result, student_name="Candidate B", paper_title="Dense FP1", report_language="en")
             with fitz.open(stream=pdf_bytes, filetype="pdf") as doc:
                 spread_texts = [
                     unicodedata.normalize("NFKC", p.get_text("text"))
