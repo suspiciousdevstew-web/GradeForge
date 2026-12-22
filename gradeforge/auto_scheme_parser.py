@@ -85,9 +85,10 @@ _WORKSHEET_BANNER_RE = re.compile(
     r"(?:(?:Edexcel|Cambridge|IAL|WMA|WFM|WME|WPH|WDM)[A-Za-z0-9().·.\-\s]*?[·.\-]\s*Q\s*([1-9][0-9]?)\b|[·.\-]\s*Q\s*([1-9][0-9]?)\b)?"
     r"|(?:Edexcel|Cambridge|IAL|WMA|WFM|WME|WPH|WDM)[A-Za-z0-9().·.\-\s]*?[·.\-]\s*Q\s*([1-9][0-9]?)\b"
     r")"
-    r"(?:.*?(\d{1,2})\s*(?:S\s*)?mar[a-z]{1,4}s?\b)?",
+    r"(?:.*?(\d{1,2})\s*(?:(?:[S分]\s*)?mar[a-z]{1,4}s?\b|分))?",
     re.IGNORECASE,
 )
+_BANNER_MARGIN_MARK_RE = re.compile(r"\b(\d{1,2})\s*(?:(?:[S分]\s*)?mar[a-z]{1,4}s?\b|分)", re.IGNORECASE)
 _PUNCT_MAIN_Q_HEAD_RE = re.compile(
     r"^\s*(?:Q(?:uestion)?\s*([1-9][0-9]?)|([1-9][0-9]?)\s*(?:\.(?!\d)|[)、．:]))\s*(.*)$",
     re.IGNORECASE,
@@ -102,6 +103,10 @@ _ROMAN_SUB_RE = re.compile(
 )
 _INLINE_SUB_ROMAN_RE = re.compile(
     r"^\s*(?:\(([a-h])\)\s*\((i{1,3}|iv|v|vi{0,3}|ix|x)\)|([a-h])\)\s*\((i{1,3}|iv|v|vi{0,3}|ix|x)\))\s*(.*)$",
+    re.IGNORECASE,
+)
+_INLINE_ROMAN_ALPHA_RE = re.compile(
+    r"^\s*(?:\((i{1,3}|iv|v|vi{0,3}|ix|x)\)\s*\(([a-h])\)|(i{1,3}|iv|v|vi{0,3}|ix|x)\)\s*\(([a-h])\))\s*(.*)$",
     re.IGNORECASE,
 )
 _ROMAN_SUFFIX_RE = re.compile(r"^([1-9][0-9]?\([A-H]\))\(([IVX]+)\)$", re.IGNORECASE)
@@ -139,8 +144,13 @@ def detect_paper_exam_board(problem_text: str, paper_title: str = "", requested_
     return "auto"
 
 
-def _canon_q(mq: str, alpha: str = "", rom: str = "") -> str:
+def _canon_q(mq: str, alpha: str = "", rom: str = "", *, roman_outer: bool = False) -> str:
     out = mq
+    if roman_outer and rom:
+        out += f"({rom.upper()})"
+        if alpha:
+            out += f"({alpha.upper()})"
+        return out
     if alpha:
         out += f"({alpha.upper()})"
     if rom:
@@ -327,7 +337,10 @@ def _extract_ordered_printed_entries(
                 ]
                 max_prn_y = max(printed_ys) if printed_ys else 0.42
             else:
+                printed_ys = []
                 max_prn_y = 1.0
+
+            prn_cap_y = min(max_prn_y + 0.015, 0.72) if printed_ys else 0.45
 
             for col_x, col_w, sy, st, sl, sp_flag, detached in col_items:
                 if sl == "crossed_out":
@@ -353,29 +366,52 @@ def _extract_ordered_printed_entries(
                     ):
                         keep = True
                 elif sl in {"student_answer", ""}:
-                    if sy <= min(max_prn_y + 0.015, 0.45):
+                    if sy <= prn_cap_y:
                         looks_like_printed_sub = bool(
                             col_x <= 0.24 and re.match(r"^\((?:[a-h]|i{1,3}|iv|v|vi{0,3})\)\s+(?:[A-Z]|\()", st)
+                        )
+                        looks_like_standalone_printed_sub = bool(
+                            printed_ys
+                            and 0.06 <= col_x <= 0.24
+                            and sy < max_prn_y
+                            and re.match(r"^\((?:[a-h]|i{1,3}|iv|v|vi{0,3})\)$", st)
                         )
                         looks_like_printed_formula = bool(
                             0.28 <= col_x <= 0.72 and not re.search(r"=>|∴|\b202\d{5}\b", st) and sy < max_prn_y
                         )
-                        if looks_like_printed_sub or looks_like_printed_formula or _MARK_LIKE_MARGIN_RE.search(st):
+                        if (
+                            looks_like_printed_sub
+                            or looks_like_standalone_printed_sub
+                            or looks_like_printed_formula
+                            or _MARK_LIKE_MARGIN_RE.search(st)
+                        ):
                             keep = True
 
                 if keep:
-                    entries.append(
-                        {
-                            "pageIdx": p_idx,
-                            "colId": col_id,
-                            "colX": col_x,
-                            "colW": col_w,
-                            "y": sy,
-                            "text": st,
-                            "detachedBracket": detached,
-                            "explicitMainQuestion": pg.get("explicitMainQuestion"),
-                        }
-                    )
+                    ban_margin_marks: Optional[float] = None
+                    m_ban_check = _WORKSHEET_BANNER_RE.search(st)
+                    if m_ban_check and not m_ban_check.group(6):
+                        for ox, _ow, oy, ot, _ol, _osp, _odet in col_items:
+                            if ox >= 0.68 and abs(oy - sy) <= 0.025:
+                                m_bm = _BANNER_MARGIN_MARK_RE.search(ot)
+                                if m_bm:
+                                    b_val = float(m_bm.group(1))
+                                    if 1.0 <= b_val <= 30.0:
+                                        ban_margin_marks = b_val
+                                        break
+                    ent_dict: dict[str, Any] = {
+                        "pageIdx": p_idx,
+                        "colId": col_id,
+                        "colX": col_x,
+                        "colW": col_w,
+                        "y": sy,
+                        "text": st,
+                        "detachedBracket": detached,
+                        "explicitMainQuestion": pg.get("explicitMainQuestion"),
+                    }
+                    if ban_margin_marks is not None:
+                        ent_dict["bannerMarks"] = ban_margin_marks
+                    entries.append(ent_dict)
 
     return entries, declared_max, preharvested_totals
 
@@ -642,6 +678,8 @@ def extract_paper_problem_context(
     main_past_ref: dict[str, str] = {}
     current_main = ""
     current_alpha = ""
+    current_roman = ""
+    roman_outer = False
     prev_main_int = 0
     last_q_idx = -1
     seen_item_counter = 0
@@ -674,9 +712,13 @@ def extract_paper_problem_context(
         if m_ban:
             seen_item_counter += 1
             item_no, q_past, ban_marks = _parse_banner_match(m_ban, seen_item_counter)
+            if ban_marks is None and ent.get("bannerMarks") is not None:
+                ban_marks = float(ent["bannerMarks"])
             target_main = str(int(item_no)) if (use_sequential_item_ids or not q_past) else str(int(q_past))
             current_main = target_main
             current_alpha = ""
+            current_roman = ""
+            roman_outer = False
             prev_main_int = int(target_main)
             last_q_idx = -1
             if q_past:
@@ -730,6 +772,8 @@ def extract_paper_problem_context(
                 matched_main = True
                 current_main = str(cand)
                 current_alpha = ""
+                current_roman = ""
+                roman_outer = False
                 prev_main_int = cand
                 rest_after = cand_rest
         elif m_bmain:
@@ -748,28 +792,42 @@ def extract_paper_problem_context(
                 matched_main = True
                 current_main = str(cand)
                 current_alpha = ""
+                current_roman = ""
+                roman_outer = False
                 prev_main_int = cand
                 rest_after = cand_rest
 
         if matched_main:
-            m_sr = _INLINE_SUB_ROMAN_RE.match(rest_after)
-            if m_sr:
+            m_ra = _INLINE_ROMAN_ALPHA_RE.match(rest_after)
+            m_sr = None if m_ra else _INLINE_SUB_ROMAN_RE.match(rest_after)
+            if m_ra:
+                roman_outer = True
+                current_roman = (m_ra.group(1) or m_ra.group(3)).upper()
+                current_alpha = (m_ra.group(2) or m_ra.group(4)).upper()
+                rest_after = m_ra.group(5).strip()
+                q_id = _canon_q(current_main, current_alpha, current_roman, roman_outer=True)
+            elif m_sr:
+                roman_outer = False
                 current_alpha = (m_sr.group(1) or m_sr.group(3)).upper()
-                rom = (m_sr.group(2) or m_sr.group(4)).upper()
+                current_roman = (m_sr.group(2) or m_sr.group(4)).upper()
                 rest_after = m_sr.group(5).strip()
-                q_id = _canon_q(current_main, current_alpha, rom)
+                q_id = _canon_q(current_main, current_alpha, current_roman)
             else:
                 m_sa = _ALPHA_SUB_RE.match(rest_after)
                 if m_sa:
+                    roman_outer = False
                     current_alpha = (m_sa.group(1) or m_sa.group(2)).upper()
+                    current_roman = ""
                     rest_after = m_sa.group(3).strip()
                     q_id = _canon_q(current_main, current_alpha)
                 else:
                     m_srom = _ROMAN_SUB_RE.match(rest_after)
                     if m_srom:
-                        rom = (m_srom.group(1) or m_srom.group(2)).upper()
+                        roman_outer = True
+                        current_roman = (m_srom.group(1) or m_srom.group(2)).upper()
+                        current_alpha = ""
                         rest_after = m_srom.group(3).strip()
-                        q_id = _canon_q(current_main, "", rom)
+                        q_id = _canon_q(current_main, "", current_roman, roman_outer=True)
                     else:
                         q_id = _canon_q(current_main)
             stem_clean = rest_after
@@ -783,39 +841,67 @@ def extract_paper_problem_context(
                         current_main = init_m
                         prev_main_int = int(init_m) if init_m.isdigit() else 1
 
-                m_sr = _INLINE_SUB_ROMAN_RE.match(stem_clean)
-                if m_sr:
+                m_ra = _INLINE_ROMAN_ALPHA_RE.match(stem_clean)
+                m_sr = None if m_ra else _INLINE_SUB_ROMAN_RE.match(stem_clean)
+                if m_ra:
                     _ensure_main_started()
+                    roman_outer = True
+                    current_roman = (m_ra.group(1) or m_ra.group(3)).upper()
+                    current_alpha = (m_ra.group(2) or m_ra.group(4)).upper()
+                    stem_clean = m_ra.group(5).strip()
+                    q_id = _canon_q(current_main, current_alpha, current_roman, roman_outer=True)
+                elif m_sr:
+                    _ensure_main_started()
+                    roman_outer = False
                     current_alpha = (m_sr.group(1) or m_sr.group(3)).upper()
-                    rom = (m_sr.group(2) or m_sr.group(4)).upper()
+                    current_roman = (m_sr.group(2) or m_sr.group(4)).upper()
                     stem_clean = m_sr.group(5).strip()
-                    q_id = _canon_q(current_main, current_alpha, rom)
+                    q_id = _canon_q(current_main, current_alpha, current_roman)
                 else:
                     m_a = _ALPHA_SUB_RE.match(stem_clean)
                     if m_a:
                         _ensure_main_started()
                         cand_a = (m_a.group(1) or m_a.group(2)).upper()
                         cur_page_col = (int(ent.get("pageIdx", 0)), int(ent.get("colId", 0)))
-                        if cand_a == "A" and current_main in alpha_a_origin and alpha_a_origin[current_main] != cur_page_col:
+                        if (
+                            cand_a == "A"
+                            and not (roman_outer and current_roman)
+                            and current_main in alpha_a_origin
+                            and alpha_a_origin[current_main] != cur_page_col
+                        ):
                             prev_main_int = (int(current_main) if current_main.isdigit() else prev_main_int) + 1
                             current_main = str(prev_main_int)
                             current_alpha = ""
+                            current_roman = ""
+                            roman_outer = False
                         stem_clean = m_a.group(3).strip()
                         current_alpha = cand_a
-                        if cand_a == "A":
-                            alpha_a_origin.setdefault(current_main, cur_page_col)
-                        q_id = _canon_q(current_main, current_alpha)
+                        if roman_outer and current_roman:
+                            q_id = _canon_q(current_main, current_alpha, current_roman, roman_outer=True)
+                        else:
+                            current_roman = ""
+                            if cand_a == "A":
+                                alpha_a_origin.setdefault(current_main, cur_page_col)
+                            q_id = _canon_q(current_main, current_alpha)
                     else:
                         m_rom = _ROMAN_SUB_RE.match(stem_clean)
                         if m_rom:
                             _ensure_main_started()
                             rom = (m_rom.group(1) or m_rom.group(2)).upper()
                             stem_clean = m_rom.group(3).strip()
-                            q_id = _canon_q(current_main, current_alpha, rom)
+                            if roman_outer or not current_alpha:
+                                roman_outer = True
+                                current_roman = rom
+                                current_alpha = ""
+                                q_id = _canon_q(current_main, "", current_roman, roman_outer=True)
+                            else:
+                                current_roman = rom
+                                q_id = _canon_q(current_main, current_alpha, rom)
 
+        ent_pidx = int(ent.get("pageIdx", 0))
         if q_id:
-            if "(A)" in q_id:
-                alpha_a_origin.setdefault(current_main, (int(ent.get("pageIdx", 0)), int(ent.get("colId", 0))))
+            if "(A)" in q_id and not roman_outer:
+                alpha_a_origin.setdefault(current_main, (ent_pidx, int(ent.get("colId", 0))))
             past_note = main_past_ref.get(current_main, "")
             full_stem = f"[{past_note}] {stem_clean}".strip() if (past_note and stem_clean) else stem_clean
             existing_idx = next((i for i, pq in enumerate(parsed_questions) if pq["questionNumber"] == q_id), None)
@@ -824,6 +910,9 @@ def extract_paper_problem_context(
                     parsed_questions[existing_idx]["stem"] = f"{parsed_questions[existing_idx]['stem']} {stem_clean}".strip()
                 if marks_here is not None and parsed_questions[existing_idx]["printedMarks"] is None:
                     parsed_questions[existing_idx]["printedMarks"] = marks_here
+                p_list = parsed_questions[existing_idx].setdefault("pageIdxs", [])
+                if ent_pidx not in p_list:
+                    p_list.append(ent_pidx)
                 last_q_idx = existing_idx
             else:
                 parsed_questions.append(
@@ -831,6 +920,7 @@ def extract_paper_problem_context(
                         "questionNumber": q_id,
                         "stem": full_stem,
                         "printedMarks": marks_here,
+                        "pageIdxs": [ent_pidx],
                     }
                 )
                 last_q_idx = len(parsed_questions) - 1
@@ -839,6 +929,9 @@ def extract_paper_problem_context(
                 parsed_questions[last_q_idx]["stem"] = f"{parsed_questions[last_q_idx]['stem']} {stem_clean}".strip()
             if marks_here is not None and parsed_questions[last_q_idx]["printedMarks"] is None:
                 parsed_questions[last_q_idx]["printedMarks"] = marks_here
+            p_list = parsed_questions[last_q_idx].setdefault("pageIdxs", [])
+            if ent_pidx not in p_list:
+                p_list.append(ent_pidx)
 
     for mq, bm in banner_mark_hints.items():
         main_totals.setdefault(mq, bm)

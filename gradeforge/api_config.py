@@ -250,11 +250,13 @@ def load_api_config() -> dict[str, Any]:
     )
     codex_key = "" if explicitly_cleared else str(prof.get("apiKey") or "").strip()
     vault_key = provider_keys.get(provider, "")
+    raw_use_codex = file_data.get("useCodexAuth")
     use_codex_auth = (
         not explicitly_cleared
         and provider in {"vsapi", "openai", "openai-compatible"}
         and bool(codex_key)
-        and (bool(file_data.get("useCodexAuth")) or (not file_key and not vault_key) or file_key == codex_key)
+        and not (raw_use_codex is False and bool(file_key or vault_key))
+        and (bool(raw_use_codex) or (not file_key and not vault_key) or file_key == codex_key)
     )
 
     if provider == "local_vlm":
@@ -1554,6 +1556,13 @@ def _post_json(
                     resp.close()
                     time.sleep(delay + random.uniform(0, 0.25))
                     continue
+            if hasattr(resp, "encoding"):
+                resp_enc = str(getattr(resp, "encoding", None) or "").strip().lower()
+                if not resp_enc or resp_enc in {"iso-8859-1", "latin-1", "latin1"}:
+                    try:
+                        resp.encoding = "utf-8"
+                    except Exception:
+                        pass
             return resp
         except (requests.RequestException, OSError) as exc:
             last_exc = exc

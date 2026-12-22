@@ -214,6 +214,11 @@ def sanitize_question_stem_for_item(stem: str, question_number: str) -> str:
     if not raw:
         return ""
     target_main, target_alpha, _target_rom = split_question_hierarchy(question_number)
+    eff_target_alpha = (
+        _target_rom
+        if target_alpha in {"i", "ii", "iii", "iv", "v", "vi", "vii", "viii"} and _target_rom in {"a", "b", "c", "d", "e", "f", "g", "h"}
+        else target_alpha
+    )
     kept: list[str] = []
     sub_hdr_re = re.compile(r"^\s*\(([a-hq6])\)\s*\S", re.IGNORECASE)
     seen_sub_alphas: set[str] = set()
@@ -262,7 +267,7 @@ def sanitize_question_stem_for_item(stem: str, question_number: str) -> str:
                 found_a = "b"
             if found_a:
                 seen_sub_alphas.add(found_a)
-                if found_a == target_alpha:
+                if found_a == eff_target_alpha:
                     skipping_foreign_sibling = False
                 else:
                     skipping_foreign_sibling = True
@@ -426,6 +431,19 @@ def match_contextual_question_heading(
                 return current_main, current_main, ""
             return None, current_main, ""
 
+    # 2b. Inline roman-outer + alpha sub-part, e.g. '(i) (a) Divide ...' -> '5ia'
+    m_rom_alpha = re.match(
+        r"^\s*(?:[.·•]\s*)?(?:\((i{1,3}|iv|v|vi{0,3})\)|(i{1,3}|iv|v|vi{0,3})\))\s*(?:\(([a-h])\)|([a-h])\))(?:\s+|[:.\-|]|$)",
+        txt,
+        re.IGNORECASE,
+    )
+    if m_rom_alpha and current_main:
+        rom_o = (m_rom_alpha.group(1) or m_rom_alpha.group(2) or "").lower()
+        sub_ao = (m_rom_alpha.group(3) or m_rom_alpha.group(4) or "").lower()
+        trial_ra = f"{current_main}{rom_o}{sub_ao}"
+        if trial_ra in norm_to_canonical:
+            return trial_ra, current_main, rom_o
+
     # 3. Relative roman sub-part '(ii)', '(iii)' (plus OCR confusions '(1)', '(II)', '(Ii)', '（） Explain...')
     m_rom = _REL_ROMAN_SUB_RE.match(txt)
     ocr_rom_m = None if m_rom else _OCR_ROMAN_CONFUSION_RE.match(txt)
@@ -481,12 +499,15 @@ def match_contextual_question_heading(
 
         if eff_main:
             trials = []
-            if eff_alpha:
+            if eff_alpha and eff_alpha not in {"i", "ii", "iii", "iv", "v", "vi", "vii", "viii"}:
                 trials.append(f"{eff_main}{eff_alpha}{rom}")
             trials.append(f"{eff_main}{rom}")
             for trial in trials:
                 if trial in norm_to_canonical:
-                    return trial, eff_main, eff_alpha
+                    ret_alpha = rom if trial == f"{eff_main}{rom}" else eff_alpha
+                    return trial, eff_main, ret_alpha
+            if f"{eff_main}{rom}a" in norm_to_canonical:
+                return f"{eff_main}{rom}a", eff_main, rom
 
     # 4. Relative alpha sub-part '(a)', '(b)', 'b)' (plus OCR '(9)' -> '(a)', '(q)' -> '(b)', and duplicate printed '(a)' -> '(b)')
     m_alpha = _REL_ALPHA_SUB_RE.match(txt)
@@ -539,6 +560,10 @@ def match_contextual_question_heading(
             completed_mains=completed_mains,
         )
         if eff_main:
+            if current_alpha in {"i", "ii", "iii", "iv", "v", "vi", "vii", "viii"}:
+                rom_outer_trial = f"{eff_main}{current_alpha}{sub_a}"
+                if rom_outer_trial in norm_to_canonical:
+                    return rom_outer_trial, eff_main, current_alpha
             trials = []
             if sub_r:
                 trials.append(f"{eff_main}{sub_a}{sub_r}")
@@ -546,6 +571,13 @@ def match_contextual_question_heading(
             for trial in trials:
                 if trial in norm_to_canonical:
                     return trial, eff_main, sub_a
+            rom_outer_hits = [
+                (r_tok, f"{eff_main}{r_tok}{sub_a}")
+                for r_tok in ("i", "ii", "iii", "iv")
+                if f"{eff_main}{r_tok}{sub_a}" in norm_to_canonical
+            ]
+            if len(rom_outer_hits) == 1:
+                return rom_outer_hits[0][1], eff_main, rom_outer_hits[0][0]
             # Cursive handwriting OCR confusion within an active EXPLICIT main question (e.g. uppercase 'D)' -> 'b)' on Q8);
             # NEVER rewrite clean lowercase 'd)' / '(d)' into 'b' when another rubric question actually has part (d)!
             allow_d_to_b = bool(

@@ -1,15 +1,15 @@
 # GradeForge — AI Paper Marking Workbench
 
 [![CI](https://github.com/suspiciousdevstew-web/GradeForge/actions/workflows/ci.yml/badge.svg)](https://github.com/suspiciousdevstew-web/GradeForge/actions/workflows/ci.yml)
-[![Release v5.5.8](https://img.shields.io/badge/release-v5.5.8-007AFF.svg)](https://github.com/suspiciousdevstew-web/GradeForge/releases/tag/v5.5.8)
+[![Release v5.5.9](https://img.shields.io/badge/release-v5.5.9-007AFF.svg)](https://github.com/suspiciousdevstew-web/GradeForge/releases/tag/v5.5.9)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](./LICENSE)
 
 ## Download macOS App
 
-- **Direct sealed macOS installer (`.dmg`, Apple Silicon / arm64)**: [`GradeForge-5.5.8.dmg`](https://github.com/suspiciousdevstew-web/GradeForge/releases/download/v5.5.8/GradeForge-5.5.8.dmg). See the GitHub release for the verified SHA-256 digest.
+- **Direct sealed macOS installer (`.dmg`, Apple Silicon / arm64)**: [`GradeForge-5.5.9.dmg`](https://github.com/suspiciousdevstew-web/GradeForge/releases/download/v5.5.9/GradeForge-5.5.9.dmg). See the GitHub release for the verified SHA-256 digest.
 - **macOS compatibility**: built and smoke-tested on Apple Silicon with macOS 27.0. Intel Macs are not supported by this DMG. This build has an ad-hoc signature and is not notarized, so macOS may show a first-launch warning.
 - **All Releases**: [github.com/suspiciousdevstew-web/GradeForge/releases](https://github.com/suspiciousdevstew-web/GradeForge/releases)
-- **Version Release Notes & Download Issues**: [Release Issues (`v3.2.0` → `v5.5.8`)](https://github.com/suspiciousdevstew-web/GradeForge/issues?q=label%3Arelease)
+- **Version Release Notes & Download Issues**: [Release Issues (`v3.2.0` → `v5.5.9`)](https://github.com/suspiciousdevstew-web/GradeForge/issues?q=label%3Arelease)
 
 GradeForge marks scanned or typed student exam scripts against an uploaded mark scheme — or **autonomously synthesizes an exam-board atomic mark scheme (`M1` / `dM1` / `A1` / `B1`)** when the Mark Scheme is omitted, guided by official Edexcel/CAIE/AP/IB rules and optional uploaded Marker Guidelines PDFs. It OCRs handwritten and printed pages on-device, grades each point with your chosen AI provider plus deterministic checks (SymPy maths equivalence, OpenCV graph checks, examiner gates), and presents an Apple HIG spatial side-by-side review workbench with semantic Apple annotations, light/dark appearance with dark-mode scanned script smart-invert, dynamic macOS accents, live text size & vibrance controls, bilingual **English / 简体中文** UI, and one-click PDF / Word / HTML export.
 

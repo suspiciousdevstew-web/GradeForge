@@ -50,7 +50,18 @@ class SynthesizedSchemeOutput:
 
 
 _VALID_POINT_CODE_RE = re.compile(r"^(?:d{1,2}M|M|A|B|SC|R|E|C)[1-9](?:ft|F|cao|cso|oe|isw|dep|\*)?$", re.IGNORECASE)
-_VISION_PROVIDERS = {"gemini", "chatgpt", "openai", "openrouter", "local_vlm", "kimi", "moonshot"}
+_VISION_PROVIDERS = {
+    "gemini",
+    "chatgpt",
+    "openai",
+    "openrouter",
+    "local_vlm",
+    "kimi",
+    "moonshot",
+    "vsapi",
+    "anthropic",
+    "openai-compatible",
+}
 
 
 __all__ = [
@@ -124,6 +135,28 @@ def _select_synthesis_page_images(
     return [b for b in compressed if b]
 
 
+def _select_batch_page_images(
+    all_page_images: Sequence[bytes],
+    batch_qs: Sequence[dict[str, Any]],
+    provider_name: str,
+    model_name: str,
+    *,
+    max_pages: int = 6,
+) -> list[bytes]:
+    if not all_page_images:
+        return []
+    page_idxs = sorted(
+        {
+            int(i)
+            for q in batch_qs
+            for i in (q.get("pageIdxs") or [])
+            if isinstance(i, int) and 0 <= int(i) < len(all_page_images)
+        }
+    )
+    scoped = [all_page_images[i] for i in page_idxs] if page_idxs else list(all_page_images)
+    return _select_synthesis_page_images(scoped, provider_name, model_name, max_pages=max_pages)
+
+
 def _partition_questions_for_batches(parsed_questions: Sequence[dict[str, Any]], max_subq_per_batch: int = 8) -> list[list[dict[str, Any]]]:
     if len(parsed_questions) <= max_subq_per_batch:
         return [list(parsed_questions)] if parsed_questions else []
@@ -177,7 +210,9 @@ def _build_synthesis_prompts(
         "4. Decompose each sub-question into atomic mark points summing to maxQuestionMarks using authentic pointCodes "
         "(`M1`, `dM1`, `A1`, `A1ft`, `A1*`, `B1`, `SC1`), exact numerical/algebraic answers, `acceptedVariants`, `requiredUnits`, and `sigFigs`.\n"
         "5. Keep `workedSolution` concise (<= 140 chars showing key equation/final value) so the JSON stays compact and complete.\n"
-        "6. Output strictly valid JSON only."
+        "6. When page images are attached, treat them as AUTHORITATIVE over 1D OCR text for all mathematical expressions, stacked fractions, exponents (`x^2` vs `x^3`), symbols (`π` vs `x`, `(1/2)x` vs `1/x`), diagrams/graphs, and `[k]` mark brackets.\n"
+        "7. For 'Show that' / trigonometric or algebraic identity proofs, formulate `M1` method criteria and `acceptedVariants` so any mathematically valid algebraic/trigonometric derivation route (e.g. via `sin/cos`, `tan`, or `sec/cosec/cot` identities) earns full method credit provided it legitimately reaches the given result without circular reasoning.\n"
+        "8. Output strictly valid JSON only."
     )
 
     lines: list[str] = [
@@ -853,9 +888,18 @@ def synthesize_autonomous_mark_scheme(
     specs_text = marker_specs_doc.text if marker_specs_doc else ""
     parsed_qs = list(problem_context.get("parsedQuestions") or [])
     batches = _partition_questions_for_batches(parsed_qs, max_subq_per_batch=8) if parsed_qs else [[]]
-    attach_images = _select_synthesis_page_images(page_images or [], prov_name, model_name) if len(batches) <= 1 else []
+    all_page_images = list(page_images or [])
+    per_batch_max_pages = 6 if len(batches) > 1 else 8
+    total_attached_pages = 0
 
-    def _run_batch(batch_qs: Sequence[dict[str, Any]]) -> tuple[list[dict[str, Any]], str, Optional[str]]:
+    def _run_batch(batch_qs: Sequence[dict[str, Any]]) -> tuple[list[dict[str, Any]], str, Optional[str], int]:
+        batch_images = _select_batch_page_images(
+            all_page_images,
+            batch_qs,
+            prov_name,
+            model_name,
+            max_pages=per_batch_max_pages,
+        )
         sys_p, usr_p = _build_synthesis_prompts(
             subject=subject,
             paper_title=paper_title,
@@ -873,7 +917,7 @@ def synthesize_autonomous_mark_scheme(
             system_prompt=sys_p,
             question_count=q_hint,
             effort="low",
-            images=attach_images or None,
+            images=batch_images or None,
             api_caller=lambda p, system_prompt, expect_json, max_tokens, reasoning_effort_override, images: eff_caller(
                 p,
                 system_prompt=system_prompt,
@@ -884,11 +928,11 @@ def synthesize_autonomous_mark_scheme(
             ),
         )
         if not isinstance(payload, dict):
-            return [], "AI", None
+            return [], "AI", None, len(batch_images)
         rows = payload.get("questions") or payload.get("breakdown") or payload.get("items") or []
         board = str(payload.get("examBoard") or "AI").strip()
         basis = payload.get("totalMarksBasis")
-        return ([r for r in rows if isinstance(r, dict)], board, str(basis) if basis else None)
+        return ([r for r in rows if isinstance(r, dict)], board, str(basis) if basis else None, len(batch_images))
 
     merged_rows: list[dict[str, Any]] = []
     board_label = "AI"
@@ -897,15 +941,17 @@ def synthesize_autonomous_mark_scheme(
 
     try:
         if len(batches) == 1:
-            rows, board_label, total_basis_ai = _run_batch(batches[0])
+            rows, board_label, total_basis_ai, b_imgs = _run_batch(batches[0])
             merged_rows.extend(rows)
+            total_attached_pages = b_imgs
         else:
             with ThreadPoolExecutor(max_workers=min(3, len(batches))) as pool:
                 futures = [pool.submit(_run_batch, bq) for bq in batches]
                 for fut, _bq in zip(futures, batches):
                     try:
-                        rows, b_lbl, basis = fut.result()
+                        rows, b_lbl, basis, b_imgs = fut.result()
                         merged_rows.extend(rows)
+                        total_attached_pages = max(total_attached_pages, b_imgs)
                         if b_lbl and b_lbl != "AI":
                             board_label = b_lbl
                         if basis and not total_basis_ai:
@@ -931,7 +977,7 @@ def synthesize_autonomous_mark_scheme(
                     fileName="AI Synthesized Mark Scheme",
                     role="mark_scheme",
                     text=canonical_text,
-                    pageCount=max(1, len(attach_images)),
+                    pageCount=max(1, total_attached_pages or len(all_page_images)),
                     charCount=len(canonical_text),
                     wordCount=len(canonical_text.split()),
                 )

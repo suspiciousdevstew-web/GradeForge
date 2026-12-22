@@ -327,21 +327,6 @@ def load_codex_runtime_profile() -> dict[str, Any]:
         except Exception:
             pass
 
-    if not profile["apiKey"] and not _ignore_external_keys():
-        home_env = Path.home() / ".env"
-        if home_env.exists():
-            try:
-                for line in home_env.read_text(encoding="utf-8").splitlines():
-                    stripped = line.strip()
-                    if stripped.startswith("OPENAI_API_KEY="):
-                        val = stripped.split("=", 1)[1].strip().strip('"').strip("'")
-                        if val:
-                            profile["apiKey"] = val
-                            profile["source"] = str(home_env)
-                            break
-            except Exception:
-                pass
-
     if cfg_file.exists():
         raw_toml = ""
         try:
@@ -385,6 +370,21 @@ def load_codex_runtime_profile() -> dict[str, Any]:
                     m_val = stripped.split("=", 1)[1].strip().strip('"').strip("'")
                     if m_val:
                         profile["model"] = m_val
+
+    if not profile["apiKey"] and not _ignore_external_keys() and "api.openai.com" in str(profile.get("baseUrl") or "").lower():
+        home_env = Path.home() / ".env"
+        if home_env.exists():
+            try:
+                for line in home_env.read_text(encoding="utf-8").splitlines():
+                    stripped = line.strip()
+                    if stripped.startswith("OPENAI_API_KEY="):
+                        val = stripped.split("=", 1)[1].strip().strip('"').strip("'")
+                        if val:
+                            profile["apiKey"] = val
+                            profile["source"] = str(home_env)
+                            break
+            except Exception:
+                pass
 
     return profile
 

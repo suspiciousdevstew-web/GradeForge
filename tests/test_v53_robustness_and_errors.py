@@ -42,7 +42,7 @@ class _FakeResponse:
 
 class V53RobustnessAndErrorsTests(unittest.TestCase):
     def test_version_bumped_to_530(self) -> None:
-        self.assertEqual(gradeforge.__version__, "5.5.8")
+        self.assertEqual(gradeforge.__version__, "5.5.9")
 
     def test_redact_secrets_masks_tokens_and_preserves_plain_text(self) -> None:
         sk_msg = "key sk-abcdefghijklmnopqrstuv"
@@ -236,6 +236,220 @@ class V53RobustnessAndErrorsTests(unittest.TestCase):
         self.assertNotIn("rgb(52 199 89", wb_css)
         self.assertIn("isScannedScriptResult", wb_js)
         self.assertIn("toggleDarkScanReverseBtn", wb_js)
+
+
+class V559MojibakeAndOcrTests(unittest.TestCase):
+    def test_repair_utf8_mojibake_mixed_string_and_sse_response(self) -> None:
+        from gradeforge.api_providers import _call_responses_api, repair_utf8_mojibake
+
+        broken = "al asymptotes y = \u00e2\u02c6\u2019\u00cf\u20ac/2 and y = \u00cf\u20ac/2, approached but not reached. \u00b7 Label asymptotes y = \u00c2\u00b1\u00cf\u20ac/2"
+        fixed = repair_utf8_mojibake(broken)
+        self.assertEqual(
+            fixed,
+            "al asymptotes y = \u2212\u03c0/2 and y = \u03c0/2, approached but not reached. \u00b7 Label asymptotes y = \u00b1\u03c0/2",
+        )
+        # Valid Unicode / CJK must pass through untouched
+        self.assertEqual(repair_utf8_mojibake("数学公式 y = −π/2 ± θ²"), "数学公式 y = −π/2 ± θ²")
+
+        # SSE stream where requests defaulted encoding to ISO-8859-1
+        clean_delta = "y = −π/2 and y = ±π/2, θ = 143.1°"
+        latin1_line = json.dumps({"type": "response.output_text.delta", "delta": clean_delta}, ensure_ascii=False).encode("utf-8").decode("latin-1")
+        fake_resp = Mock()
+        fake_resp.status_code = 200
+        fake_resp.encoding = "ISO-8859-1"
+        fake_resp.headers = {"Content-Type": "text/event-stream"}
+        fake_resp.iter_lines.return_value = [f"data: {latin1_line}", "data: [DONE]"]
+
+        with patch("gradeforge.api_config._post_json", return_value=fake_resp):
+            text, _usage = _call_responses_api(
+                base_url="http://127.0.0.1:8317/v1",
+                api_key="sk-test",
+                model="gpt-6.1-terra",
+                system_prompt="s",
+                prompt="p",
+                reasoning_effort="low",
+                disable_response_storage=True,
+                max_tokens=128,
+                timeout=10,
+            )
+        self.assertEqual(fake_resp.encoding, "utf-8")
+        self.assertEqual(text, clean_delta)
+
+    def test_custom_gateway_ignores_home_env_openai_key(self) -> None:
+        import os
+        import tempfile
+        from gradeforge.api_catalog import load_codex_runtime_profile
+
+        with tempfile.TemporaryDirectory(prefix="gf_env_iso_") as tmp:
+            fake_home = Path(tmp) / "home"
+            fake_home.mkdir()
+            (fake_home / ".env").write_text("OPENAI_API_KEY=sk-stale-home-env-key\n", encoding="utf-8")
+            auth_missing = Path(tmp) / "auth.json"
+            toml_custom = Path(tmp) / "config_custom.toml"
+            toml_custom.write_text(
+                'model = "gpt-6.1-terra"\nmodel_provider = "vsapi"\n[model_providers.vsapi]\nbase_url = "http://127.0.0.1:8317/v1"\nwire_api = "responses"\n',
+                encoding="utf-8",
+            )
+            toml_openai = Path(tmp) / "config_openai.toml"
+            toml_openai.write_text(
+                'model = "gpt-6.1-terra"\nmodel_provider = "vsapi"\n[model_providers.vsapi]\nbase_url = "https://api.openai.com/v1"\nwire_api = "responses"\n',
+                encoding="utf-8",
+            )
+            with patch.dict(
+                os.environ,
+                {
+                    "CODEX_AUTH_FILE": str(auth_missing),
+                    "CODEX_CONFIG_TOML": str(toml_custom),
+                    "GRADEFORGE_IGNORE_BUNDLED_KEYS": "0",
+                },
+            ), patch.object(Path, "home", return_value=fake_home):
+                prof_custom = load_codex_runtime_profile()
+                self.assertEqual(prof_custom["apiKey"], "")
+                self.assertEqual(prof_custom["baseUrl"], "http://127.0.0.1:8317/v1")
+            with patch.dict(
+                os.environ,
+                {
+                    "CODEX_AUTH_FILE": str(auth_missing),
+                    "CODEX_CONFIG_TOML": str(toml_openai),
+                    "GRADEFORGE_IGNORE_BUNDLED_KEYS": "0",
+                },
+            ), patch.object(Path, "home", return_value=fake_home):
+                prof_openai = load_codex_runtime_profile()
+                self.assertEqual(prof_openai["apiKey"], "sk-stale-home-env-key")
+
+    def test_auto_scheme_multibatch_vsapi_attaches_images_and_parses_roman_outer(self) -> None:
+        from gradeforge.auto_scheme import synthesize_autonomous_mark_scheme
+        from gradeforge.auto_scheme_parser import extract_paper_problem_context
+        from gradeforge.schemas import ExtractedDocument
+
+        # Build 10 questions across 2 pages (>8 sub-questions => multiple batches)
+        spatial_pages = [
+            {
+                "pageNumber": 1,
+                "explicitMainQuestion": 5,
+                "lines": [
+                    {"text": "5. Item 5 Edexcel WMA13 · Q5", "x": 0.08, "y": 0.06, "w": 0.55, "h": 0.02, "isPrintedQuestion": True, "ocrLayer": "printed_question"},
+                    {"text": "9 分 marks", "x": 0.78, "y": 0.06, "w": 0.14, "h": 0.02, "isPrintedQuestion": False, "ocrLayer": "margin_boilerplate"},
+                    {"text": "(i) (a) Divide x^2 - 3x + 6 by x + 2 [2]", "x": 0.08, "y": 0.12, "w": 0.80, "h": 0.02, "isPrintedQuestion": True, "ocrLayer": "printed_question"},
+                    {"text": "(b) Hence find integral [3]", "x": 0.10, "y": 0.18, "w": 0.78, "h": 0.02, "isPrintedQuestion": True, "ocrLayer": "printed_question"},
+                    {"text": "(ii) Using algebraic integration [5]", "x": 0.08, "y": 0.24, "w": 0.80, "h": 0.02, "isPrintedQuestion": True, "ocrLayer": "printed_question"},
+                ],
+            },
+            {
+                "pageNumber": 2,
+                "explicitMainQuestion": 7,
+                "lines": [
+                    {"text": "7. Item 7 Edexcel WMA13 · Q7", "x": 0.08, "y": 0.06, "w": 0.55, "h": 0.02, "isPrintedQuestion": True, "ocrLayer": "printed_question"},
+                    {"text": "(a) Show that dy/dx = 2 sqrt(3) [4]", "x": 0.08, "y": 0.12, "w": 0.80, "h": 0.02, "isPrintedQuestion": True, "ocrLayer": "printed_question"},
+                    {"text": "(b)", "x": 0.105, "y": 0.429, "w": 0.04, "h": 0.02, "isPrintedQuestion": False, "ocrLayer": "student_answer"},
+                    {"text": "dy/dx = 2 sqrt(3)", "x": 0.45, "y": 0.43, "w": 0.20, "h": 0.02, "isPrintedQuestion": False, "ocrLayer": "student_answer"},
+                    {"text": "[4]", "x": 0.88, "y": 0.464, "w": 0.05, "h": 0.02, "isPrintedQuestion": True, "ocrLayer": "margin_boilerplate"},
+                ],
+            },
+        ]
+        doc = ExtractedDocument(fileName="paper.pdf", role="student_script", text="paper", pageCount=2, charCount=5, wordCount=1)
+        ctx = extract_paper_problem_context(None, [doc], spatial_pages=spatial_pages)
+        by_q = {q["questionNumber"]: q["printedMarks"] for q in ctx["parsedQuestions"]}
+        self.assertEqual(by_q.get("5(I)(A)"), 2.0)
+        self.assertEqual(by_q.get("5(I)(B)"), 3.0)
+        self.assertEqual(by_q.get("5(II)"), 5.0)
+        self.assertEqual(by_q.get("7(A)"), 4.0)
+        self.assertEqual(by_q.get("7(B)"), 4.0)
+        self.assertEqual(ctx["mainTotals"].get("5"), 9.0)
+
+        # Verify multi-batch vsapi scheme synthesis attaches page images on EVERY batch
+        from PIL import Image
+        img_bytes = encode_pil_png(Image.new("RGB", (60, 80), (255, 255, 255)))
+        multi_pages = [
+            {
+                "pageNumber": p_idx + 1,
+                "explicitMainQuestion": p_idx + 1,
+                "lines": [
+                    {"text": f"{p_idx + 1}. Question {p_idx + 1}", "x": 0.08, "y": 0.06, "w": 0.5, "h": 0.02, "isPrintedQuestion": True, "ocrLayer": "printed_question"},
+                    {"text": "(a) Part a [2]", "x": 0.08, "y": 0.12, "w": 0.7, "h": 0.02, "isPrintedQuestion": True, "ocrLayer": "printed_question"},
+                    {"text": "(b) Part b [3]", "x": 0.08, "y": 0.18, "w": 0.7, "h": 0.02, "isPrintedQuestion": True, "ocrLayer": "printed_question"},
+                    {"text": "(c) Part c [2]", "x": 0.08, "y": 0.24, "w": 0.7, "h": 0.02, "isPrintedQuestion": True, "ocrLayer": "printed_question"},
+                ],
+            }
+            for p_idx in range(4)
+        ]
+        seen_image_counts: list[int] = []
+
+        def _fake_api(prompt: str, **kwargs: object) -> tuple[str, dict]:
+            imgs = kwargs.get("images") or []
+            seen_image_counts.append(len(imgs))  # type: ignore[arg-type]
+            return json.dumps({"examBoard": "Edexcel", "questions": []}), {}
+
+        synthesize_autonomous_mark_scheme(
+            question_paper_doc=None,
+            student_documents=[doc],
+            spatial_pages=multi_pages,
+            page_images=[img_bytes] * 4,
+            model="vsapi",
+            provider_chooser=lambda _m: {"provider": "vsapi", "model": "gpt-6.1-terra", "mode": "api", "configured": True},
+            api_caller=_fake_api,
+        )
+        self.assertGreaterEqual(len(seen_image_counts), 2)
+        self.assertTrue(all(cnt > 0 for cnt in seen_image_counts), f"Expected images on every batch, got {seen_image_counts}")
+
+    def test_dotted_subpart_heading_and_false_blank_guard(self) -> None:
+        from PIL import Image
+        from gradeforge.handwriting_ocr import transcribe_handwritten_pages_multimodal
+        from gradeforge.rubric_mapping import match_contextual_question_heading
+        from gradeforge.rubric_patterns import question_heading_regex
+        from gradeforge.schemas import RubricItem
+
+        norm_map = {"6a": "6(A)", "6b": "6(B)"}
+        explicit = [(k, v, question_heading_regex(v)) for k, v in norm_map.items()]
+        hit, cur_m, cur_a = match_contextual_question_heading(
+            ".b) H_max = 13.5 + 1.6 = 15.1",
+            explicit_patterns=explicit,
+            norm_to_canonical=norm_map,
+            main_groups={"6"},
+            current_main="6",
+            current_alpha="a",
+            main_is_explicit=True,
+        )
+        self.assertEqual(hit, "6b")
+        self.assertEqual(cur_m, "6")
+        self.assertEqual(cur_a, "b")
+
+        img_bytes = encode_pil_png(Image.new("RGB", (100, 140), (255, 255, 255)))
+        pages_meta = [
+            {
+                "pageNumber": 6,
+                "explicitMainQuestion": 6,
+                "hasHandwritingOverlay": True,
+                "topPrintedCutoffY": 0.65,
+                "pngBytes": img_bytes,
+                "lines": [
+                    {"text": ".b) H_max = 13.5 + 1.6 = 15.1", "x": 0.08, "y": 0.79, "w": 0.4, "h": 0.02, "isPrintedQuestion": False, "ocrLayer": "student_answer"},
+                ],
+            }
+        ]
+        rubric = [
+            RubricItem(questionNumber="6(A)", maxQuestionMarks=3.0, criteria="Part a"),
+            RubricItem(questionNumber="6(B)", maxQuestionMarks=3.0, criteria="Part b"),
+        ]
+
+        def _fake_vlm(_prompt: str, **_kwargs: object) -> tuple[str, dict]:
+            payload = {
+                "segments": [
+                    {"page": 6, "questionNumber": "6(A)", "isBlank": False, "transcription": "H = 13.5"},
+                    {"page": 6, "questionNumber": "6(B)", "isBlank": True, "crossedOutText": [], "transcription": ""},
+                ]
+            }
+            return json.dumps(payload), {}
+
+        _mapped, tel = transcribe_handwritten_pages_multimodal(
+            pages_meta=pages_meta,
+            rubric=rubric,
+            subject="Mathematics",
+            effort="low",
+            api_caller=_fake_vlm,
+            parse_json_fn=json.loads,
+        )
+        self.assertNotIn("6(B)", tel.get("explicitlyBlankQuestions") or [])
 
 
 if __name__ == "__main__":

@@ -109,7 +109,98 @@ def _short_json(data: Any, limit: int = 300) -> str:
     return text
 
 
+_CP1252_EXT_TO_BYTE: dict[str, int] = {
+    "\u20ac": 0x80,  # €
+    "\u201a": 0x82,  # ‚
+    "\u0192": 0x83,  # ƒ
+    "\u201e": 0x84,  # „
+    "\u2026": 0x85,  # …
+    "\u2020": 0x86,  # †
+    "\u2021": 0x87,  # ‡
+    "\u02c6": 0x88,  # ˆ
+    "\u2030": 0x89,  # ‰
+    "\u0160": 0x8A,  # Š
+    "\u2039": 0x8B,  # ‹
+    "\u0152": 0x8C,  # Œ
+    "\u017d": 0x8E,  # Ž
+    "\u2018": 0x91,  # ‘
+    "\u2019": 0x92,  # ’
+    "\u201c": 0x93,  # “
+    "\u201d": 0x94,  # ”
+    "\u2022": 0x95,  # •
+    "\u2013": 0x96,  # –
+    "\u2014": 0x97,  # —
+    "\u02dc": 0x98,  # ˜
+    "\u2122": 0x99,  # ™
+    "\u0161": 0x9A,  # š
+    "\u203a": 0x9B,  # ›
+    "\u0153": 0x9C,  # œ
+    "\u017e": 0x9E,  # ž
+    "\u0178": 0x9F,  # Ÿ
+}
+
+
+def _char_to_byte(ch: str) -> Optional[int]:
+    code = ord(ch)
+    if code <= 0xFF:
+        return code
+    return _CP1252_EXT_TO_BYTE.get(ch)
+
+
+def repair_utf8_mojibake(text: str) -> str:
+    """Surgically repair UTF-8 byte sequences misdecoded as ISO-8859-1 / Windows-1252 (e.g. â\x88\x92Ï\x80/2 → −π/2)."""
+    if not text or text.isascii():
+        return text
+    out: list[str] = []
+    n = len(text)
+    i = 0
+    changed = False
+    while i < n:
+        b0 = _char_to_byte(text[i])
+        seq_len = 0
+        if b0 is not None:
+            if 0xC2 <= b0 <= 0xDF:
+                seq_len = 2
+            elif 0xE0 <= b0 <= 0xEF:
+                seq_len = 3
+            elif 0xF0 <= b0 <= 0xF4:
+                seq_len = 4
+        if seq_len and i + seq_len <= n:
+            raw_bytes: list[int] = [b0]  # type: ignore[list-item]
+            ok = True
+            for j in range(1, seq_len):
+                bj = _char_to_byte(text[i + j])
+                if bj is None or not (0x80 <= bj <= 0xBF):
+                    ok = False
+                    break
+                raw_bytes.append(bj)
+            if ok:
+                try:
+                    decoded = bytes(raw_bytes).decode("utf-8")
+                except UnicodeDecodeError:
+                    decoded = ""
+                if len(decoded) == 1 and ord(decoded) >= 0x20:
+                    out.append(decoded)
+                    i += seq_len
+                    changed = True
+                    continue
+        out.append(text[i])
+        i += 1
+    return "".join(out) if changed else text
+
+
+def _ensure_utf8_response(response: Any) -> None:
+    if hasattr(response, "encoding"):
+        enc = str(getattr(response, "encoding", None) or "").strip().lower()
+        if not enc or enc in {"iso-8859-1", "latin-1", "latin1", "cp1252", "windows-1252", "ascii"}:
+            try:
+                response.encoding = "utf-8"
+            except Exception:
+                pass
+
+
 def _decode_api_response(response: requests.Response, *, source: str = "", url: str = "") -> dict[str, Any]:
+    _ensure_utf8_response(response)
     if response.status_code >= 400:
         detail = ""
         try:
@@ -140,7 +231,11 @@ def _decode_api_response(response: requests.Response, *, source: str = "", url: 
             )
         raise RuntimeError(f"API returned HTTP {response.status_code}: {clean_detail}")
     try:
-        data = response.json()
+        raw_content = getattr(response, "content", None)
+        if isinstance(raw_content, (bytes, bytearray)) and raw_content:
+            data = json.loads(raw_content.decode("utf-8"))
+        else:
+            data = response.json()
     except ValueError as exc:
         raise RuntimeError("API returned non-JSON response.") from exc
     if not isinstance(data, dict):
@@ -233,6 +328,7 @@ def _call_responses_api(
     if response.status_code >= 400:
         _decode_api_response(response, source=source, url=endpoint)
 
+    _ensure_utf8_response(response)
     ctype = (response.headers.get("Content-Type") or "").lower()
     if "text/event-stream" in ctype:
         delta_chunks: list[str] = []
@@ -241,7 +337,11 @@ def _call_responses_api(
         for raw_line in response.iter_lines(decode_unicode=True):
             if not raw_line:
                 continue
-            line = raw_line.strip()
+            if isinstance(raw_line, (bytes, bytearray)):
+                line_text = raw_line.decode("utf-8", errors="replace")
+            else:
+                line_text = repair_utf8_mojibake(str(raw_line))
+            line = line_text.strip()
             if not line.startswith("data:"):
                 continue
             data_str = line[5:].strip()
@@ -275,10 +375,10 @@ def _call_responses_api(
             text = "".join(delta_chunks)
         if not text and done_chunks:
             text = "\n".join(done_chunks)
-        return text.strip(), usage
+        return repair_utf8_mojibake(text).strip(), usage
 
     data = _decode_api_response(response, source=source, url=endpoint)
-    return _extract_responses_output_text(data).strip(), _normalize_usage(data.get("usage"))
+    return repair_utf8_mojibake(_extract_responses_output_text(data)).strip(), _normalize_usage(data.get("usage"))
 
 
 def _call_openai_compatible(
@@ -326,6 +426,7 @@ def _call_openai_compatible(
         body.pop("response_format", None)
         response = post_fn(endpoint, headers=headers, payload=body, timeout=timeout)
 
+    _ensure_utf8_response(response)
     data = _decode_api_response(response, url=endpoint)
     try:
         choice_0 = data["choices"][0]
@@ -335,7 +436,7 @@ def _call_openai_compatible(
         raise RuntimeError(f"Unexpected OpenAI-compatible response shape: {_short_json(data)}") from exc
     if isinstance(content, list):
         content = "".join(str(part.get("text") or "") for part in content if isinstance(part, dict))
-    raw_str = str(content or "").strip()
+    raw_str = repair_utf8_mojibake(str(content or "")).strip()
     if _has_unclosed_think_tag(raw_str):
         raw_str = ""
     else:
@@ -547,7 +648,7 @@ def _call_deepseek(
                     continue
                 raw_content = "" if _has_unclosed_think_tag(raw_content) else raw_content
 
-        raw_content = _strip_closed_think_tags(raw_content)
+        raw_content = repair_utf8_mojibake(_strip_closed_think_tags(raw_content))
         return raw_content, usage_out, cand_model
 
     if last_error is not None:
@@ -783,7 +884,7 @@ def _call_kimi(
                     continue
                 raw_content = "" if _has_unclosed_think_tag(raw_content) else raw_content
 
-        raw_content = _strip_closed_think_tags(raw_content)
+        raw_content = repair_utf8_mojibake(_strip_closed_think_tags(raw_content))
         return raw_content, usage_out, cand_model, active_base
 
     if last_error is not None:

@@ -16,6 +16,7 @@ from .logging_utils import log
 from .rubric import (
     _BARE_QUESTION_LABEL_ONLY_RE,
     _cn_numeral_to_str,
+    _is_likely_printed_question_line,
     is_holistic_criterion_rubric,
     split_question_hierarchy,
     strip_crossed_out_text_markup,
@@ -140,7 +141,7 @@ def _subject_ocr_guidance(subject: str, scheme_text: str) -> str:
     return "\n".join(rules)
 
 
-def prepare_page_image_for_vision_ocr(img_bytes: bytes, *, max_side: int = 1600, quality: int = 84) -> bytes:
+def prepare_page_image_for_vision_ocr(img_bytes: bytes, *, max_side: int = 1920, quality: int = 88) -> bytes:
     """
     Prepare a crisp, illumination-balanced RGB JPEG for multimodal handwriting, diagram & math OCR.
     Preserves RGB pen contrast against grey ruled lines while keeping superscripts/diagrams sharp.
@@ -302,8 +303,15 @@ def _resolve_rubric_question_label(
 
     # Roll up spurious sub-letter like '1(a)' into single-part main question '1' when no 1(a)/1(b) exists
     if m_main and m_alpha and not m_rom:
-        if f"{m_main}{m_alpha}" not in norm_to_canonical and m_main in norm_to_canonical:
-            if not any(k in norm_to_canonical for k in (f"{m_main}a", f"{m_main}b", f"{m_main}c")):
+        if f"{m_main}{m_alpha}" not in norm_to_canonical:
+            rom_outer_hits = [
+                f"{m_main}{r}{m_alpha}"
+                for r in ("i", "ii", "iii", "iv")
+                if f"{m_main}{r}{m_alpha}" in norm_to_canonical
+            ]
+            if len(rom_outer_hits) == 1:
+                return norm_to_canonical[rom_outer_hits[0]]
+            if m_main in norm_to_canonical and not any(k in norm_to_canonical for k in (f"{m_main}a", f"{m_main}b", f"{m_main}c")):
                 return norm_to_canonical[m_main]
 
     # Resolve relative '(a)', '(b)', '(1)', '(2)', '(i)', '(ii)' using page's main question hint
@@ -321,6 +329,13 @@ def _resolve_rubric_question_label(
             for trial in (f"{page_main_hint}{m_alpha}", f"{page_main_hint}{m_alpha}i"):
                 if trial in norm_to_canonical:
                     return norm_to_canonical[trial]
+            rom_outer_hits = [
+                f"{page_main_hint}{r}{m_alpha}"
+                for r in ("i", "ii", "iii", "iv")
+                if f"{page_main_hint}{r}{m_alpha}" in norm_to_canonical
+            ]
+            if len(rom_outer_hits) == 1:
+                return norm_to_canonical[rom_outer_hits[0]]
     return s_clean.upper()
 
 
@@ -657,6 +672,88 @@ def _group_ink_pages_by_main_question(
     return batches
 
 
+def _page_has_explicit_active_subpart_ink(target_meta: dict[str, Any], canon_q: str) -> bool:
+    """Return True if spatial lines on `target_meta` show active un-crossed-out ink explicitly labeled for `canon_q`."""
+    _m, a_tok, r_tok = split_question_hierarchy(canon_q)
+    sub_tok = (r_tok or a_tok or "").strip().lower()
+    if not sub_tok:
+        return False
+    label_re = re.compile(
+        rf"^\s*(?:[.·•]\s*)?(?:\(\s*{re.escape(sub_tok)}\s*\)|{re.escape(sub_tok)}\s*\))"
+        r"(?:\s+|[:.\-=]|(?=[0-9A-Za-z]))",
+        re.IGNORECASE,
+    )
+    cutoff_y = max(0.05, float(target_meta.get("topPrintedCutoffY") or 0.0) - 0.01)
+    for ln in target_meta.get("lines") or []:
+        if not isinstance(ln, dict):
+            continue
+        if ln.get("isPrintedQuestion") or ln.get("isCrossedOut"):
+            continue
+        layer = str(ln.get("ocrLayer") or "").strip().lower()
+        if layer in {"printed_question", "margin_boilerplate", "crossed_out"}:
+            continue
+        if float(ln.get("y") or 0.0) < cutoff_y:
+            continue
+        txt = str(ln.get("text") or "").strip()
+        if not txt or not label_re.match(txt):
+            continue
+        if _is_likely_printed_question_line(txt) or is_effectively_blank_handwriting(txt):
+            continue
+        return True
+    return False
+
+
+def _split_dense_batches(
+    batches: list[list[dict[str, Any]]],
+    subparts_by_main: dict[str, list[str]],
+) -> list[list[dict[str, Any]]]:
+    """Keep dense (>= 3 rubric sub-parts) or diagram/graphic pages out of mixed multi-question batches, while preserving same-question continuations."""
+    out: list[list[dict[str, Any]]] = []
+    for batch in batches:
+        if len(batch) <= 1:
+            out.append(batch)
+            continue
+        owners = {
+            owner
+            for m in batch
+            if (
+                owner := str(
+                    m.get("explicitMainQuestion")
+                    or m.get("continuedQuestion")
+                    or m.get("inferredMainQuestion")
+                    or m.get("inferredContinuationQuestion")
+                    or ""
+                )
+            )
+        }
+        if len(owners) <= 1:
+            out.append(batch)
+            continue
+        is_dense = any(
+            bool(m.get("hasVisualGraphics"))
+            or len(
+                subparts_by_main.get(
+                    str(
+                        m.get("explicitMainQuestion")
+                        or m.get("continuedQuestion")
+                        or m.get("inferredMainQuestion")
+                        or m.get("inferredContinuationQuestion")
+                        or ""
+                    ),
+                    [],
+                )
+            )
+            >= 3
+            for m in batch
+        )
+        if is_dense:
+            for m in batch:
+                out.append([m])
+        else:
+            out.append(batch)
+    return out
+
+
 def transcribe_handwritten_pages_multimodal(
     *,
     pages_meta: list[dict[str, Any]],
@@ -716,7 +813,7 @@ def transcribe_handwritten_pages_multimodal(
     domain_ocr_rules = _subject_ocr_guidance(subject, combined_scheme_hint)
 
     batch_size = max(1, min(3, env_int("GRADEFORGE_VISION_OCR_BATCH_PAGES", 2)))
-    batches = _group_ink_pages_by_main_question(ink_pages, batch_size)
+    batches = _split_dense_batches(_group_ink_pages_by_main_question(ink_pages, batch_size), subparts_by_main)
 
     per_question_chunks: dict[str, list[str]] = {}
     explicitly_blank_questions: list[str] = []
@@ -776,9 +873,13 @@ def transcribe_handwritten_pages_multimodal(
                     f"student writing starts below y={int(cut_y * 1000)}/1000)"
                 )
             elif main_q is not None and cut_y > 0.05:
-                desc += f" (Question {main_q}; top-grouped printed question occupies y=0..{int(cut_y * 1000)}/1000 — DO NOT transcribe printed top block; student work is below y={int(cut_y * 1000)}/1000)"
+                sub_hint_list = subparts_by_main.get(str(main_q), [])
+                sub_hint_str = f"; expected sub-parts: {', '.join(sub_hint_list)}" if sub_hint_list else ""
+                desc += f" (Question {main_q}{sub_hint_str}; top-grouped printed question occupies y=0..{int(cut_y * 1000)}/1000 — DO NOT transcribe printed top block; student work is below y={int(cut_y * 1000)}/1000)"
             elif main_q is not None:
-                desc += f" (Starts at Question {main_q}; check full page for interleaved sub-parts)"
+                sub_hint_list = subparts_by_main.get(str(main_q), [])
+                sub_hint_str = f"; expected sub-parts: {', '.join(sub_hint_list)}" if sub_hint_list else ""
+                desc += f" (Starts at Question {main_q}{sub_hint_str}; check full page for interleaved sub-parts)"
             elif inf_main is not None:
                 cut_note = f"; printed stem occupies y=0..{int(cut_y * 1000)}/1000" if cut_y > 0.05 else ""
                 desc += f" (Unnumbered homework/exam problem matching Question {inf_main} by topic{cut_note} — verify printed stem/equations against the rubric topics below and map sub-parts (a),(b),(c)... to the exact matching Question ID!)"
@@ -1027,7 +1128,13 @@ Return valid JSON ONLY matching this exact schema (properly escaping any inner d
                         target_meta.setdefault("crossedOutBoxes", []).append(norm_cb)
 
             if bool(seg.get("isBlank")) or is_effectively_blank_handwriting(trans):
-                if canon_q not in explicitly_blank_questions:
+                has_active_ink = (
+                    not seg_crossed
+                    and canon_q not in crossed_out_by_question
+                    and not target_meta.get("crossedOutBoxes")
+                    and _page_has_explicit_active_subpart_ink(target_meta, canon_q)
+                )
+                if not has_active_ink and canon_q not in explicitly_blank_questions:
                     explicitly_blank_questions.append(canon_q)
                 continue
 
