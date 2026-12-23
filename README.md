@@ -1,19 +1,34 @@
 # GradeForge — AI Paper Marking Workbench
 
 [![CI](https://github.com/suspiciousdevstew-web/GradeForge/actions/workflows/ci.yml/badge.svg)](https://github.com/suspiciousdevstew-web/GradeForge/actions/workflows/ci.yml)
-[![Release v6.0.1](https://img.shields.io/badge/release-v6.0.1-007AFF.svg)](https://github.com/suspiciousdevstew-web/GradeForge/releases/tag/v6.0.1)
+[![Release v6.1.0](https://img.shields.io/badge/release-v6.1.0-007AFF.svg)](https://github.com/suspiciousdevstew-web/GradeForge/releases/tag/v6.1.0)
 [![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/License-PolyForm_Noncommercial_1.0.0-blue.svg)](./LICENSE)
 
 ## Download macOS App
 
-- **Direct sealed macOS installer (`.dmg`, Apple Silicon / arm64)**: [`GradeForge-6.0.1.dmg`](https://github.com/suspiciousdevstew-web/GradeForge/releases/download/v6.0.1/GradeForge-6.0.1.dmg). See the GitHub release for the verified SHA-256 digest.
+- **Direct sealed macOS installer (`.dmg`, Apple Silicon / arm64)**: [`GradeForge-6.1.0.dmg`](https://github.com/suspiciousdevstew-web/GradeForge/releases/download/v6.1.0/GradeForge-6.1.0.dmg). See the GitHub release for the verified SHA-256 digest.
 - **macOS compatibility**: built and smoke-tested on Apple Silicon with macOS 27.0. Intel Macs are not supported by this DMG. This build has an ad-hoc signature and is not notarized, so macOS may show a first-launch warning.
 - **All Releases**: [github.com/suspiciousdevstew-web/GradeForge/releases](https://github.com/suspiciousdevstew-web/GradeForge/releases)
-- **Version Release Notes & Download Issues**: [Release Issues (`v3.2.0` → `v6.0.1`)](https://github.com/suspiciousdevstew-web/GradeForge/issues?q=label%3Arelease)
+- **Version Release Notes & Download Issues**: [Release Issues (`v3.2.0` → `v6.1.0`)](https://github.com/suspiciousdevstew-web/GradeForge/issues?q=label%3Arelease)
 
 GradeForge marks scanned or typed student exam scripts against an uploaded mark scheme — or **autonomously synthesizes an exam-board atomic mark scheme (`M1` / `dM1` / `A1` / `B1`)** when the Mark Scheme is omitted, guided by official Edexcel/CAIE/AP/IB rules and optional uploaded Marker Guidelines PDFs. It OCRs handwritten and printed pages on-device, grades each point with your chosen AI provider plus deterministic checks (SymPy maths equivalence, OpenCV graph checks, examiner gates), and presents an Apple HIG spatial side-by-side review workbench with semantic Apple annotations, light/dark appearance with dark-mode scanned script smart-invert, dynamic macOS accents, live text size & vibrance controls, bilingual **English / 简体中文** UI, and one-click PDF / Word / HTML export.
 
-## What's New in `v6.0.1` — 60/120 FPS Smooth UI, Compositor Overhaul & Accuracy Refinements
+## What's New in `v6.1.0` — 94.64% 43-Paper Accuracy & Embedded Neural Verification
+
+Verified across **all 43 / 43 real scanned exam & custom homework scripts** (`3,861` marks, `17` unique official Mark Scheme PDFs, `17` distinct student handwritings) against the calibrated Blind Gemini Pro reference (`mean |Gemini − Human GT| = 2.50m`), with **`0 / 43` errors**, **`0 / 43` fallback warnings**, and **`0 / 43` max-mark parse mismatches**:
+
+- **Full 43 / 43 corpus (`v6.0.0 → v6.1.0`)**: **`91.69% → 94.64%`** (**`+2.95 pp`**, `sum |Δ|: 321.0m → 207.0m`, `MAE: 7.47m → 4.81m`, `±3: 20 → 25/43`, `±5: 22 → 30/43`, `Mark-Pt Acc: 87.18%`, `Pearson r = 0.8549`).
+- **Official 22 & Custom HW 21**: Official single-series reached **`95.36%`** (`MAE 3.23m`, `CAIE 9701: 96.25%`, `WMA13 P3: 95.44%`); compiled mixed-series homework reached **`94.17%`** (`MAE 6.48m`, `WME02 M2: 95.11%`).
+- **24-paper apples-to-apples (`v5.6.0 → v6.0.0 → v6.1.0`)**: **`74.21% → 92.53% → 95.53%`** (`Official 16: 95.50%`, `Custom HW 8: 95.57%`).
+- **Embedded Neural Verification & Reliability**:
+  - **`CheckmarkNet-v2`** (`stroke_classifier.py`): 15-feature L2=0.50 calibrated stroke-topology classifier (`LOSO ROC-AUC = 0.8125`, `100.0%` checkmark/diagram preservation, `0 FP` at `P ≥ 0.65`) eliminating legacy strikethrough false positives.
+  - **`AuditRouterNet`** (`escalation_scorer.py`): `14 → 16 → 1` MLP escalation router (`LOSO ROC-AUC = 0.9220` vs `0.5197` legacy, `Recall@Top-6 = 63.4%` vs `26.6%`) powering scaled Pass-2 Senior Moderator budgets (`high` effort, `≤3` items/batch, up to 6 visual recovery pages).
+  - **Positive-marking calibration, JSON repair & OCR resilience**: real Edexcel/CAIE positive-marking & Cross-Subpart OCR Label Swap Rescue (`2B ↔ 2C`), inner `pointLedger` JSON repair & sequential flat-fallback allocation, and Stage-0 OCR 3-attempt transient retry + 1-page split recovery.
+- **License**: fully aligned to the **PolyForm Noncommercial License 1.0.0** (`PolyForm-Noncommercial-1.0.0`, [LICENSE](./LICENSE)).
+
+See the complete anonymized methodology, neural cross-validation metrics, 8-paper ablation, and 43-paper tables in [**`docs/V6_ACCURACY_BENCHMARK.md`**](docs/V6_ACCURACY_BENCHMARK.md).
+
+## Included from `v6.0.1` — 60/120 FPS Smooth UI & Compositor Overhaul
 
 - **Native WebKit threaded scrolling**: overhauled `ScrollDockController` with dynamic non-passive `wheel`/`touchmove` listener binding (`syncListeners()`), event-driven layout caching, zero `getComputedStyle` wheel walks, single read/write scroll updates, and native interior pass-through.
 - **GPU compositor overhaul**: removed redundant `backdrop-filter` layers (`.persistent-session-bar`, `.modal-backdrop`, `.toast`, `.spatial-toolbar`, closed popover), `mix-blend-mode: multiply` readbacks, 150+ permanent `will-change` CALayers, and post-boot splash SVG/blur layers; added gap-bounded incremental SVG connector reuse (`_connMap`), GPU-cached dark-scan filters, and `content-visibility: auto` on ledger/history rows.
