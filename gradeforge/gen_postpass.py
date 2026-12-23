@@ -1,6 +1,6 @@
 # GradeForge - AI paper marking workbench.
 # Copyright (C) 2026 Kairui Su (苏恺瑞)
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 from __future__ import annotations
 
@@ -102,19 +102,28 @@ def _locate_high_res_roi_for_question(
     return None
 
 
+def _is_blank_or_misrouted_recovery_candidate(row: BreakdownItem, ctx: dict[str, Any]) -> bool:
+    sigs = ctx.get("deterministicSignals") or {}
+    if bool(sigs.get("vectorZeroStudentInk")):
+        return False
+    reas_low = str(row.reasoning or "").lower()
+    if row.marks <= 1e-6 and (
+        "blank_after_filter_needs_visual_check" in (row.reviewReasons or [])
+        or "no readable student response remained" in reas_low
+        or "no work visible" in reas_low
+        or "no work answering" in reas_low
+        or "supplied lines belong to" in reas_low
+        or "routed working contains only" in reas_low
+    ):
+        return True
+    return False
+
+
 def _recrop_priority(row: BreakdownItem, ctx: dict[str, Any]) -> float:
     sigs = ctx.get("deterministicSignals") or {}
     if sigs.get("vectorZeroStudentInk"):
         return 0.0
-    # v6.0.0: HIGHEST recovery priority for inked pages falsely evicted as blank after boilerplate filtering (C2A!)
-    if (
-        row.marks <= 1e-6
-        and (
-            "blank_after_filter_needs_visual_check" in (row.reviewReasons or [])
-            or "no readable student response remained" in str(row.reasoning or "").lower()
-        )
-        and not bool(sigs.get("vectorZeroStudentInk"))
-    ):
+    if _is_blank_or_misrouted_recovery_candidate(row, ctx):
         return 6.5
     if sigs.get("answerIsBlank"):
         return 0.0
@@ -137,9 +146,10 @@ def _collect_recovery_pages_for_question(
     *,
     pages_meta: list[dict[str, Any]],
     routed_pages_by_q: Optional[dict[str, list[int]]] = None,
-    max_pages: int = 2,
+    question_contexts: Optional[list[dict[str, Any]]] = None,
+    max_pages: int = 3,
 ) -> list[bytes]:
-    """Collect up to 2 crisp full-page images (including adjacent unheaded continuation sheet!) for blank-drop recovery."""
+    """Collect up to 3 crisp full-page images (including sibling-routed & unheaded continuation sheets) for blank-drop recovery."""
     active_pages = [pm for pm in pages_meta if not pm.get("isBlankContinuation") and not pm.get("isCoverPage")]
     if not active_pages:
         return []
@@ -149,19 +159,28 @@ def _collect_recovery_pages_for_question(
         p_lock = str(pm.get("continuedQuestion") or pm.get("explicitMainQuestion") or pm.get("inferredMainQuestion") or pm.get("inferredContinuationQuestion") or "")
         if main_grp and p_lock == main_grp:
             matched_idx.append(idx_pm)
-    # Include the immediately following unheaded continuation sheet if inked
+    routed_norm = {normalize_question_key(k): v for k, v in (routed_pages_by_q or {}).items()}
+    if not matched_idx and routed_norm:
+        qk = normalize_question_key(ctx.get("questionNumber"))
+        r_nums = set(routed_norm.get(qk) or [])
+        if not r_nums and main_grp and question_contexts:
+            # Sibling fallback: reuse pages routed to ANY sub-part sharing the same mainQuestionGroup!
+            for sib in question_contexts:
+                if str(sib.get("mainQuestionGroup") or "").strip() == main_grp:
+                    r_nums.update(routed_norm.get(normalize_question_key(sib.get("questionNumber"))) or [])
+        if r_nums:
+            for idx_pm, pm in enumerate(active_pages):
+                if int(pm.get("globalIndex") or pm.get("pageNumber") or (idx_pm + 1)) in r_nums:
+                    matched_idx.append(idx_pm)
+    # Include the immediately following page if unheaded continuation or overflow
     if matched_idx:
         last_i = matched_idx[-1]
-        if last_i + 1 < len(active_pages):
+        if last_i + 1 < len(active_pages) and (last_i + 1) not in matched_idx:
             nxt = active_pages[last_i + 1]
-            if nxt.get("explicitMainQuestion") is None and nxt.get("inferredMainQuestion") is None:
+            if (nxt.get("explicitMainQuestion") is None and nxt.get("inferredMainQuestion") is None) or len(matched_idx) == 1:
                 matched_idx.append(last_i + 1)
-    if not matched_idx and routed_pages_by_q:
-        qk = normalize_question_key(ctx.get("questionNumber"))
-        r_nums = set(routed_pages_by_q.get(qk) or {normalize_question_key(k): v for k, v in routed_pages_by_q.items()}.get(qk) or [])
-        for idx_pm, pm in enumerate(active_pages):
-            if int(pm.get("globalIndex") or pm.get("pageNumber") or (idx_pm + 1)) in r_nums:
-                matched_idx.append(idx_pm)
+    # Deduplicate preserving order
+    matched_idx = list(dict.fromkeys(matched_idx))
     out: list[bytes] = []
     for idx_pm in matched_idx[:max_pages]:
         raw_pg = active_pages[idx_pm].get("rawPngBytes") or active_pages[idx_pm].get("pngBytes") or b""
@@ -208,13 +227,7 @@ def run_targeted_high_dpi_recrop_pass(
         prio = _recrop_priority(row, ctx)
         if prio < 2.5:
             continue
-        is_blank_recovery = (
-            row.marks <= 1e-6
-            and (
-                "blank_after_filter_needs_visual_check" in (row.reviewReasons or [])
-                or "no readable student response remained" in str(row.reasoning or "").lower()
-            )
-        )
+        is_blank_recovery = _is_blank_or_misrouted_recovery_candidate(row, ctx)
         roi_jpeg = None
         if not is_blank_recovery:
             roi_jpeg = _locate_high_res_roi_for_question(
@@ -224,7 +237,13 @@ def run_targeted_high_dpi_recrop_pass(
                 zone_crops_by_q=zone_crops_by_q,
             )
         else:
-            rec_pages = _collect_recovery_pages_for_question(ctx, pages_meta=pages_meta, routed_pages_by_q=routed_pages_by_q, max_pages=2)
+            rec_pages = _collect_recovery_pages_for_question(
+                ctx,
+                pages_meta=pages_meta,
+                routed_pages_by_q=routed_pages_by_q,
+                question_contexts=question_contexts,
+                max_pages=3,
+            )
             roi_jpeg = rec_pages[0] if rec_pages else None
             if rec_pages:
                 ctx = dict(ctx)
@@ -237,7 +256,11 @@ def run_targeted_high_dpi_recrop_pass(
         return breakdown, summary, [], [], 0.0, 0
 
     ranked.sort(key=lambda t: (-t[0], -t[2].maxQuestionMarks, t[1]))
-    chosen = ranked[:max_recrops]
+    # Separate blank/misrouted recovery slots (up to 6) from ROI re-crop slots (up to max_recrops)
+    # so blank recoveries never starve each other or crowd out digit near-miss re-crops!
+    blank_items = [t for t in ranked if t[3].get("_isBlankRecovery")][:6]
+    roi_items = [t for t in ranked if not t[3].get("_isBlankRecovery")][:max_recrops]
+    chosen = [*blank_items, *roi_items]
     out_breakdown = list(breakdown)
     warnings: list[str] = []
     calls: list[dict[str, Any]] = []
@@ -405,28 +428,43 @@ def run_postpass_senior_moderation(
         f"{label} [{precision.reasoningEffort}]: Pass 2 {'Micro-Moderator' if run_micro else 'Senior Moderator'} auditing {len(candidates)} question(s)...",
     )
     started = time.perf_counter()
+    elapsed = 0.0
+    updated_bd = list(breakdown)
+    all_mod_warns: list[str] = []
+    all_adj: list[str] = []
+    total_mod_usage: dict[str, int] = {}
     try:
-        updated_bd, mod_meta, mod_warns = _run_senior_moderator_pass(
-            breakdown=breakdown,
-            candidates=candidates,
-            subject=subject,
-            report_language=report_language,
-            precision=precision,
-            full_student_text=raw_student_text,
-            verifier_result=verifier_result,
-            api_caller=api_caller,
-            pages_meta=pages_meta,
-            routed_pages_by_q=routed_pages_by_q,
-            zone_crops_by_q=zone_crops_by_q,
-        )
+        # Process up to 2 focused batches of <= 3 candidates so every candidate gets its crisp high-DPI page image(s)!
+        chunks = [candidates[i : i + 3] for i in range(0, len(candidates), 3)]
+        for ch in chunks:
+            updated_bd, mod_meta, mod_warns = _run_senior_moderator_pass(
+                breakdown=updated_bd,
+                candidates=ch,
+                subject=subject,
+                report_language=report_language,
+                precision=precision,
+                full_student_text=raw_student_text,
+                verifier_result=verifier_result,
+                api_caller=api_caller,
+                pages_meta=pages_meta,
+                routed_pages_by_q=routed_pages_by_q,
+                zone_crops_by_q=zone_crops_by_q,
+            )
+            all_mod_warns.extend(mod_warns)
+            all_adj.extend(mod_meta.get("adjustedQuestions") or [])
+            u_ch = extract_token_counts(mod_meta.get("usage"))
+            for uk in ("inputTokens", "outputTokens", "reasoningTokens", "totalTokens"):
+                total_mod_usage[uk] = int(total_mod_usage.get(uk, 0)) + int(u_ch.get(uk, 0) or 0)
         elapsed = time.perf_counter() - started
+        mod_meta = {"usage": total_mod_usage, "adjustedQuestions": list(dict.fromkeys(all_adj))}
+        mod_warns = all_mod_warns
         if run_micro:
             old_by_q = {normalize_question_key(r.questionNumber): r for r in breakdown}
             safe_bd: list[BreakdownItem] = []
             kept_adjusted: list[str] = []
             for r_new in updated_bd:
                 r_old = old_by_q.get(normalize_question_key(r_new.questionNumber))
-                if r_old is not None and abs(r_new.marks - r_old.marks) > 1e-6 and r_new.confidence < r_old.confidence - 0.02:
+                if r_old is not None and abs(r_new.marks - r_old.marks) > 1e-6 and r_new.confidence < r_old.confidence - 0.05:
                     safe_bd.append(r_old)
                 else:
                     safe_bd.append(r_new)

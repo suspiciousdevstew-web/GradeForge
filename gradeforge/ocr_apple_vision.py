@@ -1,6 +1,6 @@
 # GradeForge - AI paper marking workbench.
 # Copyright (C) 2026 Kairui Su (苏恺瑞)
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 """
 Zero-dependency in-process macOS Vision.framework OCR bridge via `libobjc.A.dylib`

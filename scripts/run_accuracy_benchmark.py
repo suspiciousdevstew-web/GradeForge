@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # GradeForge - AI paper marking workbench.
 # Copyright (C) 2026 Kairui Su (苏恺瑞)
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 from __future__ import annotations
 

@@ -189,9 +189,18 @@
       return `${concise.slice(0, cutSpace >= 22 ? cutSpace : 46).trim()}…`;
     }
 
+    const _richTextCache = new Map();
+    const _RICH_TEXT_CACHE_MAX = 600;
+
     function formatRichText(raw, { inline = false } = {}) {
       const input = String(raw == null ? "" : raw);
       if (!input.trim()) return "";
+
+      const canCache = Boolean(window.katex && typeof window.katex.renderToString === "function" && window.marked);
+      const cacheKey = canCache ? `${inline ? "1" : "0"}:${input}` : "";
+      if (canCache && _richTextCache.has(cacheKey)) {
+        return _richTextCache.get(cacheKey);
+      }
 
       const stash = [];
       const put = (html) => {
@@ -317,7 +326,15 @@
         rendered = safe.replace(/\n/g, "<br>");
       }
 
-      return rendered.replace(/@@GFRICH_(\d+)@@/g, (_m, idx) => stash[Number(idx)] || "");
+      const finalRichHtml = rendered.replace(/@@GFRICH_(\d+)@@/g, (_m, idx) => stash[Number(idx)] || "");
+      if (canCache) {
+        if (_richTextCache.size >= _RICH_TEXT_CACHE_MAX) {
+          const oldestKey = _richTextCache.keys().next().value;
+          if (oldestKey !== undefined) _richTextCache.delete(oldestKey);
+        }
+        _richTextCache.set(cacheKey, finalRichHtml);
+      }
+      return finalRichHtml;
     }
 
     function setupTopbarHeightObserver() {
@@ -330,6 +347,7 @@
         if (h === lastTopbarH) return;
         lastTopbarH = h;
         document.documentElement.style.setProperty("--topbar-h", `${h}px`);
+        if (typeof ScrollDockController !== "undefined") ScrollDockController.invalidate();
       };
       updateVar();
       if (typeof ResizeObserver !== "undefined") {
@@ -349,7 +367,11 @@
       _touchY: null,
       _touchX: null,
       _ctxCache: undefined,
-      _ctxRaf: 0,
+      _wheelBound: false,
+      _onWheel: null,
+      _onTouchMove: null,
+      _ro: null,
+      _roTarget: null,
 
       invalidate() {
         this._ctxCache = undefined;
@@ -359,34 +381,75 @@
         this._touchY = null;
         this._touchX = null;
         this.invalidate();
+        this.syncListeners();
+      },
+
+      syncListeners() {
+        if (!this._initialized || !this._onWheel || !this._onTouchMove) return;
+        const modalOpen = Boolean(document.querySelector(".modal-backdrop.is-open, .modal-backdrop:not([hidden])"));
+        let shouldBind = false;
+        let observeDock = null;
+        if (!modalOpen) {
+          const activeView = document.querySelector("section.view.active");
+          const dockEl = activeView ? activeView.querySelector("[data-scroll-dock]") : null;
+          if (dockEl && dockEl.offsetParent !== null) {
+            observeDock = dockEl;
+            const inner = dockEl.querySelector("[data-scroll-inner]");
+            if (inner && inner.clientHeight > 0 && inner.scrollHeight > inner.clientHeight + 2) {
+              shouldBind = true;
+            }
+          }
+        }
+        if (typeof ResizeObserver !== "undefined") {
+          if (!this._ro) {
+            this._ro = new ResizeObserver(() => {
+              this.invalidate();
+              this.syncListeners();
+            });
+          }
+          if (this._roTarget !== observeDock) {
+            this._ro.disconnect();
+            this._roTarget = observeDock;
+            if (observeDock) {
+              this._ro.observe(observeDock);
+              const innerEl = observeDock.querySelector("[data-scroll-inner]");
+              if (innerEl) this._ro.observe(innerEl);
+            }
+          }
+        }
+        if (shouldBind && !this._wheelBound) {
+          window.addEventListener("wheel", this._onWheel, { passive: false });
+          window.addEventListener("touchmove", this._onTouchMove, { passive: false });
+          this._wheelBound = true;
+        } else if (!shouldBind && this._wheelBound) {
+          window.removeEventListener("wheel", this._onWheel, { passive: false });
+          window.removeEventListener("touchmove", this._onTouchMove, { passive: false });
+          this._wheelBound = false;
+        }
       },
 
       _resolveTargetDock() {
-        if (this._ctxCache !== undefined) return this._ctxCache;
-        const scheduleClear = () => {
-          if (!this._ctxRaf && typeof requestAnimationFrame === "function") {
-            this._ctxRaf = requestAnimationFrame(() => {
-              this._ctxCache = undefined;
-              this._ctxRaf = 0;
-            });
+        if (this._ctxCache !== undefined) {
+          const cached = this._ctxCache;
+          if (cached === null) return null;
+          if (cached.dockEl && cached.dockEl.isConnected && cached.activeView && cached.activeView.classList.contains("active")) {
+            return cached;
           }
-        };
+          this._ctxCache = undefined;
+        }
         const activeView = document.querySelector("section.view.active");
         if (!activeView) {
           this._ctxCache = null;
-          scheduleClear();
           return null;
         }
         const dockEl = activeView.querySelector("[data-scroll-dock]");
         if (!dockEl || dockEl.offsetParent === null) {
           this._ctxCache = null;
-          scheduleClear();
           return null;
         }
         const inner = dockEl.querySelector("[data-scroll-inner]");
         if (!inner || inner.clientHeight <= 0 || inner.scrollHeight <= inner.clientHeight + 2) {
           this._ctxCache = null;
-          scheduleClear();
           return null;
         }
         const topbar = document.querySelector(".topbar");
@@ -398,7 +461,6 @@
         const innerMax = Math.max(0, inner.scrollHeight - inner.clientHeight);
         const ctx = { activeView, dockEl, inner, dockSnapY, maxWindowScrollY, innerMax };
         this._ctxCache = ctx;
-        scheduleClear();
         return ctx;
       },
 
@@ -407,18 +469,14 @@
         if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 1.5) return true;
         const target = e.target instanceof Element ? e.target : null;
         if (!target) return false;
-        let cur = target;
-        while (cur && cur !== document.body) {
-          if (cur !== inner && cur !== dockEl && cur.scrollHeight > cur.clientHeight + 2) {
-            const ovY = window.getComputedStyle(cur).overflowY;
-            const isFormInput = cur.matches("textarea, select, input, [contenteditable='true']");
-            if (isFormInput || ovY === "auto" || ovY === "scroll") {
-              if ((dy > 0 && cur.scrollTop < cur.scrollHeight - cur.clientHeight - 1) || (dy < 0 && cur.scrollTop > 1)) {
-                return true;
-              }
-            }
+        const nested = target.closest(
+          "textarea, select, input, [contenteditable='true'], .q-pills, .qa-table-wrap, .settings-sheet-body, .error-sheet-message, .top-more-popover"
+        );
+        if (!nested || nested === inner || nested === dockEl) return false;
+        if (nested.scrollHeight > nested.clientHeight + 2) {
+          if ((dy > 0 && nested.scrollTop < nested.scrollHeight - nested.clientHeight - 1) || (dy < 0 && nested.scrollTop > 1)) {
+            return true;
           }
-          cur = cur.parentElement;
         }
         return false;
       },
@@ -432,67 +490,72 @@
 
         const target = e.target instanceof Element ? e.target : null;
         const EPS = 2.5;
-        let handled = false;
         const winY = window.scrollY;
         const inTop = inner.scrollTop;
 
-        if (dy > 0) {
-          let rem = dy;
-          if (winY < dockSnapY - EPS && inTop < innerMax - 0.5) {
-            e.preventDefault();
-            handled = true;
-            const stepWin = Math.min(rem, dockSnapY - winY);
-            window.scrollTo(0, winY + stepWin);
-            rem -= stepWin;
+        if (Math.abs(winY - dockSnapY) <= EPS && target && inner.contains(target)) {
+          if ((dy > 0 && inTop + dy < innerMax - 1) || (dy < 0 && inTop + dy > 1)) {
+            return false;
           }
-          if (rem > 0 && Math.abs(window.scrollY - dockSnapY) <= EPS && inner.scrollTop < innerMax - 0.5) {
-            if (!handled) e.preventDefault();
-            handled = true;
-            if (Math.abs(window.scrollY - dockSnapY) > 0.5) window.scrollTo(0, dockSnapY);
-            const stepInner = Math.min(rem, innerMax - inner.scrollTop);
-            inner.scrollTop += stepInner;
-            rem -= stepInner;
-          } else if (rem > 0 && window.scrollY > dockSnapY + EPS && target && inner.contains(target) && inner.scrollTop < innerMax - 0.5) {
-            if (!handled) e.preventDefault();
-            handled = true;
-            const stepInner = Math.min(rem, innerMax - inner.scrollTop);
-            inner.scrollTop += stepInner;
-            rem -= stepInner;
-          }
-          if (rem > 0 && inner.scrollTop >= innerMax - 0.5 && window.scrollY < maxWindowScrollY - 0.5 && (handled || (target && dockEl.contains(target)))) {
-            if (!handled) e.preventDefault();
-            handled = true;
-            window.scrollTo(0, Math.min(maxWindowScrollY, window.scrollY + rem));
-          }
-          return handled;
         }
 
+        let nextWinY = winY;
+        let nextInTop = inTop;
+        let handled = false;
         let rem = dy;
-        if (winY > dockSnapY + EPS && inTop > 0.5) {
+
+        if (dy > 0) {
+          if (nextWinY < dockSnapY - EPS && nextInTop < innerMax - 0.5) {
+            handled = true;
+            const stepWin = Math.min(rem, dockSnapY - nextWinY);
+            nextWinY += stepWin;
+            rem -= stepWin;
+          }
+          if (rem > 0 && Math.abs(nextWinY - dockSnapY) <= EPS && nextInTop < innerMax - 0.5) {
+            handled = true;
+            nextWinY = dockSnapY;
+            const stepInner = Math.min(rem, innerMax - nextInTop);
+            nextInTop += stepInner;
+            rem -= stepInner;
+          } else if (rem > 0 && nextWinY > dockSnapY + EPS && target && inner.contains(target) && nextInTop < innerMax - 0.5) {
+            handled = true;
+            const stepInner = Math.min(rem, innerMax - nextInTop);
+            nextInTop += stepInner;
+            rem -= stepInner;
+          }
+          if (rem > 0 && nextInTop >= innerMax - 0.5 && nextWinY < maxWindowScrollY - 0.5 && (handled || (target && dockEl.contains(target)))) {
+            handled = true;
+            nextWinY = Math.min(maxWindowScrollY, nextWinY + rem);
+          }
+        } else {
+          if (nextWinY > dockSnapY + EPS && nextInTop > 0.5) {
+            handled = true;
+            const stepWin = Math.max(rem, dockSnapY - nextWinY);
+            nextWinY += stepWin;
+            rem -= stepWin;
+          }
+          if (rem < 0 && Math.abs(nextWinY - dockSnapY) <= EPS && nextInTop > 0.5) {
+            handled = true;
+            nextWinY = dockSnapY;
+            const stepInner = Math.max(rem, -nextInTop);
+            nextInTop += stepInner;
+            rem -= stepInner;
+          } else if (rem < 0 && nextWinY < dockSnapY - EPS && nextInTop > 0.5 && ((target && inner.contains(target)) || nextWinY <= EPS)) {
+            handled = true;
+            const stepInner = Math.max(rem, -nextInTop);
+            nextInTop += stepInner;
+            rem -= stepInner;
+          }
+          if (rem < 0 && nextInTop <= 0.5 && nextWinY > 0.5 && (handled || (target && dockEl.contains(target)))) {
+            handled = true;
+            nextWinY = Math.max(0, nextWinY + rem);
+          }
+        }
+
+        if (handled) {
           e.preventDefault();
-          handled = true;
-          const stepWin = Math.max(rem, dockSnapY - winY);
-          window.scrollTo(0, winY + stepWin);
-          rem -= stepWin;
-        }
-        if (rem < 0 && Math.abs(window.scrollY - dockSnapY) <= EPS && inner.scrollTop > 0.5) {
-          if (!handled) e.preventDefault();
-          handled = true;
-          if (Math.abs(window.scrollY - dockSnapY) > 0.5) window.scrollTo(0, dockSnapY);
-          const stepInner = Math.max(rem, -inner.scrollTop);
-          inner.scrollTop += stepInner;
-          rem -= stepInner;
-        } else if (rem < 0 && window.scrollY < dockSnapY - EPS && inner.scrollTop > 0.5 && ((target && inner.contains(target)) || window.scrollY <= EPS)) {
-          if (!handled) e.preventDefault();
-          handled = true;
-          const stepInner = Math.max(rem, -inner.scrollTop);
-          inner.scrollTop += stepInner;
-          rem -= stepInner;
-        }
-        if (rem < 0 && inner.scrollTop <= 0.5 && window.scrollY > 0.5 && (handled || (target && dockEl.contains(target)))) {
-          if (!handled) e.preventDefault();
-          handled = true;
-          window.scrollTo(0, Math.max(0, window.scrollY + rem));
+          if (Math.abs(nextWinY - winY) > 0.25) window.scrollTo(0, nextWinY);
+          if (Math.abs(nextInTop - inTop) > 0.25) inner.scrollTop = nextInTop;
         }
         return handled;
       },
@@ -500,20 +563,12 @@
       init() {
         if (this._initialized) return;
         this._initialized = true;
-        window.addEventListener("wheel", (e) => {
+        this._onWheel = (e) => {
           const dy = e.deltaMode === 1 ? e.deltaY * 18 : (e.deltaMode === 2 ? e.deltaY * window.innerHeight * 0.85 : e.deltaY);
           const dx = e.deltaMode === 1 ? e.deltaX * 18 : (e.deltaMode === 2 ? e.deltaX * window.innerHeight * 0.85 : e.deltaX);
           this._applyDelta(e, dy, dx);
-        }, { passive: false });
-
-        window.addEventListener("touchstart", (e) => {
-          if (e.touches && e.touches.length === 1) {
-            this._touchY = e.touches[0].clientY;
-            this._touchX = e.touches[0].clientX;
-          }
-        }, { passive: true });
-
-        window.addEventListener("touchmove", (e) => {
+        };
+        this._onTouchMove = (e) => {
           if (this._touchY === null || !e.touches || e.touches.length !== 1) return;
           const cy = e.touches[0].clientY;
           const cx = e.touches[0].clientX;
@@ -522,7 +577,19 @@
           this._touchY = cy;
           this._touchX = cx;
           this._applyDelta(e, dy, dx);
-        }, { passive: false });
+        };
+
+        window.addEventListener("touchstart", (e) => {
+          if (e.touches && e.touches.length === 1) {
+            this._touchY = e.touches[0].clientY;
+            this._touchX = e.touches[0].clientX;
+          }
+        }, { passive: true });
+
+        window.addEventListener("resize", () => {
+          this.invalidate();
+          this.syncListeners();
+        }, { passive: true });
 
         window.addEventListener("keydown", (e) => {
           const target = e.target instanceof Element ? e.target : null;
@@ -535,8 +602,52 @@
           else if (e.key === " ") dy = (e.shiftKey ? -1 : 1) * Math.round(window.innerHeight * 0.78);
           if (dy !== 0) this._applyDelta(e, dy, 0);
         });
+
+        this.syncListeners();
       }
     };
+
+    const _CONN_STROKE_MAP = {
+      green: "var(--conn-green, rgb(120 120 128 / 0.30))",
+      yellow: "var(--conn-yellow, rgb(120 120 128 / 0.24))",
+      red: "var(--conn-red, rgb(120 120 128 / 0.18))"
+    };
+
+    function updateSpatialConnectorFocus(targetKey) {
+      const connMap = state._connMap;
+      const nextKey = String(targetKey || "");
+      const prevKey = String(state._focusedConnKey || "");
+      state._focusedConnKey = nextKey;
+      if (!(connMap instanceof Map) || !connMap.size) return;
+
+      const applyEntry = (key, isFocused) => {
+        const entry = connMap.get(key);
+        if (!entry || entry.focused === isFocused) return;
+        entry.focused = isFocused;
+        const stroke = isFocused ? "var(--apple-blue)" : (_CONN_STROKE_MAP[entry.stColor] || "rgb(142 142 147 / 0.42)");
+        entry.path.classList.toggle("is-focused", isFocused);
+        entry.path.setAttribute("stroke", stroke);
+        entry.path.setAttribute("stroke-width", isFocused ? "2.0" : "1.25");
+        entry.dot.setAttribute("r", isFocused ? "3.5" : "2.5");
+        entry.dot.setAttribute("fill", stroke);
+      };
+
+      if (prevKey && prevKey !== nextKey) applyEntry(prevKey, false);
+      if (nextKey) applyEntry(nextKey, true);
+    }
+
+    function updateSpatialConnectorStatusColor(qKey, stColor) {
+      const connMap = state._connMap;
+      if (!(connMap instanceof Map)) return;
+      const entry = connMap.get(String(qKey || ""));
+      if (!entry) return;
+      entry.stColor = stColor || "red";
+      if (!entry.focused) {
+        const stroke = _CONN_STROKE_MAP[entry.stColor] || "rgb(142 142 147 / 0.42)";
+        entry.path.setAttribute("stroke", stroke);
+        entry.dot.setAttribute("fill", stroke);
+      }
+    }
 
     function scheduleSpatialLayout(force = false) {
       if (force) state._lastSpatialSig = "";
@@ -558,7 +669,11 @@
       if (window.innerWidth <= 1060 || schemesCol.classList.contains("is-stacked-mode")) {
         stage.style.minHeight = "";
         schemesCol.style.minHeight = "";
-        if (svg) svg.innerHTML = "";
+        if (svg) {
+          svg.textContent = "";
+          svg._gfOwnerResult = null;
+        }
+        if (state._connMap instanceof Map) state._connMap.clear();
         state._lastSpatialSig = "";
         return;
       }
@@ -566,15 +681,21 @@
       const cards = Array.from(schemesCol.querySelectorAll(".scheme-anchor-card"));
       const pageEls = Array.from(pagesCol.querySelectorAll(".script-page-card"));
       if (!cards.length || !pageEls.length) {
-        if (svg) svg.innerHTML = "";
+        if (svg) {
+          svg.textContent = "";
+          svg._gfOwnerResult = null;
+        }
+        if (state._connMap instanceof Map) state._connMap.clear();
         return;
       }
 
+      // Batch all layout reads before any DOM writes
       const pagesColW = pagesCol.offsetWidth;
       const pagesColH = pagesCol.offsetHeight;
       const stageW = stage.offsetWidth || 1200;
       const schemeLeftPx = schemesCol.offsetLeft;
-      const sig = `${stageW}|${pagesColW}|${schemeLeftPx}|${pagesColH}|${cards.map((c) => `${c.dataset.qKey}:${c.offsetHeight}:${c.classList.contains("is-focused") ? 1 : 0}:${c.classList.contains("is-expanded") ? 1 : 0}`).join(",")}`;
+      const cardHeights = cards.map((c) => c.offsetHeight || 42);
+      const sig = `${stageW}|${pagesColW}|${schemeLeftPx}|${pagesColH}|${cards.map((c, i) => `${c.dataset.qKey}:${cardHeights[i]}:${c.classList.contains("is-expanded") ? 1 : 0}`).join(",")}`;
       if (!force && sig === state._lastSpatialSig && svg && svg.childElementCount > 0) {
         return;
       }
@@ -594,7 +715,7 @@
         const pNum = Number(card.dataset.anchorPage || 1);
         const aY = Math.max(0, Math.min(0.97, Number(card.dataset.anchorY || 0)));
         const pm = pageMetrics.get(pNum) || fallbackPage;
-        const height = card.offsetHeight || 42;
+        const height = cardHeights[domIdx];
         let idealTop = 0;
         let anchorPxY = 18;
         let pageRightPx = pagesColW;
@@ -612,41 +733,114 @@
       const placed = [];
       for (const it of items) {
         const topPx = Math.round(Math.max(it.idealTop, prevBottom + 8));
-        it.card.style.transform = `translate3d(0, ${topPx}px, 0)`;
+        if (it.card._gfTopPx !== topPx) {
+          it.card._gfTopPx = topPx;
+          it.card.style.transform = `translate3d(0, ${topPx}px, 0)`;
+        }
         prevBottom = topPx + it.height;
         placed.push({ ...it, topPx });
       }
 
       const totalH = Math.max(pagesColH, prevBottom + 28);
       const nextMinH = `${totalH}px`;
+      const heightChanged = schemesCol.style.minHeight !== nextMinH || stage.style.minHeight !== nextMinH;
       if (schemesCol.style.minHeight !== nextMinH) schemesCol.style.minHeight = nextMinH;
       if (stage.style.minHeight !== nextMinH) stage.style.minHeight = nextMinH;
 
       if (svg) {
-        svg.setAttribute("viewBox", `0 0 ${stageW} ${totalH}`);
-        const shouldTraceEnter = svg.childElementCount === 0;
-        const strokeMap = {
-          green: "var(--conn-green, rgb(120 120 128 / 0.30))",
-          yellow: "var(--conn-yellow, rgb(120 120 128 / 0.24))",
-          red: "var(--conn-red, rgb(120 120 128 / 0.18))"
-        };
-        const paths = placed.map((it, itIdx) => {
-          const qKey = it.card.dataset.qKey || "";
-          const stColor = it.card.dataset.stColor || "green";
-          const isFocused = it.card.classList.contains("is-focused");
-          const x1 = Math.max(0, it.pageRightPx - 2);
-          const y1 = Math.round(it.anchorPxY + 10);
-          const x2 = Math.max(x1 + 8, schemeLeftPx + 1);
-          const y2 = Math.round(it.topPx + Math.min(20, it.height * 0.5));
-          const midX = Math.round((x1 + x2) * 0.5);
-          const stroke = isFocused ? "var(--apple-blue)" : (strokeMap[stColor] || "rgb(142 142 147 / 0.42)");
-          const sw = isFocused ? "2.0" : "1.25";
-          const dash = "";
-          const pCls = `spatial-conn-path${isFocused ? " is-focused" : ""}${shouldTraceEnter && !isFocused ? " is-entering" : ""}`;
-          return `<path class="${pCls}" pathLength="100" data-conn-q="${escapeHtml(qKey)}" d="M ${x1} ${y1} C ${midX} ${y1}, ${midX} ${y2}, ${x2} ${y2}" fill="none" stroke="${stroke}" stroke-width="${sw}"${dash}/>` +
-                 `<circle class="spatial-conn-dot" data-conn-q="${escapeHtml(qKey)}" cx="${x1}" cy="${y1}" r="${isFocused ? 3.5 : 2.5}" fill="${stroke}"/>`;
-        }).join("");
-        svg.innerHTML = paths;
+        const minX = Math.max(0, Math.min(...placed.map((it) => Math.max(0, it.pageRightPx - 2))) - 8);
+        const maxX = Math.max(minX + 16, schemeLeftPx + 10);
+        const gapW = Math.max(16, maxX - minX);
+        svg.style.left = `${minX}px`;
+        svg.style.width = `${gapW}px`;
+        svg.style.height = `${totalH}px`;
+        svg.setAttribute("viewBox", `${minX} 0 ${gapW} ${totalH}`);
+
+        if (!(state._connMap instanceof Map)) state._connMap = new Map();
+        const connMap = state._connMap;
+        const needsRebuild = svg.childElementCount === 0 || svg._gfOwnerResult !== state.result || connMap.size !== placed.length;
+        const activeFocusKey = String(state.selectedQuestion || "");
+        state._focusedConnKey = activeFocusKey;
+
+        if (needsRebuild) {
+          const SVG_NS = "http://www.w3.org/2000/svg";
+          const frag = document.createDocumentFragment();
+          connMap.clear();
+          const shouldTraceEnter = svg.childElementCount === 0;
+          for (const it of placed) {
+            const qKey = it.card.dataset.qKey || "";
+            const stColor = it.card.dataset.stColor || "green";
+            const isFocused = qKey === activeFocusKey && activeFocusKey !== "ALL" || it.card.classList.contains("is-focused");
+            const x1 = Math.max(0, it.pageRightPx - 2);
+            const y1 = Math.round(it.anchorPxY + 10);
+            const x2 = Math.max(x1 + 8, schemeLeftPx + 1);
+            const y2 = Math.round(it.topPx + Math.min(20, it.height * 0.5));
+            const midX = Math.round((x1 + x2) * 0.5);
+            const d = `M ${x1} ${y1} C ${midX} ${y1}, ${midX} ${y2}, ${x2} ${y2}`;
+            const stroke = isFocused ? "var(--apple-blue)" : (_CONN_STROKE_MAP[stColor] || "rgb(142 142 147 / 0.42)");
+            const path = document.createElementNS(SVG_NS, "path");
+            path.setAttribute("class", `spatial-conn-path${isFocused ? " is-focused" : ""}${shouldTraceEnter && !isFocused ? " is-entering" : ""}`);
+            path.setAttribute("pathLength", "100");
+            path.setAttribute("data-conn-q", qKey);
+            path.setAttribute("d", d);
+            path.setAttribute("fill", "none");
+            path.setAttribute("stroke", stroke);
+            path.setAttribute("stroke-width", isFocused ? "2.0" : "1.25");
+
+            const dot = document.createElementNS(SVG_NS, "circle");
+            dot.setAttribute("class", "spatial-conn-dot");
+            dot.setAttribute("data-conn-q", qKey);
+            dot.setAttribute("cx", String(x1));
+            dot.setAttribute("cy", String(y1));
+            dot.setAttribute("r", isFocused ? "3.5" : "2.5");
+            dot.setAttribute("fill", stroke);
+
+            frag.appendChild(path);
+            frag.appendChild(dot);
+            connMap.set(qKey, { path, dot, d, x1, y1, stColor, focused: isFocused });
+          }
+          svg.textContent = "";
+          svg.appendChild(frag);
+          svg._gfOwnerResult = state.result;
+        } else {
+          for (const it of placed) {
+            const qKey = it.card.dataset.qKey || "";
+            const entry = connMap.get(qKey);
+            if (!entry) continue;
+            const stColor = it.card.dataset.stColor || "green";
+            const x1 = Math.max(0, it.pageRightPx - 2);
+            const y1 = Math.round(it.anchorPxY + 10);
+            const x2 = Math.max(x1 + 8, schemeLeftPx + 1);
+            const y2 = Math.round(it.topPx + Math.min(20, it.height * 0.5));
+            const midX = Math.round((x1 + x2) * 0.5);
+            const d = `M ${x1} ${y1} C ${midX} ${y1}, ${midX} ${y2}, ${x2} ${y2}`;
+            if (entry.d !== d) {
+              entry.d = d;
+              entry.path.setAttribute("d", d);
+            }
+            if (entry.x1 !== x1) {
+              entry.x1 = x1;
+              entry.dot.setAttribute("cx", String(x1));
+            }
+            if (entry.y1 !== y1) {
+              entry.y1 = y1;
+              entry.dot.setAttribute("cy", String(y1));
+            }
+            if (entry.stColor !== stColor) {
+              entry.stColor = stColor;
+              if (!entry.focused) {
+                const stroke = _CONN_STROKE_MAP[stColor] || "rgb(142 142 147 / 0.42)";
+                entry.path.setAttribute("stroke", stroke);
+                entry.dot.setAttribute("fill", stroke);
+              }
+            }
+          }
+        }
+      }
+
+      if (heightChanged && typeof ScrollDockController !== "undefined") {
+        ScrollDockController.invalidate();
+        ScrollDockController.syncListeners();
       }
 
       if (state.pendingInitialWorkbenchAlign && !state.userScrolledWorkbench && viewport && placed.length > 0) {
@@ -667,6 +861,7 @@
       const viewport = $("#spatialViewport");
       if (!stage) return;
       const targetKey = String(qNum || "");
+      state._focusedQKey = targetKey;
 
       stage.querySelectorAll(".q-region-overlay, .scheme-anchor-card, .text-paper-q-block").forEach((el) => {
         el.classList.toggle("is-focused", el.dataset.qKey === targetKey);
@@ -682,7 +877,7 @@
       $$("#resultPanel [data-q-jump]").forEach((btn) => {
         btn.classList.toggle("active", btn.dataset.qJump === targetKey);
       });
-      scheduleSpatialLayout();
+      updateSpatialConnectorFocus(targetKey);
 
       if (scroll && viewport && targetKey && targetKey !== "ALL") {
         const dockCtx = ScrollDockController._resolveTargetDock();

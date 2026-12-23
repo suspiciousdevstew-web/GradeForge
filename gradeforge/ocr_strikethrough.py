@@ -1,6 +1,6 @@
 # GradeForge - AI paper marking workbench.
 # Copyright (C) 2026 Kairui Su (苏恺瑞)
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 """
 Strikethrough slash-zone detection, opaque scribble rejection, crossed-out region veiling,
@@ -220,12 +220,18 @@ def is_opaque_scribble_blob(rgb_image: Image.Image, box: dict[str, Any]) -> bool
         return False
 
 
-def detect_strikethrough_slash_zones(rgb_image: Image.Image) -> list[tuple[float, float, float, float]]:
+def detect_strikethrough_slash_zones(
+    rgb_image: Image.Image,
+    *,
+    top_printed_cutoff_y: float = 0.0,
+    return_metadata: bool = False,
+) -> Any:
     """
     Detect genuine diagonal/angled pen slash strokes and multi-line cross-out scribbles across handwritten work
     while remaining 100% immune to page lighting shadows, printed coordinate graphs, skeletal organic chemistry
-    structures, division slashes ('30.4/31.0'), radical vincula, and answer underlines.
-    Returns normalized `(x0, y0, x1, y1)` bounding boxes.
+    structures, division slashes ('30.4/31.0'), radical vincula, sweeping B&W teacher checkmarks (✓),
+    printed diagrams above `top_printed_cutoff_y`, and answer underlines.
+    Returns normalized `(x0, y0, x1, y1)` bounding boxes (or a dict when `return_metadata=True`).
     """
     try:
         import cv2
@@ -233,7 +239,7 @@ def detect_strikethrough_slash_zones(rgb_image: Image.Image) -> list[tuple[float
 
         orig_w, orig_h = rgb_image.size
         if min(orig_w, orig_h) < 260:
-            return []
+            return {"crossouts": [], "maskableCrossouts": [], "keptCheckmarksOrDiagrams": []} if return_metadata else []
         gray_full = np.asarray(rgb_image.convert("L"), dtype=np.uint8)
         longest = max(orig_w, orig_h)
         if longest > 1150:
@@ -250,7 +256,8 @@ def detect_strikethrough_slash_zones(rgb_image: Image.Image) -> list[tuple[float
         sig_y = max(12.0, float(H) * 0.020)
         local_bg = cv2.GaussianBlur(gray_f, (0, 0), sigmaX=sig_x, sigmaY=sig_y)
         pen_mask = (((local_bg - gray_f) >= 36.0) & (gray <= 194)).astype(np.uint8) * 255
-        pen_mask[: int(H * 0.10), :] = 0
+        top_clip = max(int(H * 0.10), int(H * (float(top_printed_cutoff_y) + 0.005))) if top_printed_cutoff_y > 0.05 else int(H * 0.10)
+        pen_mask[: min(H - 1, top_clip), :] = 0
         pen_mask[int(H * 0.855) :, :] = 0
         pen_mask[:, : int(W * 0.05)] = 0
         pen_mask[:, int(W * 0.81) :] = 0
@@ -319,9 +326,22 @@ def detect_strikethrough_slash_zones(rgb_image: Image.Image) -> list[tuple[float
                     float(round(min(1.0, (y + h) / float(H)), 5)),
                 )
             )
-        return zones
+        from .stroke_classifier import filter_stroke_zones_excluding_checkmarks
+
+        true_cross, maskable_cross, kept_chk = filter_stroke_zones_excluding_checkmarks(
+            rgb_image,
+            zones,
+            top_printed_cutoff_y=top_printed_cutoff_y,
+        )
+        if return_metadata:
+            return {
+                "crossouts": true_cross,
+                "maskableCrossouts": maskable_cross,
+                "keptCheckmarksOrDiagrams": kept_chk,
+            }
+        return true_cross
     except Exception:
-        return []
+        return {"crossouts": [], "maskableCrossouts": [], "keptCheckmarksOrDiagrams": []} if return_metadata else []
 
 
 def box_overlaps_strikethrough(

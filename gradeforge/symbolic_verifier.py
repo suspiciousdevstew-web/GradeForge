@@ -1,6 +1,6 @@
 # GradeForge - AI paper marking workbench.
 # Copyright (C) 2026 Kairui Su (苏恺瑞)
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 """
 Layer 3: Deterministic SymPy Mathematical Oracle & Chief-Examiner Rubric Gates.

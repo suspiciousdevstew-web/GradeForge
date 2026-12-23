@@ -1,17 +1,24 @@
 # GradeForge — AI Paper Marking Workbench
 
 [![CI](https://github.com/suspiciousdevstew-web/GradeForge/actions/workflows/ci.yml/badge.svg)](https://github.com/suspiciousdevstew-web/GradeForge/actions/workflows/ci.yml)
-[![Release v6.0.0](https://img.shields.io/badge/release-v6.0.0-007AFF.svg)](https://github.com/suspiciousdevstew-web/GradeForge/releases/tag/v6.0.0)
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](./LICENSE)
+[![Release v6.0.1](https://img.shields.io/badge/release-v6.0.1-007AFF.svg)](https://github.com/suspiciousdevstew-web/GradeForge/releases/tag/v6.0.1)
+[![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/License-PolyForm_Noncommercial_1.0.0-blue.svg)](./LICENSE)
 
 ## Download macOS App
 
-- **Direct sealed macOS installer (`.dmg`, Apple Silicon / arm64)**: [`GradeForge-6.0.0.dmg`](https://github.com/suspiciousdevstew-web/GradeForge/releases/download/v6.0.0/GradeForge-6.0.0.dmg). See the GitHub release for the verified SHA-256 digest.
+- **Direct sealed macOS installer (`.dmg`, Apple Silicon / arm64)**: [`GradeForge-6.0.1.dmg`](https://github.com/suspiciousdevstew-web/GradeForge/releases/download/v6.0.1/GradeForge-6.0.1.dmg). See the GitHub release for the verified SHA-256 digest.
 - **macOS compatibility**: built and smoke-tested on Apple Silicon with macOS 27.0. Intel Macs are not supported by this DMG. This build has an ad-hoc signature and is not notarized, so macOS may show a first-launch warning.
 - **All Releases**: [github.com/suspiciousdevstew-web/GradeForge/releases](https://github.com/suspiciousdevstew-web/GradeForge/releases)
-- **Version Release Notes & Download Issues**: [Release Issues (`v3.2.0` → `v6.0.0`)](https://github.com/suspiciousdevstew-web/GradeForge/issues?q=label%3Arelease)
+- **Version Release Notes & Download Issues**: [Release Issues (`v3.2.0` → `v6.0.1`)](https://github.com/suspiciousdevstew-web/GradeForge/issues?q=label%3Arelease)
 
 GradeForge marks scanned or typed student exam scripts against an uploaded mark scheme — or **autonomously synthesizes an exam-board atomic mark scheme (`M1` / `dM1` / `A1` / `B1`)** when the Mark Scheme is omitted, guided by official Edexcel/CAIE/AP/IB rules and optional uploaded Marker Guidelines PDFs. It OCRs handwritten and printed pages on-device, grades each point with your chosen AI provider plus deterministic checks (SymPy maths equivalence, OpenCV graph checks, examiner gates), and presents an Apple HIG spatial side-by-side review workbench with semantic Apple annotations, light/dark appearance with dark-mode scanned script smart-invert, dynamic macOS accents, live text size & vibrance controls, bilingual **English / 简体中文** UI, and one-click PDF / Word / HTML export.
+
+## What's New in `v6.0.1` — 60/120 FPS Smooth UI, Compositor Overhaul & Accuracy Refinements
+
+- **Native WebKit threaded scrolling**: overhauled `ScrollDockController` with dynamic non-passive `wheel`/`touchmove` listener binding (`syncListeners()`), event-driven layout caching, zero `getComputedStyle` wheel walks, single read/write scroll updates, and native interior pass-through.
+- **GPU compositor overhaul**: removed redundant `backdrop-filter` layers (`.persistent-session-bar`, `.modal-backdrop`, `.toast`, `.spatial-toolbar`, closed popover), `mix-blend-mode: multiply` readbacks, 150+ permanent `will-change` CALayers, and post-boot splash SVG/blur layers; added gap-bounded incremental SVG connector reuse (`_connMap`), GPU-cached dark-scan filters, and `content-visibility: auto` on ledger/history rows.
+- **Zero-reflow-loop interactions**: instant-layout GPU card glide with lazy collapsed drawers, single-pass memoized KaTeX/Markdown rendering (`_richTextCache`), event delegation on `#resultPanel`, in-place toggles/score overrides, and signature-guarded status/history/model updates plus `vendor/` asset caching.
+- **Accuracy & license refinements**: added calibrated monochrome checkmark vs strikethrough classification (`CheckmarkNet-v2`, `stroke_classifier.py`), risk-aware escalation routing (`AuditRouterNet`, `escalation_scorer.py`), and aligned repository headers under `PolyForm-Noncommercial-1.0.0`.
 
 ## What's New in `v6.0.0` — 43-Paper Accuracy Benchmark & Architecture
 
@@ -85,4 +92,4 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how a paper flows through t
 
 ## License
 
-Copyright (C) 2026 Kairui Su (苏恺瑞). Licensed under the **GNU General Public License v3.0 or later** ([LICENSE](./LICENSE)).
+Copyright (C) 2026 Kairui Su (苏恺瑞). Licensed under the **PolyForm Noncommercial License 1.0.0** (`PolyForm-Noncommercial-1.0.0`, [LICENSE](./LICENSE)).

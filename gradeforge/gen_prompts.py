@@ -1,6 +1,6 @@
 # GradeForge - AI paper marking workbench.
 # Copyright (C) 2026 Kairui Su (苏恺瑞)
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 from __future__ import annotations
 
@@ -28,9 +28,17 @@ from .gen_json_repair import (
 
 STRICTNESS_INSTRUCTIONS: dict[str, str] = {
     "strict_exam_board": (
-        "STRICT EXAM-BOARD STANDARD: Award credit ONLY when the student's script explicitly states the required "
-        "technical term, formula, substitution, or causal mechanism. Never infer unstated steps or 'give benefit of the doubt' "
-        "on ambiguous wording. Enforce Reject/Do-not-accept terms, required units, and command-word depth strictly."
+        "OFFICIAL EXAM-BOARD POSITIVE-MARKING STANDARD (EDEXCEL / CAIE): Enforce Reject/Do-not-accept terms, "
+        "exact required scientific/CS technical keywords (in Biology, Chemistry, CS theory), 'Show that'/'Prove'/CSO/"
+        "'show all stages' gates, and command-word depth strictly. HOWEVER, apply genuine positive marking on "
+        "Mathematics/Mechanics/Physics calculations: (1) credit ANY mathematically valid alternative method (e.g. "
+        "SUVAT kinematics instead of Work-Energy, vector vs Cartesian, alternative trig identities) for full equivalent "
+        "M + A marks unless the question stem explicitly mandates a specific method; (2) on non-proof calculations that "
+        "do NOT explicitly require 'show all stages'/'detailed reasoning'/'calculator solutions not acceptable', an exact "
+        "correct final answer supported by at least one valid concise equation/step (or on a short 1-2 mark calculation) "
+        "IMPLIES the preceding routine M1 mark(s); HOWEVER, a completely bald bare number with ZERO working or equations on "
+        "a multi-stage >= 3-mark M1...dM1 A1 calculation scores 0; (3) apply ISW (ignore "
+        "subsequent harmless rewriting once the correct answer is reached) and condone missing optional parenthesized units."
     ),
     "standard_balanced": (
         "BALANCED ACADEMIC STANDARD: Require clear evidence for every atomic mark point, while crediting unambiguous "
@@ -302,7 +310,7 @@ def build_precision_grading_prompt(
         )
     if has_attached_images:
         policy_bullets.append(
-            "Multimodal Script Inspection: Rendered student page images are attached—cross-check handwritten prose, equations, tables, matching lines, tick-boxes, diagrams, graphs, and struck-through work directly on the page images."
+            "ATTACHED SCRIPT IMAGES ARE PRIMARY GROUND TRUTH OVER `studentAnswerEvidence`: `studentAnswerEvidence` is an automated pre-OCR helper that frequently misreads handwritten digits, minus signs, exponents, and fractions (e.g. `3.78` vs `2.78`, `10.3947` vs `13.8474`, `× 2` vs `× 1/2`, `a+10-b` vs `a+10+b`, `2t^(-1/2)i` vs `2t i`). ALWAYS verify every handwritten digit, sign, exponent, fraction, and equation directly from the attached page image(s), write the visually verified work in `studentTranscription`, and NEVER deduct marks for an OCR typo when the student's actual handwriting on the image is correct! Cross-check tables, matching lines, tick-boxes, diagrams, graphs, and continuation columns directly on the page images."
         )
     policy_bullets.append(
         "Multi-Column & Crossed-Out Isolation: Students often write in two side-by-side columns or continue beneath a crossed-out attempt. "
@@ -513,7 +521,8 @@ def build_precision_grading_prompt(
             f"- Score EVERY pointId in atomicMarkPoints inside pointLedger; marks = capped sum(awardedMarks) in [0, maxQuestionMarks].\n"
             f"- OR / `/` / acceptedEquivalents = ANY ONE valid branch earns full point; uppercase AND / `both X and Y` / requiredConjunctsAND = ALL clauses required; OPT pools / maxSelectablePoints = award 1 per distinct matched option capped at maxQuestionMarks.\n"
             f"- MULTI-LINE COMBINED ANSWERS (CRITICAL): Always evaluate ALL lines of a student's response for a question together as ONE combined answer! If a mark point requires multiple values/items (e.g. 'both 1 and 2', '1, 2', or two roots) and the student writes '1' on one line and '2' on the next line without 'and' or commas, combine them ({{1, 2}}) and award FULL marks—NEVER treat each line separately as half-correct (0 marks) and NEVER penalize distinct required values on separate lines as a contradiction!\n"
-            f"- Ignore printed question prompts/'Show that' targets and crossed-out work; on `[Shared ...]` or `[Reorganized ...]` transcripts score ONLY work belonging to that sub-question (if unattempted, award 0).{extra_line}\n\n"
+            f"- Ignore printed question prompts/'Show that' targets and crossed-out work; on `[Shared ...]` or `[Reorganized ...]` transcripts score ONLY work belonging to that sub-question (if unattempted, award 0).\n"
+            f"- CROSS-SUBPART OCR LABEL SWAP RESCUE: Within a single main question (e.g. `2(A), 2(B), 2(C)` on the same page), if pre-OCR placed `(b)`'s working under `2(C)` and `(c)`'s working under `2(B)`, verify directly from the attached page image and credit each solution under the sub-question it genuinely solves (NEVER score both 0 solely because of an OCR label swap!).{extra_line}\n\n"
             f"Input:\n{serialized_payload}\n\n"
             f"Return valid JSON ONLY:\n"
             f'{{"breakdown":[{{"questionNumber":"exact ID","marks":0.0,"confidence":0.93,"studentTranscription":"clean visual transcript of student answer",'
@@ -537,6 +546,7 @@ Mandatory Precision Policies:
 - ANSWER BELONGING & CROSS-QUESTION GUARD: Before awarding ANY mark for question Q, verify whether the student text actually answers Q's topic/equation vs belonging to a different question in `paperQuestionTopics` or a sibling sub-part!
   * NEVER award marks to Q1 using an answer that clearly belongs to Q2 (or another main question). If the text under Q actually answers a different question and Q itself has no valid work on the script/page, award 0 to Q and explain the misrouting cleanly.
   * When `studentAnswerEvidence` begins with `[Shared Question M Working Zone]` or `[Shared/Routed Student Working Zone]`, examine ALL of the student's working in that zone, credit ONLY the steps/lines that genuinely address question Q, and ignore steps belonging to sibling sub-parts (neither penalize sibling steps as contradictions nor award sibling marks to Q).
+  * CROSS-SUBPART OCR LABEL SWAP RESCUE: Within a single main question (e.g. `2(A), 2(B), 2(C)` on the same page), if pre-OCR accidentally placed `(b)`'s working under `2(C)` and `(c)`'s working under `2(B)`, ALWAYS verify from the attached page image and credit each student solution under the sub-question it genuinely solves — NEVER score both `0` solely because of an OCR label swap!
 - PRINTED QUESTION ABOVE VS STUDENT ANSWER BELOW: On exam booklets and attached page images, the original question prompt, given data/code/SQL/logic expressions, and 'Show that...' target formulas are printed in uniform typeset font ABOVE the answer space, while the student's answer is written BELOW them (including in 2-column side-by-side layouts or 'Question N continued' pages). NEVER mistake or quote the printed question prompt, given expressions, or 'Show that' target equation as the student's answer! If no student work is written below the printed question (or only a bare label like '(c):' is written), award 0 marks.
 - CROSSED-OUT & STRUCK-THROUGH WORK EXCLUSION: Strictly SKIP and IGNORE any student text, equations, numbers, diagrams, table cells, tick-boxes, or matching lines that are crossed out, struck through (horizontal lines through text/equations, diagonal '/' or 'X' slashes, dense scribbles, or '~~...~~'), or listed in crossedOutWorkIgnored — EVEN IF NO REPLACEMENT WAS WRITTEN! NEVER verify, quote, or credit crossed-out work for any M/A/B mark, and NEVER trigger contradictionDetected from crossed-out rough attempts. If all work for a question is crossed out, treat it as blank and award 0 marks.
 - MATHEMATICS & STEM MARK-CODE DISCIPLINE (M1 / dM1 / A1 / A1* / A1ft / B1):
@@ -545,7 +555,7 @@ Mandatory Precision Policies:
   3) Stage-Local A1 (Accuracy) & Zero Auto-Completion: NEVER award M0 A1 or M1 M0 A1—each A-mark requires the immediately preceding M-mark of its own `(M+, A+)` stage to be earned! NEVER auto-complete omitted variables/factors on a final solution line (e.g. writing `+ 2/39` instead of `+ (2/39)e^(5x)` in `y = CF + PI` loses the final A1 mark!).
   4) Compact Valid Algebra vs Mandatory Stage Gates: Credit valid compact intermediate algebra when routine arithmetic/simplification is combined and honor `'Mark parts (a) and (b) together'` (`markTogetherWith` sibling cross-crediting); however, strictly enforce `A1*` / `cso`, `'show all stages of your working'`, and `'must see evidence of substitution'` (jumping directly from `[F(x)]_a^b` to the final simplified answer without showing substituted numeric limits loses the substitution/final mark).
   5) A1ft / B1ft, Cross-Part Consistency & Self-Corrected Lines: Credit follow-through ('ft') marks where specified, consult `crossPartMathConsistency` signals in `deterministicPrecheckSignals` to guard against cursive digit OCR slips (`435` vs `405`, or right-margin 3-d.p. digits), and if a candidate rewrites/corrects a smudged sign on the next line or sibling part, mark their final replacement working.
-- NO IMPLIED MARKS: NEVER award an independent mark point because another statement "implies" its converse! For example, if one mark point requires describing what the SERVER does (e.g. "server performs minimal processing") and another requires what the CLIENT does ("client runs programs locally"), describing ONLY the client scores 0 for the server point unless the server is explicitly addressed.
+- NO IMPLIED MARKS (PROSE / CONCEPTUAL / CS CLAUSES ONLY): For separate prose/conceptual/CS clauses, NEVER award an independent mark point because another statement "implies" its converse! For example, if one mark point requires describing what the SERVER does (e.g. "server performs minimal processing") and another requires what the CLIENT does ("client runs programs locally"), describing ONLY the client scores 0 for the server point unless the server is explicitly addressed. (By contrast, in Mathematics/Mechanics/Physics calculations that do NOT mandate 'show all stages'/'Show that'/'Prove', an exact correct final answer DOES imply routine M1 method mark(s).)
 - NO DOUBLE-COUNTING: NEVER reuse the exact same single student clause/phrase to award two separate B-mark points. Each credited point must come from its own distinct valid idea, and if a student gives only 2 valid points on a "1 mark each to max 3" question, award at most 2/3 (never 3/3).
 - EXACT TERMINOLOGY & CODE SYNTAX: Do not credit wrong technical components (e.g. "Switch" is NOT accepted when the question/scheme specifies "Server") or invalid code/SQL syntax (e.g. `WHERE Field = 'A' OR 'B'` omitting `Field =` after `OR` earns 0 for the OR condition; when markGranularity is 1, award strictly whole marks 0 or 1, never 0.5).
 - Every awarded or partial point MUST include an exact short verbatimQuote copied from studentAnswerEvidence (or transcribed from the attached script page image for diagrams/handwriting). Never quote printed mark-scheme reference rows as student work.
@@ -615,20 +625,30 @@ def _moderation_uncertainty_priority(
     frugal_mode: bool = False,
     micro_only: bool = False,
 ) -> float:
-    """Rank questions by uncertainty/discrepancy so moderation slots target genuine risk, never confident full-mark items."""
+    """Rank questions by uncertainty, SymPy final-answer discrepancy, and AuditRouterNet risk score."""
     sigs = ctx.get("deterministicSignals") or {}
     if sigs.get("answerIsBlank") or sigs.get("vectorZeroStudentInk"):
         return 0.0
 
+    from .escalation_scorer import compute_final_answer_discrepancy_signal, predict_audit_risk_probability
+
     score = 0.0
     sympy_note_low = str(row.sympyNote or "").lower()
     rev_reasons_low = " ".join(str(r or "").lower() for r in (row.reviewReasons or []))
+    if "flat_fallback_ledger" in rev_reasons_low:
+        score += 6.0
+    disc = compute_final_answer_discrepancy_signal(row, ctx)
+    if disc.get("sympyFinalMatchLowScore"):
+        score += 5.0
     if "diagnostic check:" in sympy_note_low:
-        score += 4.5
-    if row.confidence < 0.80 or "unverified" in rev_reasons_low:
         score += 4.0
-    if row.contradictionDetected or row.ecfApplied or (sigs.get("crossPartMathConsistency") and row.marks < row.maxQuestionMarks):
+    if row.confidence < 0.80 or "unverified" in rev_reasons_low:
         score += 3.5
+    if row.contradictionDetected or row.ecfApplied or (sigs.get("crossPartMathConsistency") and row.marks < row.maxQuestionMarks):
+        score += 3.0
+    # Zero-on-inked protection & AuditRouterNet-v1 calibrated risk boost (LOSO ROC-AUC = 0.922!)
+    risk_p = predict_audit_risk_probability(row, ctx)
+    score += 4.5 * risk_p
 
     v_item = verifier_row(row.questionNumber, verifier_result) if verifier_result is not None else None
     large_delta = bool(
@@ -637,11 +657,11 @@ def _moderation_uncertainty_priority(
         and not row.sympyVerified
     )
     if row.reviewFlag or large_delta:
-        score += 2.8
+        score += 2.2
 
     is_partial = 0.0 < row.marks < row.maxQuestionMarks
     if not micro_only and is_partial and row.maxQuestionMarks >= 2.0 and row.confidence < 0.90:
-        score += 1.8
+        score += 1.5
     elif not frugal_mode and not micro_only and (is_partial or row.maxQuestionMarks >= 2.0 or row.confidence < 0.88):
         score += 0.9
     return round(score, 3)
@@ -657,7 +677,7 @@ def _select_moderation_candidates(
 ) -> list[dict[str, Any]]:
     ctx_by_q = {normalize_question_key(c["questionNumber"]): c for c in contexts}
     scored: list[tuple[float, float, int, dict[str, Any]]] = []
-    min_score = 2.8 if micro_only else (1.8 if frugal_mode else 0.9)
+    min_score = 2.6 if micro_only else (1.8 if frugal_mode else 0.9)
     for idx, row in enumerate(breakdown):
         ctx = ctx_by_q.get(normalize_question_key(row.questionNumber))
         if not ctx:
@@ -671,7 +691,7 @@ def _select_moderation_candidates(
         )
         if prio >= min_score:
             scored.append((prio, float(row.maxQuestionMarks or 0.0), idx, {"context": ctx, "pass1Row": row, "questionNumber": row.questionNumber, "priority": prio}))
-    max_k = 3 if micro_only else (5 if frugal_mode else 8)
+    max_k = min(9, max(6, len(breakdown) // 4)) if micro_only else (6 if frugal_mode else 8)
     scored.sort(key=lambda t: (-t[0], -t[1], t[2]))
     chosen = scored[:max_k]
     chosen.sort(key=lambda t: t[2])
@@ -718,7 +738,7 @@ def _run_senior_moderator_pass(
             routed_pages_by_q=routed_pages_by_q,
             zone_crops_by_q=zone_crops_by_q,
         )
-        mod_images = [_compress_image_for_gemini(im, high_detail=True) for im in sel_imgs[:3]]
+        mod_images = [_compress_image_for_gemini(im, high_detail=True) for im in sel_imgs[:6]]
 
     mod_input = [
         {
@@ -765,7 +785,11 @@ Audit each question critically against these 7 strict exam-board checks:
 {mod_eq_rule}
 5. Arithmetic & Selection Caps: Does sum(pointLedger) equal the exact count of distinct valid points (e.g. 2 valid points on '1 mark each to max 3' MUST be 2/3, never 3/3) and obey selectionRule?
 6. Reject / Contradictions / Units / Command-Word Depth: Were rejectedTerms, self-contradictions, required units, causal 'Explain' depth, and ECF chains properly enforced?
-7. Crossed-Out / Struck-Through Exclusion: Did Pass 1 credit, verify, or quote ANY crossed-out, struck-through, slashed, or scribbled-out student work (seen on attached images or listed in crossedOutWorkIgnored) — even when no replacement was written? If so, REVOKE that mark immediately! Conversely, never penalize `contradictionDetected` solely because a crossed-out rough attempt differs from clean active work.
+7. Crossed-Out / Struck-Through Exclusion: Did Pass 1 credit, verify, or quote ANY genuinely crossed-out, struck-through, slashed, or scribbled-out student work (horizontal lines slicing through characters, dense scribbles, or an explicit `X` across a block) — even when no replacement was written? If so, REVOKE that mark immediately! Conversely, never penalize `contradictionDetected` solely because a crossed-out rough attempt differs from clean active work.
+8. Direct Visual Re-Read Over Noisy OCR (RECOVERY CHECK): Inspect the attached high-DPI page image(s) directly — if Pass 1 deducted marks because Stage-0 OCR misread a digit, sign, exponent, or fraction (e.g. `3.78` vs `2.78`, `10.3947` vs `13.8474`, `× 2` vs `× 1/2`, `a+10-b` vs `a+10+b`, `2t^(-1/2)i` vs `2t i`) OR missed active student working in a second column or continuation page, RECOVER the earned marks immediately and record the exact visual transcription!
+9. Monochrome Teacher Checkmark (`✓`) Protection (RECOVERY CHECK): If Pass 1 rejected a solution as "crossed out" solely because of a large sweeping B&W/grayscale teacher checkmark (`✓` — short left down-hook turning into a long upward-right diagonal stroke), OR ignored clean uncrossed work in the right column because the left column was scribbled out, RECOVER all earned marks for the uncrossed student working!
+10. Valid Alternative Methods, Implied Method Marks & Bald-Answer Boundary (RECOVERY CHECK): On Mathematics/Mechanics/Physics questions that do NOT restrict the method, if Pass 1 rejected a valid alternative method (e.g. SUVAT kinematics instead of Work-Energy, vector vs Cartesian), AWARD full equivalent M + A marks! Unless the stem or Mark Scheme explicitly states "Show that", "Prove", "show all stages", "detailed reasoning", or "solutions relying entirely on calculator technology are not acceptable", an exact correct final answer supported by at least one valid concise equation/step (or on a short 1-2 mark calculation) implies routine M1 + A1 marks — HOWEVER, a completely bald bare number with ZERO working or equations on a multi-stage >= 3-mark M1...dM1 A1 calculation MUST score 0! (Keep strict science/CS keyword gating intact for Biology, Chemistry, and CS theory!)
+11. Cross-Subpart OCR Label Swap Rescue (RECOVERY CHECK): Within a single main question (e.g. `2(A), 2(B), 2(C)` on the same page), if pre-OCR swapped sibling sub-part labels (placing `(b)`'s working under `2(C)` or vice versa), inspect the attached page image directly and credit each student solution under the sub-question it genuinely solves!
 
 {language_instructions(report_language)}
 
@@ -808,11 +832,12 @@ Return JSON ONLY with this exact schema:
 }}
 """.strip()
 
+    mod_effort = "high" if str(precision.reasoningEffort or "").lower() in {"low", "medium"} else precision.reasoningEffort
     payload, _repaired, _chars, meta = _invoke_json_with_repair(
         prompt=prompt,
-        system_prompt="You are a Senior Exam-Board Moderator. Verify Pass 1 point ledgers rigorously and output JSON only.",
+        system_prompt="You are a Senior Exam-Board Moderator. Verify Pass 1 point ledgers rigorously with balanced exam-board positive marking and direct visual verification, and output JSON only.",
         question_count=len(candidates),
-        effort=precision.reasoningEffort,
+        effort=mod_effort,
         images=mod_images or None,
         api_caller=api_caller,
     )
@@ -849,7 +874,16 @@ Return JSON ONLY with this exact schema:
             verifier_item=verifier_row(row.questionNumber, verifier_result),
         )
         warnings.extend(item_warns)
-        if not finalized.moderatorNote:
+        mod_claimed_m = mod_entry.get("marks")
+        try:
+            gate_reverted_mod = mod_claimed_m is not None and abs(float(mod_claimed_m) - finalized.marks) > 1e-4
+        except (TypeError, ValueError):
+            gate_reverted_mod = False
+        if gate_reverted_mod:
+            finalized.moderatorNote = (
+                f"Senior Moderator proposed {float(mod_claimed_m):g}, post-gate reconciled to {finalized.marks:g}/{finalized.maxQuestionMarks:g}."
+            )
+        elif not finalized.moderatorNote:
             finalized.moderatorNote = (
                 f"Senior Moderator adjusted {old_marks:g} -> {finalized.marks:g}."
                 if abs(finalized.marks - old_marks) > 1e-6

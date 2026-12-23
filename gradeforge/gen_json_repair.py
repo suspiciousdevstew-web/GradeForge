@@ -1,6 +1,6 @@
 # GradeForge - AI paper marking workbench.
 # Copyright (C) 2026 Kairui Su (苏恺瑞)
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 from __future__ import annotations
 
@@ -127,11 +127,22 @@ def payload_to_breakdown(
         if row_payload is None and index < len(rows_payload) and isinstance(rows_payload[index], dict):
             cand_row = rows_payload[index]
             cand_key = normalize_question_key(cand_row.get("questionNumber"))
+            looks_like_point_row = (
+                "pointId" in cand_row
+                and "questionNumber" not in cand_row
+                and "pointLedger" not in cand_row
+            )
             # Only align positionally if counts match 1:1 or cand_row isn't claiming a different question in this batch
-            if same_length or not cand_key or cand_key not in expected_keys:
+            # and never misalign an inner PointDecision dict or a ledger-less fallback on a multi-point question.
+            if not looks_like_point_row and (same_length or not cand_key or cand_key not in expected_keys):
                 if same_length or len(question_contexts) == 1:
-                    row_payload = cand_row
-                    warnings.append(f"AI did not label Q{question_number} verbatim; aligned by paper order.")
+                    is_multi_pt_q = len(getattr(ctx.get("rubricItem"), "atomicPoints", None) or []) >= 2
+                    has_ledger = isinstance(cand_row.get("pointLedger"), list) and len(cand_row.get("pointLedger") or []) > 0
+                    if is_multi_pt_q and not has_ledger and not cand_key:
+                        row_payload = None
+                    else:
+                        row_payload = cand_row
+                        warnings.append(f"AI did not label Q{question_number} verbatim; aligned by paper order.")
 
         if row_payload is None:
             warnings.append(f"AI omitted Q{question_number}; conservative fallback row was used.")
@@ -397,7 +408,16 @@ def _wrap_json_value(val: Any) -> Optional[dict[str, Any]]:
     if isinstance(val, list) and val:
         first = next((el for el in val if isinstance(el, dict)), None)
         if first is not None:
-            if any(k in first for k in ("questionNumber", "pointLedger", "marks", "awardedMarks")):
+            is_inner_point_list = (
+                "pointId" in first
+                and "questionNumber" not in first
+                and "pointLedger" not in first
+            )
+            if not is_inner_point_list and (
+                "questionNumber" in first
+                or "pointLedger" in first
+                or ("marks" in first and "pointId" not in first)
+            ):
                 return {"breakdown": val}
             if "segmentId" in first or "trueQuestions" in first:
                 return {"segments": val}

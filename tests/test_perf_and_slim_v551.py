@@ -1,4 +1,4 @@
-# GradeForge v6.0.0 regression tests for UI lag removal, lazy imports & bundle slimming.
+# GradeForge v6.0.1 regression tests for UI lag removal, lazy imports & bundle slimming.
 
 from __future__ import annotations
 
@@ -70,6 +70,43 @@ class PerfAndSlimV551Tests(unittest.TestCase):
         self.assertIn('bootInitializing: "Loading"', i18n_js)
         self.assertIn('bootInitializing: "加载中"', i18n_js)
         self.assertIn("@keyframes gfSwingBar", base_css)
+
+    def test_smooth_compositing_and_zero_reflow_loop_invariants(self) -> None:
+        base_css = (ROOT / "ui" / "styles" / "base.css").read_text(encoding="utf-8")
+        wb_css = (ROOT / "ui" / "styles" / "workbench.css").read_text(encoding="utf-8")
+        spatial_js = (ROOT / "ui" / "js" / "spatial_layout_ui.js").read_text(encoding="utf-8")
+        wb_js = (ROOT / "ui" / "js" / "workbench_renderer.js").read_text(encoding="utf-8")
+        i18n_js = (ROOT / "ui" / "js" / "i18n_and_state.js").read_text(encoding="utf-8")
+
+        # CSS: no heavyweight blurs on boot splash, persistent bar, modal backdrop, toast, or spatial toolbar
+        self.assertNotIn("filter: blur(28px)", base_css)
+        self.assertNotIn("transition: grid-template-columns", base_css)
+        for sel in (".persistent-session-bar {", ".modal-backdrop {", ".toast {"):
+            block = base_css.split(sel, 1)[1].split("}", 1)[0]
+            self.assertNotIn("backdrop-filter", block, f"Unexpected backdrop-filter in {sel}")
+
+        toolbar_block = wb_css.split(".spatial-toolbar {", 1)[1].split("}", 1)[0]
+        self.assertNotIn("backdrop-filter", toolbar_block)
+        self.assertNotIn("mix-blend-mode: multiply", wb_css)
+        for sel in (".q-region-tag {", ".credit-stamp {", ".scheme-anchor-card {"):
+            block = wb_css.split(sel, 1)[1].split("}", 1)[0]
+            self.assertNotIn("will-change", block, f"Unexpected permanent will-change in {sel}")
+        self.assertIn("content-visibility: auto;", wb_css)
+
+        # JS: memoized rich text, incremental gap-bounded SVG connectors, dynamic non-passive ScrollDock
+        for token in ("_richTextCache", "_connMap", "syncListeners", "updateSpatialConnectorFocus"):
+            self.assertIn(token, spatial_js)
+        bypass_block = spatial_js.split("_shouldBypass(", 1)[1].split("_applyDelta(", 1)[0]
+        self.assertNotIn("getComputedStyle", bypass_block)
+        self.assertNotIn("scheduleClear", spatial_js)
+
+        # JS: lazy drawers, delegated event handling, no 60 FPS drawer/sidebar reflow loops
+        self.assertIn("data-lazy-drawer-q", wb_js)
+        self.assertIn("ensureResultPanelDelegation", wb_js)
+        self.assertNotIn("animateSpatialDrawerLayout", wb_js)
+        self.assertIn("sp.remove()", i18n_js)
+        self.assertIn("_lastModelsDomSig", i18n_js)
+        self.assertNotIn("_splitSyncRaf", i18n_js)
 
 
 if __name__ == "__main__":

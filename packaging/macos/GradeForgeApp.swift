@@ -1,6 +1,6 @@
 // GradeForge - local paper marking assistant.
 // Copyright (C) 2026 Kairui Su (苏恺瑞)
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 import Cocoa
 import Foundation
@@ -132,7 +132,7 @@ final class GradeForgeAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
         #if !SHAREABLE_BUILD
         addMenuItem(helpMenu, title: "GradeForge Documentation", action: #selector(openReadme), key: "?")
         #endif
-        addMenuItem(helpMenu, title: "Open GPL-3.0 License", action: #selector(openLicense), key: "")
+        addMenuItem(helpMenu, title: "Open PolyForm Noncommercial License", action: #selector(openLicense), key: "")
         NSApp.helpMenu = helpMenu
     }
 
@@ -177,7 +177,7 @@ final class GradeForgeAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
 
     @objc private func showAboutPanel() {
         let credits = NSAttributedString(
-            string: "Local paper marking assistant\nCopyright (C) 2026 Kairui Su (苏恺瑞)\nLicensed under GPL-3.0-or-later."
+            string: "Local paper marking assistant\nCopyright (C) 2026 Kairui Su (苏恺瑞)\nLicensed under PolyForm Noncommercial License 1.0.0."
         )
         NSApp.orderFrontStandardAboutPanel(options: [
             .applicationName: "GradeForge",
@@ -274,7 +274,7 @@ final class GradeForgeAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
     }
 
     @objc private func openLicense() {
-        openBundledFile("LICENSE", fallbackURL: "https://www.gnu.org/licenses/gpl-3.0.html")
+        openBundledFile("LICENSE", fallbackURL: "https://polyformproject.org/licenses/noncommercial/1.0.0")
     }
 
     private func showTab(_ name: String) {
@@ -847,7 +847,6 @@ final class GradeForgeAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
                   radial-gradient(42% 38% at 34% 36%, rgb(0 0 0 / 0.085), transparent 72%),
                   radial-gradient(46% 40% at 67% 64%, rgb(0 0 0 / 0.065), transparent 74%),
                   radial-gradient(34% 30% at 50% 48%, rgb(255 255 255 / 0.95), transparent 70%);
-                filter: blur(28px);
                 will-change: transform;
                 animation: gfHazeDrift 7.2s ease-in-out infinite alternate;
               }
@@ -860,10 +859,10 @@ final class GradeForgeAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
               }
               .splash { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; animation: gfSplashIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both; }
               @keyframes gfSplashIn { from { opacity: 0; transform: scale(0.986); } to { opacity: 1; transform: none; } }
-              .boot-write-svg { width: min(336px, 82vw); height: auto; overflow: visible; display: block; filter: drop-shadow(0 8px 20px rgb(0 0 0 / 0.04)); }
+              .boot-write-svg { width: min(336px, 82vw); height: auto; overflow: visible; display: block; }
               .boot-ink-path { fill: none; stroke: #18181b; stroke-width: 2.75; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1200; stroke-dashoffset: 1200; }
-              .boot-ink-shadow-path { fill: none; stroke: rgb(0 0 0 / 0.13); stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1200; stroke-dashoffset: 1200; filter: blur(1.1px); }
-              .boot-pen-cast { fill: rgb(0 0 0 / 0.85); filter: blur(2.2px); }
+              .boot-ink-shadow-path { fill: none; stroke: rgb(0 0 0 / 0.13); stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1200; stroke-dashoffset: 1200; }
+              .boot-pen-cast { fill: rgb(0 0 0 / 0.28); }
               .gf-b-s1 { stop-color: #525258; } .gf-b-s2 { stop-color: #ffffff; } .gf-b-s3 { stop-color: #dcdce2; } .gf-b-s4 { stop-color: #8a8a92; } .gf-b-s5 { stop-color: #bebec6; }
               .gf-n-s1 { stop-color: #6e6e76; } .gf-n-s2 { stop-color: #f4f4f7; } .gf-n-s3 { stop-color: #3a3a40; }
               .boot-pen-collar { fill: #2c2c30; }
@@ -878,8 +877,8 @@ final class GradeForgeAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
               }
               html[data-theme="dark"] body::after { background: radial-gradient(circle at 50% 48%, transparent 28%, rgb(0 0 0 / 0.62) 100%); }
               html[data-theme="dark"] .boot-ink-path { stroke: #f2f2f5; }
-              html[data-theme="dark"] .boot-ink-shadow-path { stroke: rgb(0 0 0 / 0.65); }
-              html[data-theme="dark"] .boot-pen-cast { fill: rgb(0 0 0 / 0.95); filter: blur(2.6px); }
+              html[data-theme="dark"] .boot-ink-shadow-path { stroke: rgb(0 0 0 / 0.45); }
+              html[data-theme="dark"] .boot-pen-cast { fill: rgb(0 0 0 / 0.42); }
               html[data-theme="dark"] .gf-b-s1 { stop-color: #3a3a40; } html[data-theme="dark"] .gf-b-s2 { stop-color: #e8e8ee; } html[data-theme="dark"] .gf-b-s3 { stop-color: #8c8c96; } html[data-theme="dark"] .gf-b-s4 { stop-color: #202024; } html[data-theme="dark"] .gf-b-s5 { stop-color: #56565e; }
               html[data-theme="dark"] .gf-n-s1 { stop-color: #56565e; } html[data-theme="dark"] .gf-n-s2 { stop-color: #ffffff; } html[data-theme="dark"] .gf-n-s3 { stop-color: #1c1c20; }
               html[data-theme="dark"] .boot-pen-collar { fill: #d8d8df; }

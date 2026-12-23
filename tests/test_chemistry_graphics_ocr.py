@@ -1,6 +1,6 @@
 # GradeForge - AI paper marking workbench.
 # Copyright (C) 2026 Kairui Su (苏恺瑞)
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 from __future__ import annotations
 
@@ -38,10 +38,10 @@ CHEM_CORPUS_QP_21 = PAPER_FIXTURES / "CAIE_Chemistry_9701/2025_May-Jun_s25/9701_
 
 class TestV451ChemistryGraphicsOcr(unittest.TestCase):
     def test_version_bumped_to_4_5_1(self) -> None:
-        self.assertEqual(gradeforge.__version__, "6.0.0")
-        self.assertEqual(ai_status()["hybridEngineVersion"], "6.0.0")
+        self.assertEqual(gradeforge.__version__, "6.0.1")
+        self.assertEqual(ai_status()["hybridEngineVersion"], "6.0.1")
         ui_html = "\n".join(p.read_text(encoding="utf-8") for p in sorted((Path(__file__).resolve().parents[1] / "ui").rglob("*")) if p.suffix in {".html", ".css", ".js"} and "vendor" not in p.parts)
-        self.assertIn("GradeForge v6.0.0", ui_html)
+        self.assertIn("GradeForge v6.0.1", ui_html)
 
     def test_noisy_bond_ocr_suppressed_during_vlm_structure_fusion(self) -> None:
         self.assertTrue(is_noisy_ocr_on_drawn_structure("O\n11 -Kon\nθ"))

@@ -1,4 +1,4 @@
-# GradeForge v6.0.0 regression test suite:
+# GradeForge v6.0.1 regression test suite:
 # Multi-page answer detection, unheaded continuation sheets, messy upload page ordering,
 # Stage 0 main-question co-batching, cross-question hijacking prevention, and pre-AI answer reorganization.
 
@@ -42,10 +42,10 @@ def _dummy_png(color: tuple[int, int, int] = (252, 252, 250), size: tuple[int, i
 
 class V492MultiPageContinuationAndReorgTests(unittest.TestCase):
     def test_version_bumped_to_4_9_2(self) -> None:
-        self.assertEqual(__version__, "6.0.0")
-        self.assertEqual(gradeforge.__version__, "6.0.0")
+        self.assertEqual(__version__, "6.0.1")
+        self.assertEqual(gradeforge.__version__, "6.0.1")
         ui_html = "\n".join(p.read_text(encoding="utf-8") for p in sorted((Path(__file__).resolve().parent.parent / "ui").rglob("*")) if p.suffix in {".html", ".css", ".js"} and "vendor" not in p.parts)
-        self.assertIn("GradeForge v6.0.0", ui_html)
+        self.assertIn("GradeForge v6.0.1", ui_html)
 
     def test_stage0_cobatches_multipage_question_after_odd_preceding_pages(self) -> None:
         """

@@ -1,6 +1,6 @@
 # GradeForge - AI paper marking workbench.
 # Copyright (C) 2026 Kairui Su (苏恺瑞)
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 """Compiled mixed-series, item-ordered Mark Scheme parser (GradeForge v6.0.0 Pillar 1)."""
 
 from __future__ import annotations

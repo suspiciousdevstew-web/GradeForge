@@ -1,4 +1,4 @@
-// GradeForge v6.0.0 — Classic Spatial Paper & Markings Renderer, Confidence Canton & 2-Column Table
+// GradeForge v6.0.1 — Classic Spatial Paper & Markings Renderer, Confidence Canton & 2-Column Table
 
     const DARK_SCAN_TEST_KEY = "gradeforgeDarkScanReverseTest";
 
@@ -123,6 +123,355 @@
       }
     }
 
+    function _updateScoreOverrideInPlace(panelRoot, idx, item) {
+      if (!panelRoot || !state.result || !item) return;
+      const result = state.result;
+      const maxM = Math.max(0.5, Number(result.maxMarks || 1));
+      const pct = Math.round((Number(result.totalAwarded || 0) / maxM) * 1000) / 10;
+      const band = gradeBand(pct);
+      const qKey = String(item.questionNumber);
+      const stColor = item.statusColor || "red";
+      const stCls = `st-${stColor}`;
+      const scoreFrac = `${number(item.marks)}/${number(item.maxQuestionMarks)}`;
+
+      const numEl = panelRoot.querySelector(".score-val-num");
+      if (numEl) numEl.textContent = number(result.totalAwarded);
+      const pctEl = panelRoot.querySelector(".ring-pct");
+      if (pctEl) pctEl.textContent = `${Math.round(pct)}%`;
+      const arc = panelRoot.querySelector(".ring-arc");
+      if (arc) {
+        const r = 28;
+        const circ = 2 * Math.PI * r;
+        const clamped = Math.max(0, Math.min(100, pct));
+        const offset = (circ * (1 - clamped / 100)).toFixed(2);
+        arc.dataset.targetOffset = offset;
+        arc.style.strokeDashoffset = offset;
+      }
+      const gradeBadge = panelRoot.querySelector(".grade-badge");
+      if (gradeBadge) {
+        gradeBadge.textContent = state.language === "zh" ? `等级 ${band}` : `Grade ${band}`;
+      }
+
+      const escQ = typeof CSS !== "undefined" && typeof CSS.escape === "function" ? CSS.escape(qKey) : qKey;
+      panelRoot.querySelectorAll(`[data-q-jump="${escQ}"]`).forEach((pill) => {
+        const dot = pill.querySelector(".q-pill-dot");
+        if (dot) dot.className = `q-pill-dot ${stCls}`;
+        const sc = pill.querySelector(".q-pill-score");
+        if (sc) sc.textContent = scoreFrac;
+      });
+      panelRoot.querySelectorAll(`.scheme-anchor-card[data-q-key="${escQ}"]`).forEach((card) => {
+        card.classList.remove("st-green", "st-yellow", "st-red");
+        card.classList.add(stCls);
+        card.dataset.stColor = stColor;
+        const chip = card.querySelector(".micro-bar-right .status-chip");
+        if (chip) {
+          chip.className = `status-chip ${stCls}`;
+          chip.textContent = scoreFrac;
+        }
+      });
+      panelRoot.querySelectorAll(`.q-region-overlay[data-q-key="${escQ}"]`).forEach((ov) => {
+        ov.classList.remove("st-green", "st-yellow", "st-red");
+        ov.classList.add(stCls);
+      });
+      panelRoot.querySelectorAll(`[data-override-idx="${idx}"]`).forEach((inp) => {
+        if (String(inp.value) !== String(item.marks)) inp.value = String(item.marks);
+      });
+      const tableRow = panelRoot.querySelector(`#markingLedgerTbody tr[data-q-key="${escQ}"]`);
+      if (tableRow) {
+        const tChip = tableRow.querySelector(".status-chip");
+        if (tChip) {
+          tChip.className = `status-chip ${stCls}`;
+          tChip.textContent = `${t("scoreLabel")}: ${number(item.marks)} / ${number(item.maxQuestionMarks)}`;
+        }
+      }
+      if (typeof updateSpatialConnectorStatusColor === "function") {
+        updateSpatialConnectorStatusColor(qKey, stColor);
+      }
+    }
+
+    function ensureResultPanelDelegation(panelRoot) {
+      if (!panelRoot || panelRoot.dataset.delegatedBound === "1") return;
+      panelRoot.dataset.delegatedBound = "1";
+      let lastHoveredConnKey = "";
+
+      const setHoveredConnector = (qKey, on) => {
+        const connMap = state._connMap;
+        if (!(connMap instanceof Map) || !qKey) return;
+        const entry = connMap.get(qKey);
+        if (!entry) return;
+        entry.path.classList.toggle("is-hovered", on);
+        entry.dot.classList.toggle("is-hovered", on);
+      };
+
+      panelRoot.addEventListener("mouseover", (e) => {
+        const tEl = e.target instanceof Element ? e.target : null;
+        const hit = tEl ? tEl.closest(".q-region-overlay, .scheme-anchor-card") : null;
+        const nextKey = hit ? String(hit.dataset.qKey || "") : "";
+        if (nextKey === lastHoveredConnKey) return;
+        if (lastHoveredConnKey) setHoveredConnector(lastHoveredConnKey, false);
+        lastHoveredConnKey = nextKey;
+        if (nextKey) setHoveredConnector(nextKey, true);
+      });
+
+      panelRoot.addEventListener("mouseleave", () => {
+        if (lastHoveredConnKey) {
+          setHoveredConnector(lastHoveredConnKey, false);
+          lastHoveredConnKey = "";
+        }
+      });
+
+      panelRoot.addEventListener("click", (e) => {
+        const target = e.target instanceof Element ? e.target : null;
+        if (!target) return;
+
+        // Idle view actions
+        if (target.closest("#viewAllHistoryFromRightBtn")) {
+          activateTab("history");
+          return;
+        }
+        const recentEl = target.closest("[data-recent-open-id]");
+        if (recentEl) {
+          openHistoryEntry(recentEl.dataset.recentOpenId);
+          return;
+        }
+
+        // Top action bar
+        if (target.closest("#exportButton")) {
+          downloadReport("docx").catch((error) => showToast(error.message));
+          return;
+        }
+        if (target.closest("#exportPdfButton")) {
+          downloadReport("pdf").catch((error) => showToast(error.message));
+          return;
+        }
+        if (target.closest("#exportHtmlButton")) {
+          downloadReport("html").catch((error) => showToast(error.message));
+          return;
+        }
+        const toggleUpBtn = target.closest("#toggleUploadPaneBtn");
+        if (toggleUpBtn) {
+          setUploadPaneCollapsed(!state.uploadCollapsed, { animate: true });
+          toggleUpBtn.textContent = state.uploadCollapsed ? t("showUploadPane") : t("hideUploadPane");
+          if (!state.uploadCollapsed) window.scrollTo({ top: 0, behavior: "smooth" });
+          return;
+        }
+        if (target.closest("#closeMarkingWindowBtn")) {
+          const isPrevView = state.viewMode === "previous" && Boolean(state.previousSession);
+          if (isPrevView) closePreviousMarkingWindow();
+          else closeCurrentMarkingWindow();
+          return;
+        }
+        const toggleNotesBtn = target.closest("#toggleReviewNotesBtn");
+        if (toggleNotesBtn) {
+          const cantonEl = $("#markingConfidenceCanton");
+          const isCurrentlyVisible = Boolean(cantonEl && !cantonEl.hidden);
+          state.cantonExpanded = !isCurrentlyVisible;
+          state.cantonDismissed = !state.cantonExpanded;
+          if (cantonEl) cantonEl.hidden = !state.cantonExpanded;
+          toggleNotesBtn.setAttribute("aria-expanded", String(state.cantonExpanded));
+          if (typeof ScrollDockController !== "undefined") {
+            ScrollDockController.invalidate();
+            ScrollDockController.syncListeners();
+          }
+          return;
+        }
+        if (target.closest("#dismissCantonBtn")) {
+          state.cantonExpanded = false;
+          state.cantonDismissed = true;
+          const cantonEl = $("#markingConfidenceCanton");
+          if (cantonEl) cantonEl.hidden = true;
+          const notesBtn = $("#toggleReviewNotesBtn");
+          if (notesBtn) notesBtn.setAttribute("aria-expanded", "false");
+          if (typeof ScrollDockController !== "undefined") {
+            ScrollDockController.invalidate();
+            ScrollDockController.syncListeners();
+          }
+          return;
+        }
+
+        // Spatial toolbar actions
+        const toggleLayoutBtn = target.closest("#toggleLayoutModeBtn");
+        if (toggleLayoutBtn) {
+          state.resultsStackedMode = !state.resultsStackedMode;
+          const sc = $("#spatialSchemesCol");
+          if (sc) sc.classList.toggle("is-stacked-mode", state.resultsStackedMode);
+          toggleLayoutBtn.classList.toggle("is-switched-on", state.resultsStackedMode);
+          toggleLayoutBtn.setAttribute("aria-pressed", String(state.resultsStackedMode));
+          toggleLayoutBtn.textContent = state.resultsStackedMode ? t("spatialAlignmentMode") : t("stackedCardsMode");
+          const bd = Array.isArray(state.result && state.result.breakdown) ? state.result.breakdown : [];
+          if (state.resultsStackedMode && state.expandedQuestions.size === 0 && bd.length > 0) {
+            bd.forEach((r) => {
+              const qk = String(r.questionNumber);
+              state.expandedQuestions.add(qk);
+              if (typeof state._hydrateCardDrawer === "function") state._hydrateCardDrawer(qk);
+            });
+            panelRoot.querySelectorAll(".scheme-anchor-card").forEach((card) => {
+              card.classList.add("is-expanded");
+              card.querySelectorAll("[data-expand-q]").forEach((b) => {
+                b.setAttribute("aria-expanded", "true");
+                b.textContent = t("collapse");
+              });
+            });
+            if (typeof state._syncExpandAllLabel === "function") state._syncExpandAllLabel();
+          }
+          layoutSpatialWorkbench(true);
+          if (typeof ScrollDockController !== "undefined") {
+            ScrollDockController.invalidate();
+            ScrollDockController.syncListeners();
+          }
+          return;
+        }
+        const toggleOvBtn = target.closest("#toggleOverlaysBtn");
+        if (toggleOvBtn) {
+          state.overlaysVisible = !state.overlaysVisible;
+          const wb = $("#spatialWorkbench");
+          if (wb) wb.classList.toggle("hide-overlays", !state.overlaysVisible);
+          toggleOvBtn.classList.toggle("is-switched-on", state.overlaysVisible);
+          toggleOvBtn.setAttribute("aria-pressed", String(state.overlaysVisible));
+          toggleOvBtn.textContent = state.overlaysVisible ? t("hideHighlights") : t("showHighlights");
+          return;
+        }
+        if (target.closest("#toggleDarkScanReverseBtn")) {
+          setDarkScanReverseEnabled(!isDarkScanReverseEnabled());
+          return;
+        }
+        const toggleSumBtn = target.closest("#toggleSummaryBtn");
+        if (toggleSumBtn) {
+          const bar = $("#topSummaryBar");
+          state.summaryExpanded = !state.summaryExpanded;
+          if (bar) bar.classList.toggle("is-expanded", state.summaryExpanded);
+          toggleSumBtn.textContent = state.summaryExpanded ? t("lessUp") : t("moreDown");
+          if (typeof ScrollDockController !== "undefined") {
+            ScrollDockController.invalidate();
+            ScrollDockController.syncListeners();
+          }
+          return;
+        }
+        if (target.closest("#toggleExpandAllBtn")) {
+          const bd = Array.isArray(state.result && state.result.breakdown) ? state.result.breakdown : [];
+          const allOpen = bd.length > 0 && state.expandedQuestions.size >= bd.length;
+          bd.forEach((r) => {
+            const qk = String(r.questionNumber);
+            if (allOpen) {
+              state.expandedQuestions.delete(qk);
+            } else {
+              state.expandedQuestions.add(qk);
+              if (typeof state._hydrateCardDrawer === "function") state._hydrateCardDrawer(qk);
+            }
+          });
+          panelRoot.querySelectorAll(".scheme-anchor-card").forEach((card) => {
+            const open = state.expandedQuestions.has(card.dataset.qKey);
+            card.classList.toggle("is-expanded", open);
+            card.querySelectorAll("[data-expand-q]").forEach((b) => {
+              b.setAttribute("aria-expanded", open ? "true" : "false");
+              b.textContent = open ? t("collapse") : t("expand");
+            });
+          });
+          if (typeof state._syncExpandAllLabel === "function") state._syncExpandAllLabel();
+          layoutSpatialWorkbench(true);
+          return;
+        }
+
+        // Save for review button
+        const saveReviewBtn = target.closest("[data-save-review]");
+        if (saveReviewBtn) {
+          e.stopPropagation();
+          if (typeof saveReviewItem === "function") {
+            saveReviewItem(saveReviewBtn.dataset.reviewQ, saveReviewBtn.dataset.reviewPoint).catch((error) => showToast(error.message || String(error)));
+          }
+          return;
+        }
+
+        // Card expand / collapse buttons
+        const expandBtn = target.closest("[data-expand-q]");
+        if (expandBtn) {
+          e.stopPropagation();
+          const qk = expandBtn.dataset.expandQ;
+          if (typeof state._setCardExpandedState === "function") {
+            state._setCardExpandedState(qk, !state.expandedQuestions.has(qk));
+          }
+          return;
+        }
+
+        // Card header toggle bar
+        const barEl = target.closest("[data-bar-toggle-q]");
+        if (barEl) {
+          const qk = barEl.dataset.barToggleQ;
+          state.selectedQuestion = qk;
+          if (typeof state._setCardExpandedState === "function") {
+            state._setCardExpandedState(qk, !state.expandedQuestions.has(qk));
+          }
+          focusQuestionInWorkbench(qk, { scroll: false });
+          return;
+        }
+
+        // Question jump pills
+        const jumpBtn = target.closest("[data-q-jump]");
+        if (jumpBtn) {
+          state.selectedQuestion = jumpBtn.dataset.qJump;
+          focusQuestionInWorkbench(state.selectedQuestion, { scroll: true });
+          return;
+        }
+
+        // Clickable point ledger row
+        const ptRow = target.closest(".clickable-pt");
+        if (ptRow) {
+          e.stopPropagation();
+          const qk = ptRow.dataset.ptJumpQ;
+          const pid = ptRow.dataset.ptJumpId;
+          state.selectedQuestion = qk;
+          focusQuestionInWorkbench(qk, { scroll: true, pointId: pid });
+          return;
+        }
+
+        // Credit highlight box on script
+        const cBox = target.closest(".credit-box-overlay");
+        if (cBox) {
+          e.stopPropagation();
+          const qk = cBox.dataset.qKey;
+          const pid = cBox.dataset.ptId;
+          state.selectedQuestion = qk;
+          focusQuestionInWorkbench(qk, { scroll: false, pointId: pid });
+          return;
+        }
+
+        // Region overlay or card body focus
+        const focusEl = target.closest(".q-region-overlay, .scheme-anchor-card");
+        if (focusEl && target.tagName !== "INPUT") {
+          state.selectedQuestion = focusEl.dataset.qKey;
+          focusQuestionInWorkbench(focusEl.dataset.qKey, { scroll: focusEl.classList.contains("q-region-overlay") });
+        }
+      });
+
+      panelRoot.addEventListener("change", (e) => {
+        const target = e.target instanceof Element ? e.target : null;
+        if (!target) return;
+        if (target.id === "toggleTableFlaggedOnly") {
+          state.tableFlaggedOnly = Boolean(target.checked);
+          const tbody = $("#markingLedgerTbody");
+          if (tbody && typeof state._buildLedgerTableRowsHtml === "function") {
+            tbody.innerHTML = state._buildLedgerTableRowsHtml();
+          }
+          return;
+        }
+        if (target.matches("[data-override-idx]")) {
+          if (!state.result || !Array.isArray(state.result.breakdown)) return;
+          const idx = Number(target.dataset.overrideIdx);
+          const item = state.result.breakdown[idx];
+          if (!item) return;
+          const clamped = Math.max(0, Math.min(Number(item.maxQuestionMarks), Math.round(Number(target.value || 0) * 2) / 2));
+          item.marks = clamped;
+          item.statusColor = computeStatusColor(clamped, item.maxQuestionMarks);
+          item.reviewFlag = false;
+          item.confidence = 1.0;
+          const sum = state.result.breakdown.reduce((acc, r) => acc + Number(r.marks || 0), 0);
+          state.result.totalAwarded = Math.min(Number(state.result.maxMarks), Math.round(sum * 2) / 2);
+          _updateScoreOverrideInPlace(panelRoot, idx, item);
+          syncActiveHistoryOverride().catch(() => {});
+        }
+      });
+    }
+
     function renderResult(result, { animateEntrance = true } = {}) {
       if (state.layoutRafId) {
         cancelAnimationFrame(state.layoutRafId);
@@ -137,13 +486,17 @@
         state.spatialObserver.disconnect();
         state.spatialObserver = null;
       }
+      if (state._connMap instanceof Map) state._connMap.clear();
+      state._focusedConnKey = "";
 
       const panelRoot = $("#resultPanel");
       if (!panelRoot) return;
+      ensureResultPanelDelegation(panelRoot);
       panelRoot.classList.toggle("is-static-update", !animateEntrance);
 
       if (!result) {
         const recentRows = (Array.isArray(state.history) ? state.history : []).slice(0, 6);
+        state._lastRecentIdleSig = `${state.language}|${recentRows.map((r) => `${r.id}:${r.awardedMarks}/${r.maxMarks}`).join(",")}`;
         const recentListHtml = recentRows.length
           ? recentRows.map((row, idx) => {
               const pctVal = Math.round((Number(row.awardedMarks || 0) / Math.max(0.5, Number(row.maxMarks || 100))) * 100);
@@ -196,18 +549,13 @@
             </div>
           </div>
         `;
-
-        const viewAllBtn = $("#viewAllHistoryFromRightBtn");
-        if (viewAllBtn) {
-          viewAllBtn.addEventListener("click", () => activateTab("history"));
+        if (typeof ScrollDockController !== "undefined") {
+          ScrollDockController.invalidate();
+          ScrollDockController.syncListeners();
         }
-        panelRoot.querySelectorAll("[data-recent-open-id]").forEach((el) => {
-          el.addEventListener("click", () => {
-            openHistoryEntry(el.dataset.recentOpenId);
-          });
-        });
         return;
       }
+      state._lastRecentIdleSig = "";
 
       const breakdown = Array.isArray(result.breakdown) ? result.breakdown : [];
       const scriptPages = Array.isArray(result.scriptPages) ? result.scriptPages : [];
@@ -276,8 +624,10 @@
         breakdown.forEach((r) => expandedSet.add(String(r.questionNumber)));
       }
 
-      const buildRowDetails = (row) => {
+      const rowDetailsCache = new Map();
+      const getRowDetails = (row) => {
         const qKey = String(row.questionNumber);
+        if (rowDetailsCache.has(qKey)) return rowDetailsCache.get(qKey);
         const rItem = rubricMap[qKey];
         const ledger = row.pointLedger || [];
         const qConfPct = Math.round(Math.max(0, Math.min(1, Number(row.confidence ?? 0.9))) * 100);
@@ -332,11 +682,31 @@
           : "";
 
         const explanationCellHtml = buildQuestionExplanationCellHtml(row, rItem, ledgerRows, fallbackSchemeHtml, missingHtml, metaBadges);
-        return { qKey, rItem, ledger, qConfPct, explanationCellHtml };
+        const built = { qKey, rItem, ledger, qConfPct, explanationCellHtml };
+        rowDetailsCache.set(qKey, built);
+        return built;
+      };
+
+      const buildCardDrawerInnerHtml = (row, realIdx) => {
+        const { qKey, qConfPct, explanationCellHtml } = getRowDetails(row);
+        return `
+          <div class="qa-score-bar">
+            <div class="qa-score-title">
+              <span>${escapeHtml(t("scoreLabel"))}</span>
+              <input class="override-input" type="number" min="0" max="${Number(row.maxQuestionMarks)}" step="0.5" value="${Number(row.marks)}" data-override-idx="${realIdx}" title="${t("overrideScore")}">
+              <span>/ ${number(row.maxQuestionMarks)}</span>
+              <span class="badge-mini mono">${qConfPct}${t("confSuffix")}</span>
+            </div>
+            <button type="button" class="q-expand-btn" data-expand-q="${escapeHtml(qKey)}">${escapeHtml(t("collapse"))}</button>
+          </div>
+          ${explanationCellHtml}
+        `;
       };
 
       const schemeCardsHtml = breakdown.map((row, realIdx) => {
-        const { qKey, rItem, ledger, qConfPct, explanationCellHtml } = buildRowDetails(row);
+        const qKey = String(row.questionNumber);
+        const rItem = rubricMap[qKey];
+        const ledger = row.pointLedger || [];
         const isExpanded = expandedSet.has(qKey);
         const stColor = row.statusColor || "red";
         const stCls = `st-${stColor}`;
@@ -351,6 +721,7 @@
 
         const shortDigest = buildShortExplanation(row, rItem);
         const expandBtnLabel = isExpanded ? t("collapse") : t("expand");
+        const drawerInnerHtml = isExpanded ? buildCardDrawerInnerHtml(row, realIdx) : "";
 
         return `
           <article class="scheme-anchor-card ${stCls} ${isExpanded ? "is-expanded" : ""}" style="--stagger-i:${Math.min(realIdx, 10)};" data-q-key="${escapeHtml(qKey)}" data-st-color="${stColor}"
@@ -368,18 +739,7 @@
             </div>
 
             <div class="card-drawer-body">
-              <div class="card-drawer-inner">
-                <div class="qa-score-bar">
-                  <div class="qa-score-title">
-                    <span>${escapeHtml(t("scoreLabel"))}</span>
-                    <input class="override-input" type="number" min="0" max="${Number(row.maxQuestionMarks)}" step="0.5" value="${Number(row.marks)}" data-override-idx="${realIdx}" title="${t("overrideScore")}">
-                    <span>/ ${number(row.maxQuestionMarks)}</span>
-                    <span class="badge-mini mono">${qConfPct}${t("confSuffix")}</span>
-                  </div>
-                  <button type="button" class="q-expand-btn" data-expand-q="${escapeHtml(qKey)}">${escapeHtml(t("collapse"))}</button>
-                </div>
-                ${explanationCellHtml}
-              </div>
+              <div class="card-drawer-inner" data-lazy-drawer-q="${escapeHtml(qKey)}"${isExpanded ? ' data-hydrated="1"' : ""}>${drawerInnerHtml}</div>
             </div>
           </article>
         `;
@@ -470,7 +830,7 @@
           return `
             <div class="script-page-card ${isScannedScriptPage(pg, hasScannedPages) ? "is-scanned-page" : ""}" data-page-num="${pNum}">
               <span class="script-page-badge">${escapeHtml(pg.fileName || t("scriptShort"))} · ${escapeHtml(pageTag)}</span>
-              <img class="script-page-img" src="${escapeHtml(pg.imageUrl)}" width="${pgW}" height="${pgH}" style="aspect-ratio:${pgW} / ${pgH};" alt="Page ${pNum}" loading="eager" decoding="async">
+              <img class="script-page-img" src="${escapeHtml(pg.imageUrl)}" width="${pgW}" height="${pgH}" style="aspect-ratio:${pgW} / ${pgH};" alt="Page ${pNum}" loading="${pNum <= 2 ? "eager" : "lazy"}" decoding="async">
               <div class="page-overlays-layer">
                 ${regionHtml.join("")}
                 ${creditHtml.join("")}
@@ -532,37 +892,41 @@
       }
 
       // Classic Two-Column Question-by-Question Marking Table ("Original scanned answers:" | "The marking explanations:")
-      const visibleTableRows = breakdown
-        .map((row, idx) => ({ row, idx }))
-        .filter(({ row }) => !state.tableFlaggedOnly || row.reviewFlag || row.contradictionDetected || Number(row.confidence ?? 1) < 0.78);
+      const buildLedgerTableRowsHtml = () => {
+        const visibleTableRows = breakdown
+          .map((row, idx) => ({ row, idx }))
+          .filter(({ row }) => !state.tableFlaggedOnly || row.reviewFlag || row.contradictionDetected || Number(row.confidence ?? 1) < 0.78);
 
-      const tableRowsHtml = visibleTableRows.map(({ row, idx }) => {
-        const { qKey, explanationCellHtml } = buildRowDetails(row);
-        const stCls = `st-${row.statusColor || "red"}`;
-        const ansText = extractScannedAnswerText(row);
-        const quoteTerms = (row.pointLedger || []).map((p) => p && p.verbatimQuote).filter(Boolean);
-        return `
-          <tr>
-            <td>
-              <div class="actions" style="justify-content:space-between;">
-                <strong style="font-family:var(--font-serif);font-size:18px;">Q${escapeHtml(qKey)}</strong>
-                <span class="status-chip ${stCls}">${escapeHtml(t("scoreLabel"))}: ${number(row.marks)} / ${number(row.maxQuestionMarks)}</span>
-              </div>
-              <div class="scanned-ans-pre">${ansText ? highlightEvidenceInText(ansText, quoteTerms) : `<span class="muted">${escapeHtml(t("noWrittenAnswer"))}</span>`}</div>
-            </td>
-            <td>
-              <div class="qa-score-bar" style="margin-bottom:8px;">
-                <div class="qa-score-title">
-                  <span>${escapeHtml(t("adjustScore"))}</span>
-                  <input class="override-input" type="number" min="0" max="${Number(row.maxQuestionMarks)}" step="0.5" value="${Number(row.marks)}" data-override-idx="${idx}" title="${t("overrideScore")}">
-                  <span>/ ${number(row.maxQuestionMarks)}</span>
+        return visibleTableRows.map(({ row, idx }) => {
+          const { qKey, explanationCellHtml } = getRowDetails(row);
+          const stCls = `st-${row.statusColor || "red"}`;
+          const ansText = extractScannedAnswerText(row);
+          const quoteTerms = (row.pointLedger || []).map((p) => p && p.verbatimQuote).filter(Boolean);
+          return `
+            <tr data-q-key="${escapeHtml(qKey)}">
+              <td>
+                <div class="actions" style="justify-content:space-between;">
+                  <strong style="font-family:var(--font-serif);font-size:18px;">Q${escapeHtml(qKey)}</strong>
+                  <span class="status-chip ${stCls}">${escapeHtml(t("scoreLabel"))}: ${number(row.marks)} / ${number(row.maxQuestionMarks)}</span>
                 </div>
-              </div>
-              ${explanationCellHtml}
-            </td>
-          </tr>
-        `;
-      }).join("");
+                <div class="scanned-ans-pre">${ansText ? highlightEvidenceInText(ansText, quoteTerms) : `<span class="muted">${escapeHtml(t("noWrittenAnswer"))}</span>`}</div>
+              </td>
+              <td>
+                <div class="qa-score-bar" style="margin-bottom:8px;">
+                  <div class="qa-score-title">
+                    <span>${escapeHtml(t("adjustScore"))}</span>
+                    <input class="override-input" type="number" min="0" max="${Number(row.maxQuestionMarks)}" step="0.5" value="${Number(row.marks)}" data-override-idx="${idx}" title="${t("overrideScore")}">
+                    <span>/ ${number(row.maxQuestionMarks)}</span>
+                  </div>
+                </div>
+                ${explanationCellHtml}
+              </td>
+            </tr>
+          `;
+        }).join("") || `<tr><td colspan="2" class="muted">${escapeHtml(t("noFlaggedQuestions"))}</td></tr>`;
+      };
+
+      const tableRowsHtml = buildLedgerTableRowsHtml();
 
       const tableSectionHtml = `
         <div class="panel">
@@ -584,8 +948,8 @@
                     <th>${escapeHtml(t("tableColExplanation"))}</th>
                   </tr>
                 </thead>
-                <tbody>
-                  ${tableRowsHtml || `<tr><td colspan="2" class="muted">${escapeHtml(t("noFlaggedQuestions"))}</td></tr>`}
+                <tbody id="markingLedgerTbody">
+                  ${tableRowsHtml}
                 </tbody>
               </table>
             </div>
@@ -645,135 +1009,17 @@
         animateScoreHero(panelRoot, Number(result.totalAwarded || 0), maxM, pct);
       }
 
-      const exportDocxBtn = $("#exportButton");
-      if (exportDocxBtn) exportDocxBtn.addEventListener("click", () => downloadReport("docx").catch((error) => showToast(error.message)));
-      const exportPdfBtn = $("#exportPdfButton");
-      if (exportPdfBtn) exportPdfBtn.addEventListener("click", () => downloadReport("pdf").catch((error) => showToast(error.message)));
-      const exportHtmlBtn = $("#exportHtmlButton");
-      if (exportHtmlBtn) exportHtmlBtn.addEventListener("click", () => downloadReport("html").catch((error) => showToast(error.message)));
-
-      const toggleUpBtn = $("#toggleUploadPaneBtn");
-      if (toggleUpBtn) {
-        toggleUpBtn.addEventListener("click", () => {
-          setUploadPaneCollapsed(!state.uploadCollapsed, { animate: true });
-          toggleUpBtn.textContent = state.uploadCollapsed ? t("showUploadPane") : t("hideUploadPane");
-          if (!state.uploadCollapsed) window.scrollTo({ top: 0, behavior: "smooth" });
-        });
-      }
-
-      const closeWinBtn = $("#closeMarkingWindowBtn");
-      if (closeWinBtn) {
-        closeWinBtn.addEventListener("click", () => {
-          if (isPrevView) closePreviousMarkingWindow();
-          else closeCurrentMarkingWindow();
-        });
-      }
-      const toggleNotesBtn = $("#toggleReviewNotesBtn");
-      if (toggleNotesBtn) {
-        toggleNotesBtn.addEventListener("click", () => {
-          state.cantonExpanded = !showCanton;
-          state.cantonDismissed = !state.cantonExpanded;
-          renderResult(state.result, { animateEntrance: false });
-        });
-      }
-      const dismissCantonBtn = $("#dismissCantonBtn");
-      if (dismissCantonBtn) {
-        dismissCantonBtn.addEventListener("click", () => {
-          state.cantonExpanded = false;
-          state.cantonDismissed = true;
-          const cantonEl = $("#markingConfidenceCanton");
-          if (cantonEl) cantonEl.hidden = true;
-          if (toggleNotesBtn) toggleNotesBtn.setAttribute("aria-expanded", "false");
-        });
-      }
-
-      const toggleFlaggedBox = $("#toggleTableFlaggedOnly");
-      if (toggleFlaggedBox) {
-        toggleFlaggedBox.addEventListener("change", () => {
-          state.tableFlaggedOnly = Boolean(toggleFlaggedBox.checked);
-          renderResult(state.result, { animateEntrance: false });
-        });
-      }
-
-      const toggleLayoutBtn = $("#toggleLayoutModeBtn");
-      if (toggleLayoutBtn) {
-        toggleLayoutBtn.addEventListener("click", () => {
-          state.resultsStackedMode = !state.resultsStackedMode;
-          renderResult(state.result, { animateEntrance: false });
-        });
-      }
-
-      const toggleOvBtn = $("#toggleOverlaysBtn");
-      if (toggleOvBtn) {
-        toggleOvBtn.addEventListener("click", () => {
-          state.overlaysVisible = !state.overlaysVisible;
-          const wb = $("#spatialWorkbench");
-          if (wb) wb.classList.toggle("hide-overlays", !state.overlaysVisible);
-          toggleOvBtn.classList.toggle("is-switched-on", state.overlaysVisible);
-          toggleOvBtn.setAttribute("aria-pressed", String(state.overlaysVisible));
-          toggleOvBtn.textContent = state.overlaysVisible ? t("hideHighlights") : t("showHighlights");
-        });
-      }
-      const toggleDarkScanBtn = $("#toggleDarkScanReverseBtn");
-      if (toggleDarkScanBtn) {
-        toggleDarkScanBtn.addEventListener("click", () => setDarkScanReverseEnabled(!isDarkScanReverseEnabled()));
-      }
       syncDarkScanControlsDom();
 
-      const toggleSumBtn = $("#toggleSummaryBtn");
-      if (toggleSumBtn) {
-        toggleSumBtn.addEventListener("click", () => {
-          const bar = $("#topSummaryBar");
-          const rm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-          const h0 = bar ? bar.getBoundingClientRect().height : 0;
-          state.summaryExpanded = !state.summaryExpanded;
-          if (bar) {
-            bar.classList.toggle("is-expanded", state.summaryExpanded);
-            if (!rm && typeof bar.animate === "function" && h0 > 0) {
-              const h1 = bar.getBoundingClientRect().height;
-              if (Math.abs(h1 - h0) > 2) {
-                if (bar._gfAnim) bar._gfAnim.cancel();
-                bar.style.overflow = "hidden";
-                const anim = bar.animate(
-                  [{ height: `${h0}px` }, { height: `${h1}px` }],
-                  { duration: 240, easing: "cubic-bezier(0.32, 0.72, 0, 1)" }
-                );
-                bar._gfAnim = anim;
-                anim.onfinish = () => {
-                  bar.style.overflow = "";
-                  bar._gfAnim = null;
-                };
-              }
-            }
-          }
-          toggleSumBtn.textContent = state.summaryExpanded ? t("lessUp") : t("moreDown");
-        });
-      }
-
-      const animateSpatialDrawerLayout = (durationMs = 240) => {
-        if (state._drawerSyncRaf) {
-          cancelAnimationFrame(state._drawerSyncRaf);
-          state._drawerSyncRaf = 0;
-        }
-        const rm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        const sc = $("#spatialSchemesCol");
-        if (rm || !sc || sc.classList.contains("is-stacked-mode") || window.innerWidth <= 1060) {
-          scheduleSpatialLayout(true);
-          return;
-        }
-        sc.classList.add("is-relayouting");
-        const startTs = performance.now();
-        const step = (now) => {
-          layoutSpatialWorkbench(true);
-          if (now - startTs < durationMs + 30) {
-            state._drawerSyncRaf = requestAnimationFrame(step);
-          } else {
-            state._drawerSyncRaf = 0;
-            sc.classList.remove("is-relayouting");
-            layoutSpatialWorkbench(true);
-          }
-        };
-        state._drawerSyncRaf = requestAnimationFrame(step);
+      const hydrateCardDrawer = (qk) => {
+        const keyStr = String(qk || "");
+        const escQ = typeof CSS !== "undefined" && typeof CSS.escape === "function" ? CSS.escape(keyStr) : keyStr;
+        const innerEl = panelRoot.querySelector(`[data-lazy-drawer-q="${escQ}"]`);
+        if (!innerEl || innerEl.dataset.hydrated === "1") return;
+        const realIdx = breakdown.findIndex((r) => String(r.questionNumber) === keyStr);
+        if (realIdx < 0) return;
+        innerEl.innerHTML = buildCardDrawerInnerHtml(breakdown[realIdx], realIdx);
+        innerEl.dataset.hydrated = "1";
       };
 
       const syncExpandAllLabel = () => {
@@ -786,11 +1032,15 @@
       };
 
       const setCardExpandedState = (qk, willExpand) => {
-        if (willExpand) state.expandedQuestions.add(qk);
-        else state.expandedQuestions.delete(qk);
-        const card = Array.from(panelRoot.querySelectorAll(".scheme-anchor-card")).find(
-          (c) => c.dataset.qKey === String(qk)
-        );
+        const keyStr = String(qk || "");
+        if (willExpand) {
+          state.expandedQuestions.add(keyStr);
+          hydrateCardDrawer(keyStr);
+        } else {
+          state.expandedQuestions.delete(keyStr);
+        }
+        const escQ = typeof CSS !== "undefined" && typeof CSS.escape === "function" ? CSS.escape(keyStr) : keyStr;
+        const card = panelRoot.querySelector(`.scheme-anchor-card[data-q-key="${escQ}"]`);
         if (card) {
           card.classList.toggle("is-expanded", willExpand);
           card.querySelectorAll("[data-expand-q]").forEach((b) => {
@@ -799,119 +1049,13 @@
           });
         }
         syncExpandAllLabel();
-        animateSpatialDrawerLayout(240);
+        layoutSpatialWorkbench(true);
       };
 
-      const toggleAllBtn = $("#toggleExpandAllBtn");
-      if (toggleAllBtn) {
-        toggleAllBtn.addEventListener("click", () => {
-          const allOpen = breakdown.length > 0 && state.expandedQuestions.size >= breakdown.length;
-          breakdown.forEach((r) => {
-            const qk = String(r.questionNumber);
-            if (allOpen) state.expandedQuestions.delete(qk);
-            else state.expandedQuestions.add(qk);
-          });
-          panelRoot.querySelectorAll(".scheme-anchor-card").forEach((card) => {
-            const qk = card.dataset.qKey;
-            const open = state.expandedQuestions.has(qk);
-            card.classList.toggle("is-expanded", open);
-            card.querySelectorAll("[data-expand-q]").forEach((b) => {
-              b.setAttribute("aria-expanded", open ? "true" : "false");
-              b.textContent = open ? t("collapse") : t("expand");
-            });
-          });
-          syncExpandAllLabel();
-          animateSpatialDrawerLayout(240);
-        });
-      }
-
-      panelRoot.querySelectorAll("[data-expand-q]").forEach((btn) => {
-        btn.addEventListener("click", (e) => {
-          e.stopPropagation();
-          const qk = btn.dataset.expandQ;
-          setCardExpandedState(qk, !state.expandedQuestions.has(qk));
-        });
-      });
-
-      panelRoot.querySelectorAll("[data-bar-toggle-q]").forEach((bar) => {
-        bar.addEventListener("click", (e) => {
-          if (e.target && e.target.closest("[data-expand-q]")) return;
-          const qk = bar.dataset.barToggleQ;
-          state.selectedQuestion = qk;
-          setCardExpandedState(qk, !state.expandedQuestions.has(qk));
-          focusQuestionInWorkbench(qk, { scroll: false });
-        });
-      });
-
-      panelRoot.querySelectorAll("[data-q-jump]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          state.selectedQuestion = btn.dataset.qJump;
-          focusQuestionInWorkbench(state.selectedQuestion, { scroll: true });
-        });
-      });
-
-      panelRoot.querySelectorAll(".q-region-overlay, .scheme-anchor-card").forEach((el) => {
-        el.addEventListener("mouseenter", () => {
-          const qk = el.dataset.qKey;
-          if (!qk) return;
-          panelRoot.querySelectorAll(`[data-conn-q="${CSS.escape(qk)}"]`).forEach((c) => c.classList.add("is-hovered"));
-        });
-        el.addEventListener("mouseleave", () => {
-          const qk = el.dataset.qKey;
-          if (!qk) return;
-          panelRoot.querySelectorAll(`[data-conn-q="${CSS.escape(qk)}"]`).forEach((c) => c.classList.remove("is-hovered"));
-        });
-        el.addEventListener("click", (e) => {
-          if (e.target && (e.target.tagName === "INPUT" || e.target.closest(".clickable-pt") || e.target.closest(".q-expand-btn") || e.target.closest("[data-bar-toggle-q]"))) return;
-          state.selectedQuestion = el.dataset.qKey;
-          focusQuestionInWorkbench(el.dataset.qKey, { scroll: el.classList.contains("q-region-overlay") });
-        });
-      });
-
-      panelRoot.querySelectorAll(".clickable-pt").forEach((ptRow) => {
-        ptRow.addEventListener("click", (e) => {
-          e.stopPropagation();
-          const qk = ptRow.dataset.ptJumpQ;
-          const pid = ptRow.dataset.ptJumpId;
-          state.selectedQuestion = qk;
-          focusQuestionInWorkbench(qk, { scroll: true, pointId: pid });
-        });
-      });
-
-      panelRoot.querySelectorAll("[data-save-review]").forEach((btn) => {
-        btn.addEventListener("click", (e) => {
-          e.stopPropagation();
-          if (typeof saveReviewItem !== "function") return;
-          saveReviewItem(btn.dataset.reviewQ, btn.dataset.reviewPoint).catch((error) => showToast(error.message || String(error)));
-        });
-      });
-
-      panelRoot.querySelectorAll(".credit-box-overlay").forEach((cBox) => {
-        cBox.addEventListener("click", (e) => {
-          e.stopPropagation();
-          const qk = cBox.dataset.qKey;
-          const pid = cBox.dataset.ptId;
-          state.selectedQuestion = qk;
-          focusQuestionInWorkbench(qk, { scroll: false, pointId: pid });
-        });
-      });
-
-      panelRoot.querySelectorAll("[data-override-idx]").forEach((inp) => {
-        inp.addEventListener("change", () => {
-          const idx = Number(inp.dataset.overrideIdx);
-          const item = state.result.breakdown[idx];
-          if (!item) return;
-          const clamped = Math.max(0, Math.min(Number(item.maxQuestionMarks), Math.round(Number(inp.value || 0) * 2) / 2));
-          item.marks = clamped;
-          item.statusColor = computeStatusColor(clamped, item.maxQuestionMarks);
-          item.reviewFlag = false;
-          item.confidence = 1.0;
-          const sum = state.result.breakdown.reduce((acc, r) => acc + Number(r.marks || 0), 0);
-          state.result.totalAwarded = Math.min(Number(state.result.maxMarks), Math.round(sum * 2) / 2);
-          renderResult(state.result, { animateEntrance: false });
-          syncActiveHistoryOverride().catch(() => {});
-        });
-      });
+      state._hydrateCardDrawer = hydrateCardDrawer;
+      state._syncExpandAllLabel = syncExpandAllLabel;
+      state._setCardExpandedState = setCardExpandedState;
+      state._buildLedgerTableRowsHtml = buildLedgerTableRowsHtml;
 
       const vpScrollEl = $("#spatialViewport");
       if (vpScrollEl && hasSpatialPages) {
@@ -969,5 +1113,9 @@
         if (activeQ && activeQ !== "ALL") {
           setTimeout(() => focusQuestionInWorkbench(activeQ, { scroll: false }), 60);
         }
+      }
+      if (typeof ScrollDockController !== "undefined") {
+        ScrollDockController.invalidate();
+        ScrollDockController.syncListeners();
       }
     }

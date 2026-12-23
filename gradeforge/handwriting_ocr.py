@@ -1,6 +1,6 @@
 # GradeForge - AI paper marking workbench.
 # Copyright (C) 2026 Kairui Su (苏恺瑞)
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 from __future__ import annotations
 
@@ -754,6 +754,68 @@ def _split_dense_batches(
     return out
 
 
+_OCR_TRANSIENT_TOKENS: tuple[str, ...] = (
+    "timeout", "timed out", "502", "503", "504", "429", "unavailable",
+    "http2", "http/2", "stream", "connection", "reset", "rate limit", "server_error",
+)
+_OCR_FATAL_TOKENS: tuple[str, ...] = (
+    "api key is not configured", "http 401", "http 403", "insufficient balance", "insufficient_quota",
+)
+
+
+def _call_ocr_with_transient_retry(
+    api_caller: Callable[..., tuple[str, dict[str, Any]]],
+    prompt: str,
+    images_bytes: list[bytes],
+    parse_json_fn: Callable[[str], dict[str, Any]],
+    *,
+    max_attempts: int = 3,
+) -> tuple[list[dict[str, Any]], bool, dict[str, int]]:
+    """Call Stage-0 Multimodal OCR with transient-error backoff (never retries auth/quota errors)."""
+    last_exc: Optional[Exception] = None
+    agg_usage = {"inputTokens": 0, "outputTokens": 0, "reasoningTokens": 0}
+    for attempt in range(1, max(1, max_attempts) + 1):
+        try:
+            try:
+                raw_reply, meta = api_caller(
+                    prompt,
+                    system_prompt=(
+                        "You are GradeForge's Multimodal All-Subject Script, Diagram & Math OCR engine. "
+                        "Transcribe only student handwriting and drawn work accurately without fixing student mistakes. Return strictly valid JSON only."
+                    ),
+                    max_tokens=8192,
+                    expect_json=True,
+                    reasoning_effort_override="low",
+                    images=images_bytes,
+                )
+            except TypeError:
+                raw_reply, meta = api_caller(
+                    prompt,
+                    system_prompt="Return strictly valid JSON only.",
+                    max_tokens=8192,
+                    expect_json=True,
+                )
+            u = (meta or {}).get("usage") or {}
+            for uk in agg_usage:
+                agg_usage[uk] += int(u.get(uk, 0) or 0)
+            segs, p_failed = _parse_or_salvage_ocr_segments(raw_reply, parse_json_fn)
+            if p_failed and attempt < max_attempts and not str(raw_reply or "").strip():
+                time.sleep(2.0 if attempt == 1 else 5.0)
+                continue
+            return segs, p_failed, agg_usage
+        except Exception as exc:
+            last_exc = exc
+            low = str(exc).lower()
+            is_fatal = any(tok in low for tok in _OCR_FATAL_TOKENS)
+            is_transient = any(tok in low for tok in _OCR_TRANSIENT_TOKENS)
+            if is_fatal or not is_transient or attempt >= max_attempts:
+                raise
+            time.sleep(2.0 if attempt == 1 else 5.0)
+    if last_exc is not None:
+        raise last_exc
+    return [], True, agg_usage
+
+
 def transcribe_handwritten_pages_multimodal(
     *,
     pages_meta: list[dict[str, Any]],
@@ -1015,38 +1077,50 @@ Return valid JSON ONLY matching this exact schema (properly escaping any inner d
         raw_segs: list[dict[str, Any]] = []
         parse_failed = False
         try:
-            try:
-                raw_reply, meta = api_caller(
-                    prompt,
-                    system_prompt=(
-                        "You are GradeForge's Multimodal All-Subject Script, Diagram & Math OCR engine. "
-                        "Transcribe only student handwriting and drawn work accurately without fixing student mistakes. Return strictly valid JSON only."
-                    ),
-                    max_tokens=8192,
-                    expect_json=True,
-                    reasoning_effort_override="low",
-                    images=images_bytes,
-                )
-            except TypeError:
-                raw_reply, meta = api_caller(
-                    prompt,
-                    system_prompt="Return strictly valid JSON only.",
-                    max_tokens=8192,
-                    expect_json=True,
-                )
-            elapsed = time.perf_counter() - started
-            total_elapsed += elapsed
+            raw_segs, parse_failed, u_tot = _call_ocr_with_transient_retry(
+                api_caller, prompt, images_bytes, parse_json_fn, max_attempts=3
+            )
+            total_elapsed += time.perf_counter() - started
             calls_made += 1
-            usage = (meta or {}).get("usage") or {}
-            total_in += int(usage.get("inputTokens", 0) or 0)
-            total_out += int(usage.get("outputTokens", 0) or 0)
-            total_reas += int(usage.get("reasoningTokens", 0) or 0)
-
-            raw_segs, parse_failed = _parse_or_salvage_ocr_segments(raw_reply, parse_json_fn)
+            total_in += u_tot["inputTokens"]
+            total_out += u_tot["outputTokens"]
+            total_reas += u_tot["reasoningTokens"]
         except Exception as exc:
-            failed_batches += 1
-            log(f"Multimodal handwriting OCR batch {b_idx} skipped after error: {exc}", "WARNING")
-            continue
+            total_elapsed += time.perf_counter() - started
+            if len(batch) >= 2 and not any(t in str(exc).lower() for t in _OCR_FATAL_TOKENS):
+                log(f"Multimodal handwriting OCR batch {b_idx} hit error ({exc}); splitting into 1-page retries...", "WARNING")
+                split_ok_any = False
+                for sp_i, sp_m in enumerate(batch):
+                    sp_no = int(sp_m.get("pageNumber") or page_nums[sp_i])
+                    sp_img = [images_bytes[sp_i]] if sp_i < len(images_bytes) else []
+                    if not sp_img:
+                        continue
+                    sp_prompt = f"{prompt}\n\nRETRY NOTE: Transcribe ONLY Page {sp_no} from the single attached image and return valid JSON."
+                    try:
+                        sp_segs, sp_fail, sp_u = _call_ocr_with_transient_retry(
+                            api_caller, sp_prompt, sp_img, parse_json_fn, max_attempts=2
+                        )
+                        calls_made += 1
+                        total_in += sp_u["inputTokens"]
+                        total_out += sp_u["outputTokens"]
+                        total_reas += sp_u["reasoningTokens"]
+                        if not sp_fail:
+                            split_ok_any = True
+                            for s_obj in sp_segs:
+                                if isinstance(s_obj, dict):
+                                    s_obj["page"] = sp_no
+                            raw_segs.extend(sp_segs)
+                            transcribed_page_numbers.add(sp_no)
+                    except Exception as sp_exc:
+                        log(f"Multimodal handwriting OCR 1-page retry p{sp_no} skipped: {sp_exc}", "WARNING")
+                if not split_ok_any:
+                    failed_batches += 1
+                    continue
+                parse_failed = False
+            else:
+                failed_batches += 1
+                log(f"Multimodal handwriting OCR batch {b_idx} skipped after error: {exc}", "WARNING")
+                continue
 
         if parse_failed:
             failed_batches += 1
@@ -1126,6 +1200,47 @@ Return valid JSON ONLY matching this exact schema (properly escaping any inner d
             else:
                 ct_items = []
             seg_crossed = list(dict.fromkeys([*ct_items, *inline_crossed]))
+            raw_cboxes = seg.get("crossedOutBoxes")
+            saw_valid_cbox = False
+            kept_true_cboxes = 0
+            if isinstance(raw_cboxes, (list, tuple)):
+                _chk_rgb = None
+                _png_raw = target_meta.get("rawPngBytes") or target_meta.get("pngBytes")
+                if _png_raw:
+                    try:
+                        from PIL import Image as _PILImg
+                        with _PILImg.open(io.BytesIO(_png_raw)) as _im_c:
+                            _chk_rgb = _im_c.convert("RGB")
+                    except Exception:
+                        _chk_rgb = None
+                for cb in raw_cboxes:
+                    if isinstance(cb, (list, tuple)) and len(cb) >= 4:
+                        saw_valid_cbox = True
+                        norm_cb = _normalize_box_2d(
+                            cb,
+                            top_printed_cutoff_y=float(target_meta.get("topPrintedCutoffY") or 0.0),
+                        )
+                        if _chk_rgb is not None:
+                            from .stroke_classifier import classify_stroke_zone
+
+                            z_xyxy = (norm_cb[0], norm_cb[1], min(1.0, norm_cb[0] + norm_cb[2]), min(1.0, norm_cb[1] + norm_cb[3]))
+                            sc_res = classify_stroke_zone(_chk_rgb, z_xyxy, top_printed_cutoff_y=float(target_meta.get("topPrintedCutoffY") or 0.0))
+                            if sc_res.get("label") != "true_student_crossout":
+                                target_meta.setdefault("teacherCheckmarkBoxes", []).append(z_xyxy)
+                                continue
+                        kept_true_cboxes += 1
+                        target_meta.setdefault("crossedOutBoxes", []).append(norm_cb)
+
+            # Never let a Stage-0 VLM hallucinated cross-out over a teacher checkmark (✓) or diagram poison crossedOutSnippets!
+            # Only suppress when active student text was transcribed AND every valid box was classified as checkmark/diagram (never on blank wholly-crossed-out blocks).
+            if (
+                saw_valid_cbox
+                and kept_true_cboxes == 0
+                and not bool(seg.get("isBlank"))
+                and not is_effectively_blank_handwriting(trans)
+            ):
+                seg_crossed = []
+
             if seg_crossed:
                 existing_meta_x = target_meta.setdefault("crossedOutSnippets", [])
                 for sx in seg_crossed:
@@ -1135,16 +1250,6 @@ Return valid JSON ONLY matching this exact schema (properly escaping any inner d
                 for sx in seg_crossed:
                     if sx not in q_x_list:
                         q_x_list.append(sx)
-
-            raw_cboxes = seg.get("crossedOutBoxes")
-            if isinstance(raw_cboxes, (list, tuple)):
-                for cb in raw_cboxes:
-                    if isinstance(cb, (list, tuple)) and len(cb) >= 4:
-                        norm_cb = _normalize_box_2d(
-                            cb,
-                            top_printed_cutoff_y=float(target_meta.get("topPrintedCutoffY") or 0.0),
-                        )
-                        target_meta.setdefault("crossedOutBoxes", []).append(norm_cb)
 
             if bool(seg.get("isBlank")) or is_effectively_blank_handwriting(trans):
                 # v6.0.0: never flag a sub-question explicitly blank if its main question spans multiple pages or has an unheaded inked continuation sheet

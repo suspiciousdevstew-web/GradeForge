@@ -10,7 +10,7 @@
     document.documentElement.setAttribute("data-theme", "light");
   }
 })();
-// GradeForge v6.0.0 — Classic Workbench State, Bilingual i18n, Theme & Dropzone Bindings
+// GradeForge v6.0.1 — Classic Workbench State, Bilingual i18n, Theme & Dropzone Bindings
     const state = {
       result: null,
       currentSession: null,
@@ -424,7 +424,7 @@
         if (bootDone) return;
         bootDone = true;
         const sp = $("#appBootSplash");
-        if (sp) sp.classList.add("is-ready");
+        if (sp) { sp.classList.add("is-ready"); setTimeout(() => { if (sp.isConnected) { sp.hidden = true; sp.remove(); } }, 520); }
         document.body.classList.remove("is-booting");
         document.body.classList.add("is-boot-revealing");
         setTimeout(() => document.body.classList.remove("is-boot-revealing"), 620);
@@ -437,7 +437,7 @@
       });
       setInterval(() => {
         if (!document.hidden) refreshStatus().catch(() => {});
-      }, 15000);
+      }, 30000);
       document.addEventListener("visibilitychange", () => {
         if (!document.hidden) refreshStatus().catch(() => {});
       });
@@ -804,24 +804,17 @@
     function setAppleModalOpen(modalEl, isOpen) {
       if (!modalEl) return;
       const rm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const syncDock = () => { if (typeof ScrollDockController !== "undefined") ScrollDockController.syncListeners(); };
       clearTimeout(modalEl._gfModalTimer);
       if (isOpen) {
         modalEl.hidden = false;
-        if (rm) {
-          modalEl.classList.add("is-open");
-        } else {
-          modalEl.classList.remove("is-open");
-          requestAnimationFrame(() => modalEl.classList.add("is-open"));
-        }
+        if (rm) modalEl.classList.add("is-open");
+        else { modalEl.classList.remove("is-open"); requestAnimationFrame(() => modalEl.classList.add("is-open")); }
+        syncDock();
       } else {
         modalEl.classList.remove("is-open");
-        if (rm) {
-          modalEl.hidden = true;
-        } else {
-          modalEl._gfModalTimer = setTimeout(() => {
-            if (!modalEl.classList.contains("is-open")) modalEl.hidden = true;
-          }, 190);
-        }
+        if (rm) { modalEl.hidden = true; syncDock(); }
+        else modalEl._gfModalTimer = setTimeout(() => { if (!modalEl.classList.contains("is-open")) modalEl.hidden = true; syncDock(); }, 190);
       }
     }
 
@@ -867,10 +860,6 @@
       const rm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const shouldAnimate = Boolean(animate && !rm && prev !== next && split);
 
-      if (state._splitSyncRaf) {
-        cancelAnimationFrame(state._splitSyncRaf);
-        state._splitSyncRaf = 0;
-      }
       state.uploadCollapsed = next;
       if (body) body.hidden = false;
       if (btn) {
@@ -892,26 +881,8 @@
           split.classList.toggle("is-collapsed", state.uploadCollapsed);
         }
       }
-      if (state.result && typeof layoutSpatialWorkbench === "function") {
-        if (shouldAnimate && window.innerWidth > 1060) {
-          const sc = $("#spatialSchemesCol");
-          if (sc) sc.classList.add("is-relayouting");
-          const startTs = performance.now();
-          const tick = (now) => {
-            layoutSpatialWorkbench(true);
-            if (now - startTs < 265) {
-              state._splitSyncRaf = requestAnimationFrame(tick);
-            } else {
-              state._splitSyncRaf = 0;
-              if (sc) sc.classList.remove("is-relayouting");
-              layoutSpatialWorkbench(true);
-            }
-          };
-          state._splitSyncRaf = requestAnimationFrame(tick);
-        } else if (typeof scheduleSpatialLayout === "function") {
-          scheduleSpatialLayout(true);
-        }
-      }
+      if (state.result && typeof scheduleSpatialLayout === "function") scheduleSpatialLayout(true);
+      if (typeof ScrollDockController !== "undefined") { ScrollDockController.invalidate(); ScrollDockController.syncListeners(); }
     }
 
     function bindSmoothAppleDisclosures() {
@@ -949,8 +920,8 @@
             }
             det._gfAnim = anim;
             anim.onfinish = () => {
-              det.style.height = "";
-              det._gfAnim = null;
+              det.style.height = ""; det._gfAnim = null;
+              if (typeof ScrollDockController !== "undefined") { ScrollDockController.invalidate(); ScrollDockController.syncListeners(); }
             };
           } else {
             const startH = startCurH;
@@ -965,10 +936,8 @@
             }
             det._gfAnim = anim;
             anim.onfinish = () => {
-              det.open = false;
-              det.classList.remove("is-closing");
-              det.style.height = "";
-              det._gfAnim = null;
+              det.open = false; det.classList.remove("is-closing"); det.style.height = ""; det._gfAnim = null;
+              if (typeof ScrollDockController !== "undefined") { ScrollDockController.invalidate(); ScrollDockController.syncListeners(); }
             };
           }
         });
@@ -1282,17 +1251,10 @@
     };
 
     async function refreshAll() {
-      await Promise.all([
-        refreshStatus(),
-        refreshModels(),
-        refreshApiConfig().then(maybeShowStartupOnboarding),
-        refreshSamples(),
-        refreshHistory(),
-        refreshReviews(),
-        refreshHeuristics(),
-        refreshFeedback(),
-        refreshLogs()
-      ]);
+      await Promise.all([refreshStatus(), refreshModels(), refreshApiConfig({ skipModels: true }).then(maybeShowStartupOnboarding), refreshSamples(), refreshHistory()]);
+      const deferSecondary = () => { refreshReviews().catch(() => {}); refreshHeuristics().catch(() => {}); refreshFeedback().catch(() => {}); refreshLogs().catch(() => {}); };
+      if (typeof requestIdleCallback === "function") requestIdleCallback(deferSecondary, { timeout: 600 });
+      else setTimeout(deferSecondary, 250);
     }
 
     function providerHasConfiguredKey(prov) {
@@ -1362,6 +1324,30 @@
       const cfg = state.apiConfig || (state.status && state.status.ai && state.status.ai.apiConfig) || {};
       const activeId = preferredId || (list.find((m) => m.active) || {}).id || (cfg.provider && cfg.model ? `${cfg.provider}:${cfg.model}` : list[0].id);
 
+      const modelsSig = `${state.language}|${list.map((m) => `${m.id}:${m.configured ? 1 : 0}:${m.displayName || ""}`).join(",")}`;
+      const targets = [
+        { sel: $("#topModelSelect"), custom: null, includeCustom: false, compact: true },
+        { sel: $("#modelInput"), custom: $("#customModelInput"), includeCustom: true, compact: false },
+        { sel: $("#batchModelInput"), custom: $("#batchCustomModelInput"), includeCustom: true, compact: false },
+      ];
+      const allPopulated = targets.every((tCfg) => !tCfg.sel || tCfg.sel.options.length > 0);
+      if (state._lastModelsDomSig === modelsSig && allPopulated) {
+        for (const tCfg of targets) {
+          const sel = tCfg.sel;
+          if (!sel) continue;
+          const curVal = sel.value;
+          const keepCustom = tCfg.includeCustom && curVal === "__custom__";
+          if (!keepCustom) {
+            const targetId = list.some((m) => m.id === activeId) ? activeId : (list.some((m) => m.id === curVal) ? curVal : list[0].id);
+            if (sel.value !== targetId) sel.value = targetId;
+            if (tCfg.custom) tCfg.custom.hidden = true;
+          }
+        }
+        updateTopModelDot();
+        return;
+      }
+      state._lastModelsDomSig = modelsSig;
+
       const groups = [];
       const byGroup = new Map();
       for (const m of list) {
@@ -1392,11 +1378,6 @@
         return html;
       };
 
-      const targets = [
-        { sel: $("#topModelSelect"), custom: null, includeCustom: false, compact: true },
-        { sel: $("#modelInput"), custom: $("#customModelInput"), includeCustom: true, compact: false },
-        { sel: $("#batchModelInput"), custom: $("#batchCustomModelInput"), includeCustom: true, compact: false },
-      ];
       for (const tCfg of targets) {
         const sel = tCfg.sel;
         if (!sel) continue;

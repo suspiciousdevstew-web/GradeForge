@@ -1,6 +1,6 @@
 # GradeForge - AI paper marking workbench.
 # Copyright (C) 2026 Kairui Su (苏恺瑞)
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 """Regression tests for GradeForge v6.0.0 dataset-engineered accuracy architecture (Pillars 1–6)."""
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ DATASET_DIR = Path("/Users/stevensuper/Desktop/GradeForge Dataset")
 
 class TestV600AccuracyArchitecture(unittest.TestCase):
     def test_version_is_6_0_0(self) -> None:
-        self.assertEqual(gradeforge.__version__, "6.0.0")
+        self.assertEqual(gradeforge.__version__, "6.0.1")
 
     def test_pillar1_compiled_item_ordered_ms_no_collision(self) -> None:
         """Duplicate original past-paper Q# labels (e.g. two Q8s) must never collide."""

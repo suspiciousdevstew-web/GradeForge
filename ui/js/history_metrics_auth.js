@@ -1,4 +1,4 @@
-// GradeForge v6.0.0 — Classic History, Rules, Feedback & Auth Recovery
+// GradeForge v6.0.1 — Classic History, Rules, Feedback & Auth Recovery
 
     function highlightEvidenceInText(rawText, terms) {
       const source = String(rawText || "");
@@ -203,9 +203,15 @@
         badge.hidden = totalCount === 0;
         badge.textContent = String(totalCount);
       }
-      if (!state.result && !state.jobStatus.active && typeof renderResult === "function") {
+      const recentSig = `${state.language}|${rows.slice(0, 6).map((r) => `${r.id}:${r.awardedMarks}/${r.maxMarks}`).join(",")}`;
+      if (!state.result && !state.jobStatus.active && typeof renderResult === "function" && state._lastRecentIdleSig !== recentSig) {
         renderResult(null);
       }
+      const historyDomSig = `${state.language}|${state.activeHistoryId || ""}|${state.historyQuery || ""}|${state.historySubject || "ALL"}|${rows.map((r) => `${r.id}:${r.awardedMarks}/${r.maxMarks}:${r.studentName || ""}:${r.paperTitle || ""}`).join(",")}`;
+      if (list && state._lastHistoryDomSig === historyDomSig && list.childElementCount > 0) {
+        return;
+      }
+      state._lastHistoryDomSig = historyDomSig;
       if (statsGrid) {
         if (!totalCount) {
           statsGrid.innerHTML = "";
@@ -285,6 +291,10 @@
           openHistoryEntry(rowEl.dataset.historyId || Number(rowEl.dataset.historyIndex));
         });
       });
+      if (typeof ScrollDockController !== "undefined") {
+        ScrollDockController.invalidate();
+        ScrollDockController.syncListeners();
+      }
     }
 
     function renderHeuristics() {
@@ -311,6 +321,10 @@
       list.querySelectorAll("[data-del-heur]").forEach((btn) => {
         btn.addEventListener("click", () => deleteHeuristic(btn.dataset.delHeur).catch((e) => showToast(e.message || String(e))));
       });
+      if (typeof ScrollDockController !== "undefined") {
+        ScrollDockController.invalidate();
+        ScrollDockController.syncListeners();
+      }
     }
 
     function renderFeedback() {
@@ -333,6 +347,10 @@
       list.querySelectorAll("[data-del-fb]").forEach((btn) => {
         btn.addEventListener("click", () => deleteFeedback(btn.dataset.delFb).catch((e) => showToast(e.message || String(e))));
       });
+      if (typeof ScrollDockController !== "undefined") {
+        ScrollDockController.invalidate();
+        ScrollDockController.syncListeners();
+      }
     }
 
     function reviewStatusLabel(status) {

@@ -1,6 +1,6 @@
 # GradeForge - AI paper marking workbench.
 # Copyright (C) 2026 Kairui Su (苏恺瑞)
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 from __future__ import annotations
 
@@ -1158,22 +1158,30 @@ def finalize_question_breakdown_item(
             )
     else:
         marks = min(max_q, max(0.0, round_to_granularity(raw_marks, precision.markGranularity)))
-        # Synthesize atomic ledger summary if provider returned flat breakdown
+        # Synthesize atomic ledger summary if provider returned flat breakdown without zeroing multi-point scores
+        rem_alloc = marks
         for pt in item.atomicPoints:
+            alloc = min(pt.maxMarks, rem_alloc)
+            alloc = max(0.0, round_to_granularity(alloc, precision.markGranularity))
+            rem_alloc = max(0.0, round_to_granularity(rem_alloc - alloc, precision.markGranularity))
+            pt_status = "awarded" if alloc >= pt.maxMarks - 1e-6 else ("partial" if alloc > 0 else "not_awarded")
             ledger.append(
                 PointDecision(
                     pointId=pt.pointId,
                     markCode=pt.markCode,
                     markType=pt.markType,
                     requirement=pt.requirement,
-                    status="awarded" if marks >= max_q else ("partial" if marks > 0 else "not_awarded"),
-                    awardedMarks=min(pt.maxMarks, marks) if len(item.atomicPoints) == 1 else 0.0,
+                    status=pt_status,  # type: ignore[arg-type]
+                    awardedMarks=alloc,
                     maxMarks=pt.maxMarks,
                     verbatimQuote="",
                     quoteVerified=False,
                     rationale="Derived from question-level assessment.",
                 )
             )
+        if len(item.atomicPoints) >= 2:
+            raw_row = dict(raw_row)
+            raw_row.setdefault("_flatFallbackLedger", True)
 
     contradiction_detected = bool(raw_row.get("contradictionDetected", False))
     contradiction_note = str(raw_row.get("contradictionNote") or "").strip()
@@ -1269,6 +1277,8 @@ def finalize_question_breakdown_item(
         review_reasons.append("Contradiction / Reject-term check triggered")
     if mod_note and "adjusted" in mod_note.lower():
         review_reasons.append("Moderator adjusted score")
+    if raw_row.get("_flatFallbackLedger"):
+        review_reasons.append("flat_fallback_ledger")
     is_symbolic_math_item = (
         item.commandWord == "Calculate / Derive"
         or any(bool(re.match(r"^(?:D*M|A|B)\d", str(pt.markCode or "").strip(), re.I)) for pt in ledger)

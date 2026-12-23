@@ -1,6 +1,6 @@
 # GradeForge - AI paper marking workbench.
 # Copyright (C) 2026 Kairui Su (苏恺瑞)
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 from __future__ import annotations
 
@@ -1236,7 +1236,7 @@ def static_files(path: str) -> Response:
     target = (UI_DIR / path).resolve()
     ui_root = UI_DIR.resolve()
     if target.exists() and target.is_file() and (target == ui_root or ui_root in target.parents):
-        headers = {"Cache-Control": "public, max-age=3600"} if path.startswith("assets/sf/") else _NO_CACHE_HEADERS
+        headers = {"Cache-Control": "public, max-age=3600"} if path.startswith(("assets/sf/", "vendor/")) else _NO_CACHE_HEADERS
         return FileResponse(target, headers=headers)
     sealed_asset = _vault_ui_response(clean_rel)
     if sealed_asset is not None:

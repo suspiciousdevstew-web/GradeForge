@@ -1,6 +1,6 @@
 # GradeForge - AI paper marking workbench.
 # Copyright (C) 2026 Kairui Su (苏恺瑞)
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ from gradeforge.spatial_layout import (
 
 class V481StemIsolationAndZoneLockingTests(unittest.TestCase):
     def test_version_is_481(self) -> None:
-        self.assertEqual(__version__, "6.0.0")
+        self.assertEqual(__version__, "6.0.1")
 
     def test_q1a_never_inherits_q7_show_that_stem_or_conclusion_revocation(self) -> None:
         q1a_raw = RubricItem(

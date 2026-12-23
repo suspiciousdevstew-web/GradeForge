@@ -1,4 +1,4 @@
-/* GradeForge v6.0.0 — Apple HIG Spatial Paper & Markings Workbench, Confidence Canton & 2-Column Table */
+/* GradeForge v6.0.1 — Apple HIG Spatial Paper & Markings Workbench, Confidence Canton & 2-Column Table */
 
 :root {
   --ov-fill-alpha: 0.06;
@@ -149,11 +149,9 @@
   flex-wrap: wrap;
   padding: 8px 12px;
   border-radius: var(--corner-xl);
-  background: var(--material-glass-bg);
-  backdrop-filter: var(--material-glass-blur);
-  -webkit-backdrop-filter: var(--material-glass-blur);
+  background: var(--surface);
   border: var(--hairline) solid var(--separator);
-  box-shadow: var(--elevation-glass);
+  box-shadow: var(--elevation-card-small);
 }
 
 .legend-group {
@@ -287,9 +285,8 @@
 
 .spatial-connector-svg {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  top: 0;
+  left: 0;
   pointer-events: none;
   z-index: 2;
   overflow: visible;
@@ -311,6 +308,7 @@
   border-radius: var(--corner-2xl);
   box-shadow: var(--elevation-card-small);
   overflow: visible;
+  contain: layout style;
 }
 
 .script-page-img {
@@ -395,8 +393,7 @@
   opacity: 0;
   visibility: hidden;
   transform: translate3d(0, 2px, 0);
-  will-change: opacity, transform;
-  transition: opacity 150ms var(--easing-apple-fluid), transform 150ms var(--easing-apple-fluid);
+  transition: opacity 140ms var(--easing-apple-fluid), transform 140ms var(--easing-apple-fluid);
 }
 .q-region-overlay:hover .q-region-tag,
 .q-region-overlay.is-focused .q-region-tag {
@@ -409,14 +406,11 @@
 .credit-box-overlay {
   position: absolute;
   background: color-mix(in srgb, var(--system-blue) calc(var(--credit-fill-alpha, 0.13) * 100%), transparent);
-  mix-blend-mode: multiply;
   border-bottom: 1.6px solid color-mix(in srgb, var(--apple-blue) 76%, transparent);
   border-radius: 2px 2px 0 0;
   pointer-events: auto;
   cursor: pointer;
   z-index: 7;
-  transform-origin: left bottom;
-  animation: gfCreditReveal 180ms var(--easing-apple-fluid) both;
   transition: background-color 0.14s ease, box-shadow 0.14s ease;
 }
 .credit-box-overlay.is-partial {
@@ -454,8 +448,7 @@
   pointer-events: none;
   opacity: 0;
   visibility: hidden;
-  will-change: opacity, transform;
-  transition: opacity 150ms var(--easing-apple-fluid), transform 150ms var(--easing-apple-fluid);
+  transition: opacity 140ms var(--easing-apple-fluid), transform 140ms var(--easing-apple-fluid);
 }
 .credit-box-overlay:hover .credit-stamp,
 .credit-box-overlay.pulse-spot .credit-stamp {
@@ -511,9 +504,8 @@
   border-radius: var(--corner-2xl);
   box-shadow: var(--elevation-card-small);
   overflow: hidden;
+  contain: layout style;
   transform: translate3d(0, 0, 0);
-  will-change: transform;
-  animation: gfCardOpacityIn 180ms var(--easing-apple-fluid) both;
   transition: transform var(--duration-nav) var(--easing-apple-fluid), border-color var(--duration-hover) var(--easing-standard), box-shadow var(--duration-hover) var(--easing-standard);
 }
 
@@ -636,26 +628,18 @@
 }
 
 .card-drawer-body {
-  display: grid;
-  grid-template-rows: 0fr;
-  opacity: 0;
-  transition: grid-template-rows 240ms var(--easing-apple-fluid, cubic-bezier(0.32, 0.72, 0, 1)),
-              opacity 180ms var(--easing-standard, cubic-bezier(0.04, 0.04, 0.12, 0.96));
-}
-.card-drawer-inner {
-  overflow: hidden;
-  min-height: 0;
-  display: grid;
-  gap: 10px;
-  padding: 0 14px;
-  transition: padding 240ms var(--easing-apple-fluid, cubic-bezier(0.32, 0.72, 0, 1));
+  display: none;
 }
 .scheme-anchor-card.is-expanded .card-drawer-body {
-  grid-template-rows: 1fr;
-  opacity: 1;
+  display: block;
+}
+.card-drawer-inner {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px 14px;
 }
 .scheme-anchor-card.is-expanded .card-drawer-inner {
-  padding: 12px 14px 14px;
+  animation: gfDrawerOpen 160ms var(--easing-apple-fluid) both;
 }
 .spatial-schemes-col.is-relayouting .scheme-anchor-card {
   transition: border-color var(--duration-hover) var(--easing-standard), box-shadow var(--duration-hover) var(--easing-standard);
@@ -668,7 +652,10 @@
 }
 
 .spatial-conn-path {
-  transition: stroke 0.16s ease, stroke-width 0.16s ease, opacity 0.16s ease;
+  transition: stroke 0.14s ease, stroke-width 0.14s ease, opacity 0.14s ease;
+}
+.spatial-conn-dot {
+  transition: fill 0.14s ease;
 }
 .spatial-conn-path.is-entering {
   stroke-dasharray: 100;
@@ -864,6 +851,10 @@ input.override-input {
 .qa-explain-table tr:last-child td {
   border-bottom: 0;
 }
+.qa-explain-table tbody tr {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 180px;
+}
 
 .scanned-ans-pre {
   margin: 6px 0 0;
@@ -942,7 +933,7 @@ mark.ev-hit {
 }
 [data-theme="dark"] .spatial-workbench.is-dark-scan-reversed .script-page-card.is-scanned-page .script-page-img {
   filter: brightness(1.03) contrast(1.05) invert(0.915) hue-rotate(180deg) saturate(0.82);
-  transition: filter 180ms var(--easing-apple-fluid);
+  transform: translateZ(0);
 }
 [data-theme="dark"] .spatial-workbench.is-dark-scan-reversed .script-page-card.is-scanned-page .script-page-badge {
   background: rgb(44 44 48 / 0.84);

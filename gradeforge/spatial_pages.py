@@ -1,6 +1,6 @@
 # GradeForge - AI paper marking workbench.
 # Copyright (C) 2026 Kairui Su (苏恺瑞)
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 from __future__ import annotations
 
@@ -569,6 +569,8 @@ def _enrich_raw_page_with_layered_ocr(item: dict[str, Any]) -> None:
     cutoff_y = float(item.get("topPrintedCutoffY") or 0.0)
 
     slash_zones: list[tuple[float, float, float, float]] = []
+    maskable_slash_zones: list[tuple[float, float, float, float]] = []
+    kept_checkmark_zones: list[tuple[float, float, float, float]] = []
     compound_rois: list[dict[str, float]] = []
     vec_auth_page = bool(item.get("vectorInkAuthoritative"))
     vec_ink_boxes = item.get("freehandInkBoxes") or []
@@ -580,7 +582,16 @@ def _enrich_raw_page_with_layered_ocr(item: dict[str, Any]) -> None:
         and (not vec_auth_page or len(vec_ink_boxes) >= 3)
     ):
         scan_canvas = item.get("inkOnlyRgbImage") if (vec_auth_page and item.get("inkOnlyRgbImage") is not None) else rgb
-        slash_zones = detect_strikethrough_slash_zones(scan_canvas)
+        sz_meta = detect_strikethrough_slash_zones(scan_canvas, top_printed_cutoff_y=cutoff_y, return_metadata=True)
+        if isinstance(sz_meta, dict):
+            slash_zones = list(sz_meta.get("crossouts") or [])
+            maskable_slash_zones = list(sz_meta.get("maskableCrossouts") or [])
+            kept_checkmark_zones = list(sz_meta.get("keptCheckmarksOrDiagrams") or [])
+        else:
+            slash_zones = list(sz_meta or [])
+            maskable_slash_zones = list(slash_zones)
+        if kept_checkmark_zones:
+            item["teacherCheckmarkBoxes"] = kept_checkmark_zones
         compound_rois = detect_2d_compound_fraction_rois(scan_canvas)
         if compound_rois:
             item["compoundFractionRois"] = compound_rois
@@ -698,8 +709,15 @@ def _enrich_raw_page_with_layered_ocr(item: dict[str, Any]) -> None:
     if crossed_boxes_xywh:
         dedup_cboxes = list(dict.fromkeys(crossed_boxes_xywh))
         item["crossedOutBoxes"] = dedup_cboxes
-        if item.get("pngBytes"):
-            item["vlmMaskedPngBytes"] = mask_crossed_out_boxes_for_vlm_png(item["pngBytes"], dedup_cboxes)
+        # CheckmarkNet-v2 safety rule: only veil high-confidence/dense multi-stroke student cross-outs on the VLM copy
+        # (never paint grey-red X masks over single diagonal strokes or sweeping teacher checkmarks!).
+        safe_mask_xywh = [
+            (round(sx0, 5), round(sy0, 5), round(max(0.005, sx1 - sx0), 5), round(max(0.008, sy1 - sy0), 5))
+            for sx0, sy0, sx1, sy1 in maskable_slash_zones
+            if sy0 >= max(0.05, cutoff_y - 0.004)
+        ]
+        if safe_mask_xywh and item.get("pngBytes"):
+            item["vlmMaskedPngBytes"] = mask_crossed_out_boxes_for_vlm_png(item["pngBytes"], safe_mask_xywh)
 
     # 2D Two-Column Reading Order: when an active right-column sub-question anchor (e.g. 'b)' at x >= 0.44)
     # coexists alongside left-column active lines ('a)' at x < 0.44), sort student lines left-column first

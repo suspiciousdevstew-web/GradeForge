@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- GradeForge v6.0.0 | v4.0 Local-First Hybrid Engine | Always-On Local Hybrid Vision Layer -->
+<!-- GradeForge v6.0.1 | v4.0 Local-First Hybrid Engine | Always-On Local Hybrid Vision Layer -->
 <html lang="en" data-theme="light" data-platform="macos">
 <head>
   <meta charset="utf-8">
@@ -64,7 +64,7 @@
       if (red) { curP = 1; renderAt(1); }
       window.__gfFinishBootSplash = function (doneCb) { var el = Math.max(120, Date.now() - t0); try { if (!hm) localStorage.setItem("gfBootEstMs", String(Math.min(6500, Math.max(2400, el)))); } catch (_e) {} if (red || curP >= 0.999) { requestAnimationFrame(function () { if (doneCb) doneCb(); }); return; } var remP = Math.max(0.02, 1 - curP), vAvg = Math.max(curP / el, 0.00018), vInst = Math.max(0.00008, (0.88 - curP) / TAU), vFinish = Math.max(0.00028, (0.7 * vAvg + 0.3 * vInst) * 1.45), dur = Math.max(380, Math.min(1650, Math.round(remP / vFinish))); fast = { t: Date.now(), p0: curP, rem: remP, dur: dur, m0: Math.min(0.95, Math.max(0.45, (vInst * dur) / remP)), m1: 0.55, cb: doneCb }; };
       function tick() {
-        if (sp.classList.contains("is-ready")) return;
+        if (!sp.isConnected || sp.hidden || sp.classList.contains("is-ready")) return;
         var now = Date.now();
         if (!fast) { curP = Math.max(curP, 0.88 * (1 - Math.exp(-Math.max(0, now - t0) / TAU))); renderAt(curP); }
         else { var s = Math.min(1, (now - fast.t) / fast.dur), h = (fast.m0 + fast.m1 - 2) * s * s * s + (3 - 2 * fast.m0 - fast.m1) * s * s + fast.m0 * s; curP = fast.p0 + fast.rem * h; renderAt(curP); if (s >= 1) { if (!holdAt) holdAt = now + 110; if (now >= holdAt) { var cb = fast.cb; fast.cb = null; if (cb) cb(); return; } } }

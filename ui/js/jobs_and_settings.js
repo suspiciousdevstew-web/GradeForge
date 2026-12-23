@@ -1,4 +1,4 @@
-// GradeForge v6.0.0 — Classic Jobs, Polling, API Settings, Batch, Rules & Native Export
+// GradeForge v6.0.1 — Classic Jobs, Polling, API Settings, Batch, Rules & Native Export
 
     function collectPrecisionOptions({ forBatch = false } = {}) {
       const activeFmt = (forBatch && $("#batchWorkFormatSelect") && $("#batchWorkFormatSelect").value)
@@ -171,13 +171,13 @@
       }
     }
 
-    async function refreshApiConfig() {
+    async function refreshApiConfig({ skipModels = false } = {}) {
       const cfg = await api("/api/api-config");
       state.apiConfig = cfg;
       renderApiConfigForm(cfg);
       renderApiModeHint();
       renderStatus();
-      refreshModels().catch(() => {});
+      if (!skipModels) refreshModels().catch(() => {});
     }
 
     async function refreshHistory() {
@@ -241,6 +241,10 @@
           return;
         }
         el.textContent = await response.text();
+        if (typeof ScrollDockController !== "undefined") {
+          ScrollDockController.invalidate();
+          ScrollDockController.syncListeners();
+        }
       } catch (error) {
         el.textContent = String(error.message || error);
       }
@@ -507,6 +511,10 @@
           renderResult(state.result);
         });
       });
+      if (typeof ScrollDockController !== "undefined") {
+        ScrollDockController.invalidate();
+        ScrollDockController.syncListeners();
+      }
     }
 
     function renderBatchInsights(summary) {
@@ -695,12 +703,16 @@
       const diag = $("#diagnosticsGrid");
       if (diag) {
         const counts = status.counts || {};
-        diag.innerHTML = `
-          <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagVersion"))}</div><div class="kpi-val">${escapeHtml(status.version || "6.0.0")}</div></div>
-          <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagActiveEngine"))}</div><div class="strong" style="margin-top:4px;">${escapeHtml(`${cfg.provider || "deepseek"}:${cfg.model || "deepseek-flash"}`)}</div></div>
-          <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagSavedHistory"))}</div><div class="kpi-val">${Number(counts.history || 0)}</div></div>
-          <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagStoredRules"))}</div><div class="kpi-val">${Number(counts.heuristics || 0)}</div></div>
-        `;
+        const diagSig = `${state.language}|${status.version || "6.0.1"}|${cfg.provider || "deepseek"}:${cfg.model || "deepseek-flash"}|${Number(counts.history || 0)}|${Number(counts.heuristics || 0)}`;
+        if (state._lastDiagSig !== diagSig || diag.childElementCount === 0) {
+          state._lastDiagSig = diagSig;
+          diag.innerHTML = `
+            <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagVersion"))}</div><div class="kpi-val">${escapeHtml(status.version || "6.0.1")}</div></div>
+            <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagActiveEngine"))}</div><div class="strong" style="margin-top:4px;">${escapeHtml(`${cfg.provider || "deepseek"}:${cfg.model || "deepseek-flash"}`)}</div></div>
+            <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagSavedHistory"))}</div><div class="kpi-val">${Number(counts.history || 0)}</div></div>
+            <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagStoredRules"))}</div><div class="kpi-val">${Number(counts.heuristics || 0)}</div></div>
+          `;
+        }
       }
     }
 
@@ -1291,7 +1303,19 @@
         const pctInt = Math.max(0, Math.min(100, Math.round(js.displayPct || 0)));
         const scaleVal = Math.max(0.02, pctInt / 100).toFixed(3);
         const titleLbl = js.title || "Current Marking Session";
+        const barKey = `${state.language}|${titleLbl}|${js.modelBadge || ""}`;
         setSmoothBannerVisible(bar, true);
+        if (bar.dataset.barMode === "job" && bar.dataset.barKey === barKey) {
+          const barStageEl = $("#persistentJobStage");
+          const barPctEl = $("#persistentJobPct");
+          const barFillEl = $("#persistentJobFill");
+          if (barStageEl) barStageEl.textContent = cleanStageMessage(js.stage);
+          if (barPctEl) barPctEl.textContent = `${pctInt}%`;
+          if (barFillEl) barFillEl.style.setProperty("--prog", scaleVal);
+          return;
+        }
+        bar.dataset.barMode = "job";
+        bar.dataset.barKey = barKey;
         bar.innerHTML = `
           <div class="persistent-session-left">
             <span class="live-pulse-dot" aria-hidden="true"></span>
@@ -1333,7 +1357,13 @@
         const maxM = Math.max(0.5, Number(r.maxMarks || 100));
         const pct = Math.round((Number(r.totalAwarded || 0) / maxM) * 100);
         const stCol = computeStatusColor(r.totalAwarded, r.maxMarks);
+        const barKey = `${state.language}|${cs.historyId || ""}|${cs.studentName || ""}|${cs.paperTitle || ""}|${r.totalAwarded}/${r.maxMarks}`;
         setSmoothBannerVisible(bar, true);
+        if (bar.dataset.barMode === "session" && bar.dataset.barKey === barKey) {
+          return;
+        }
+        bar.dataset.barMode = "session";
+        bar.dataset.barKey = barKey;
         bar.innerHTML = `
           <div class="persistent-session-left">
             <span class="dot ok" aria-hidden="true"></span>
@@ -1364,6 +1394,8 @@
         return;
       }
 
+      bar.dataset.barMode = "";
+      bar.dataset.barKey = "";
       setSmoothBannerVisible(bar, false);
       if (bar.hidden) bar.innerHTML = "";
     }
