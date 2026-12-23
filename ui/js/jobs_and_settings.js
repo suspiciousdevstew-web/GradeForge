@@ -1,4 +1,4 @@
-// GradeForge v6.2.0 — Classic Jobs, Polling, API Settings, Batch, Rules & Native Export
+// GradeForge v6.2.1 — Classic Jobs, Polling, API Settings, Batch, Rules & Native Export
 
     function collectPrecisionOptions({ forBatch = false } = {}) {
       const activeFmt = (forBatch && $("#batchWorkFormatSelect") && $("#batchWorkFormatSelect").value)
@@ -675,6 +675,9 @@
 
     async function clearHistory() {
       await api("/api/history", { method: "DELETE" });
+      if (state.historyCache) state.historyCache.clear();
+      state.activeHistoryId = null;
+      state._lastHistoryDomSig = "";
       state._lastReviewsDomSig = "";
       await Promise.all([refreshHistory(), refreshReviews(), refreshStatus()]);
     }
@@ -701,6 +704,9 @@
 
     async function deleteHistoryItem(id) {
       await api(`/api/history/${encodeURIComponent(id)}`, { method: "DELETE" });
+      if (state.historyCache) state.historyCache.delete(id);
+      if (state.activeHistoryId === id) state.activeHistoryId = null;
+      state._lastHistoryDomSig = "";
       state._lastReviewsDomSig = "";
       await Promise.all([refreshHistory(), refreshReviews(), refreshStatus()]);
     }
@@ -775,11 +781,11 @@
       const diag = $("#diagnosticsGrid");
       if (diag) {
         const counts = status.counts || {};
-        const diagSig = `${state.language}|${status.version || "6.2.0"}|${cfg.provider || "deepseek"}:${cfg.model || "deepseek-flash"}|${Number(counts.history || 0)}|${Number(counts.heuristics || 0)}`;
+        const diagSig = `${state.language}|${status.version || "6.2.1"}|${cfg.provider || "deepseek"}:${cfg.model || "deepseek-flash"}|${Number(counts.history || 0)}|${Number(counts.heuristics || 0)}`;
         if (state._lastDiagSig !== diagSig || diag.childElementCount === 0) {
           state._lastDiagSig = diagSig;
           diag.innerHTML = `
-            <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagVersion"))}</div><div class="kpi-val">${escapeHtml(status.version || "6.2.0")}</div></div>
+            <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagVersion"))}</div><div class="kpi-val">${escapeHtml(status.version || "6.2.1")}</div></div>
             <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagActiveEngine"))}</div><div class="strong" style="margin-top:4px;">${escapeHtml(`${cfg.provider || "deepseek"}:${cfg.model || "deepseek-flash"}`)}</div></div>
             <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagSavedHistory"))}</div><div class="kpi-val">${Number(counts.history || 0)}</div></div>
             <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagStoredRules"))}</div><div class="kpi-val">${Number(counts.heuristics || 0)}</div></div>

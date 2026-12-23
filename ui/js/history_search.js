@@ -1,4 +1,4 @@
-// GradeForge v6.2.0 — Client-Side Algorithmic History Search Engine (BM25F + Fuzzy + Synonyms)
+// GradeForge v6.2.1 — Client-Side Algorithmic History Search Engine (BM25F + Fuzzy + Synonyms)
 
 const GF_HISTORY_FIELD_WEIGHTS = {
   paperCode: 4.2,
@@ -522,6 +522,14 @@ function bindHistoryFilterControls() {
     sortSel.dataset.gfBound = "1";
     sortSel.addEventListener("change", (e) => {
       if (typeof state !== "undefined") state.historySort = e.target.value || "relevance";
+      if (typeof renderHistory === "function") renderHistory();
+    });
+  }
+  const searchInp = document.getElementById("historySearchInput");
+  if (searchInp && searchInp.dataset.gfSearchBound !== "1") {
+    searchInp.dataset.gfSearchBound = "1";
+    searchInp.addEventListener("search", (e) => {
+      if (typeof state !== "undefined") state.historyQuery = e.target.value || "";
       if (typeof renderHistory === "function") renderHistory();
     });
   }

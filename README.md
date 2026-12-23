@@ -1,7 +1,7 @@
 # GradeForge — AI Paper Marking Workbench
 
 [![CI](https://github.com/suspiciousdevstew-web/GradeForge/actions/workflows/ci.yml/badge.svg)](https://github.com/suspiciousdevstew-web/GradeForge/actions/workflows/ci.yml)
-[![Release v6.2.0](https://img.shields.io/badge/release-v6.2.0-007AFF.svg)](https://github.com/suspiciousdevstew-web/GradeForge/releases/tag/v6.2.0)
+[![Release v6.2.1](https://img.shields.io/badge/release-v6.2.1-007AFF.svg)](https://github.com/suspiciousdevstew-web/GradeForge/releases/tag/v6.2.1)
 [![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/License-PolyForm_Noncommercial_1.0.0-blue.svg)](./LICENSE)
 
 **Mark scanned or typed exam papers in minutes — with official exam-board precision, smart history search, and publication-grade PDF reports.**
@@ -10,14 +10,14 @@ GradeForge is a macOS desktop workbench built for teachers, tutors, and educator
 
 ## Download for macOS
 
-- **Direct installer (`.dmg`, Apple Silicon / arm64)**: [`GradeForge-6.2.0.dmg`](https://github.com/suspiciousdevstew-web/GradeForge/releases/download/v6.2.0/GradeForge-6.2.0.dmg) *(see the release page for the verified SHA-256 checksum)*
+- **Direct installer (`.dmg`, Apple Silicon / arm64)**: [`GradeForge-6.2.1.dmg`](https://github.com/suspiciousdevstew-web/GradeForge/releases/download/v6.2.1/GradeForge-6.2.1.dmg) *(see the release page for the verified SHA-256 checksum)*
 - **All Releases**: [github.com/suspiciousdevstew-web/GradeForge/releases](https://github.com/suspiciousdevstew-web/GradeForge/releases)
-- **Download & Release Notes Issues**: [Release Issues (`v3.2.0` → `v6.2.0`)](https://github.com/suspiciousdevstew-web/GradeForge/issues?q=label%3Arelease)
+- **Download & Release Notes Issues**: [Release Issues (`v3.2.0` → `v6.2.1`)](https://github.com/suspiciousdevstew-web/GradeForge/issues?q=label%3Arelease)
 - **Compatibility**: Apple Silicon Macs (`arm64`, built and smoke-tested on macOS 27.0). Intel Macs are not supported by this DMG. Because this build is ad-hoc signed and not notarized, macOS may show a first-launch confirmation — right-click `GradeForge.app` → **Open** (or allow it in **System Settings → Privacy & Security**).
 
 ## Quick Start (3 Steps)
 
-1. **Install & Open**: Drag `GradeForge.app` from `GradeForge-6.2.0.dmg` into **Applications** and open it.
+1. **Install & Open**: Drag `GradeForge.app` from `GradeForge-6.2.1.dmg` into **Applications** and open it.
 2. **Connect Your AI Engine**: On first launch, the built-in 3-step setup guide helps you choose a provider (DeepSeek, Google Gemini, Moonshot Kimi, OpenAI, Anthropic Claude, ChatGPT via CC Switch, or **Offline Apple Silicon VLM**). Your API keys stay strictly inside your local macOS Keychain.
 3. **Mark, Review & Export**: Upload a Student Paper and an optional Mark Scheme, Blank Question Paper, or Marker Guidelines PDF, click **Start Marking**, inspect highlighted feedback side-by-side, bookmark questions for review, and export an **Annotated PDF**, **Official Transcript PDF**, **DOCX**, or **HTML** report.
 
@@ -43,15 +43,16 @@ GradeForge is a macOS desktop workbench built for teachers, tutors, and educator
 - **Zero Bundled Secrets**: Shareable DMG builds strip all developer configs and `.env*` files. API credentials are stored solely in your local macOS Keychain (`app.gradeforge.workbench.secrets`) and are never logged or committed.
 - **Sealed Desktop Bundle**: Official macOS builds compile first-party code and UI assets into an encrypted native extension (`_gf_vault.so`) with WebKit Inspector and OpenAPI docs disabled.
 
-## What's New in `v6.2.0`
+## What's New in `v6.2.1`
 
-- **Smart Metadata Extraction (`paper_metadata.py`)**: Reads scanned Page 1 cover sheets (before cover-page stripping) plus student, mark-scheme, and question-paper filenames to auto-populate `paperCode`, `studentName`, `subject`, `examBoard`, `examSession`, `paperTitle`, and `uploadedAt`, with optional live AI refinement when fields remain unresolved.
-- **Smart Algorithmic History Search (`history_search.py` & `ui/js/history_search.js`)**: Weighted BM25F scoring across 9 metadata/feedback fields, Damerau-Levenshtein typo tolerance, trigram/subsequence matching, bilingual exam-board/unit synonyms, structured filter chips, dynamic Board & Sort selectors, and highlighted match terms — paired with automatic `summarySchemaVersion: 2` SQLite metadata backfill for existing history entries.
-- **Official PDF & Transcript Formats (`reports_pdf.py`, `reports_html.py`, `reports_common.py`)**: Institutional masthead, Page 1 official examination dossier, crisp vector table progress bars (zero Unicode tofu), color-blind-safe status labels, `Page X of Y` running footers with verification Ref IDs, embedded PDF metadata properties, and a new **Transcript PDF** Portrait A4 Statement of Marks export.
-- **User-First Documentation**: Reorganized `README.md` with end-user guides and open-source model/library attributions upfront, and developer documentation moved below.
+- **Saved Reviews Clear / Delete Fixes**: Added `DELETE /api/reviews` (supports full clear or `?status=open|reviewed|dismissed|closed`), per-item **`×`** delete and **`Clear All`** / **`清空全部`** buttons in the Saved Review queue, immediate removal of dismissed items (no longer resurrecting the last closed entry), and automatic cascade cleanup when deleting or clearing linked History records.
+- **History Cache, Filter & Search Polish**: Cleared stale `historyCache` entries on delete/clear, added direct `/api/history/{id}` fallback when opening saved reviews before History loads, dynamically populated unseen subject options in `#historySubjectFilter`, converted the History list to delegated click handling, and wired WebKit's native search-clear `×` (`search` event) to reset filters immediately.
+- **Clean Export Filenames**: Collapsed repeated underscores in `safe_export_filename()` for titles containing separators like `/` or ` · `.
 
 <details>
-<summary><strong>Previous Release Highlights (<code>v6.0.0</code> → <code>v6.1.1</code>)</strong></summary>
+<summary><strong>Previous Release Highlights (<code>v6.0.0</code> → <code>v6.2.0</code>)</strong></summary>
+
+- **`v6.2.0`**: Smart paper metadata extraction (`paper_metadata.py`), weighted BM25F/fuzzy/synonym algorithmic History search (`history_search.py` & `ui/js/history_search.js`), official Landscape A4 dossier + Portrait A4 **Transcript PDF** reports with `Page X of Y` footers and verification Ref IDs, and user-first `README.md` with open-source attributions.
 
 - **`v6.1.1`**: Heterogeneous multi-paper autonomous batch marking (per-cluster rubric synthesis + `Total Marks` / `Blank Question Paper` inputs + Close/New Batch UI + `← Batch Results`), restored question & point-level **Save for Review** bookmark toggles, and floating bottom-right Review scroll controls.
 - **`v6.1.0`**: Verified **94.64%** paper-level accuracy across all **43 / 43 real scanned scripts** (`3,861` marks, `0` errors, `0` fallbacks, `Official 22: 95.36%`, `Custom HW 21: 94.17%`), `CheckmarkNet-v2` stroke classifier (`LOSO ROC-AUC = 0.8125`), `AuditRouterNet` escalation router (`LOSO ROC-AUC = 0.9220`), and `PolyForm-Noncommercial-1.0.0` license alignment.

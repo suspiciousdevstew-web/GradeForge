@@ -1,4 +1,4 @@
-/* GradeForge v6.2.0 — Apple HIG Spatial Paper & Markings Workbench, Confidence Canton & 2-Column Table */
+/* GradeForge v6.2.1 — Apple HIG Spatial Paper & Markings Workbench, Confidence Canton & 2-Column Table */
 
 :root {
   --ov-fill-alpha: 0.06;
@@ -1085,7 +1085,7 @@ html[data-highlight-intensity="vivid"] .q-pill-dot { opacity: 0.96; }
   }
 }
 
-/* v6.2.0 — Teacher Save-for-Review Bookmarks, Batch Rows & Floating Review Scroll FAB */
+/* v6.2.1 — Teacher Save-for-Review Bookmarks, Batch Rows & Floating Review Scroll FAB */
 .review-save-btn {
   display: inline-flex;
   align-items: center;
@@ -1197,7 +1197,7 @@ html[data-highlight-intensity="vivid"] .q-pill-dot { opacity: 0.96; }
   }
 }
 
-/* v6.2.0 — Smart History Search Toolbar, Filter Chips & Official Metadata Pills */
+/* v6.2.1 — Smart History Search Toolbar, Filter Chips & Official Metadata Pills */
 .history-toolbar-actions {
   flex-wrap: wrap;
   justify-content: flex-end;

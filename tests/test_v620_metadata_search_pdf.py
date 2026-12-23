@@ -50,7 +50,7 @@ def _make_cover_png(label: str) -> bytes:
 
 class TestV620MetadataSearchAndOfficialPdf(unittest.TestCase):
     def test_version_and_user_first_readme_attributions(self) -> None:
-        self.assertEqual(gradeforge.__version__, "6.2.0")
+        self.assertEqual(gradeforge.__version__, "6.2.1")
         readme = (ROOT_DIR / "README.md").read_text(encoding="utf-8")
         idx_dl = readme.find("## Download for macOS")
         idx_qs = readme.find("## Quick Start")
@@ -479,6 +479,25 @@ class TestV620MetadataSearchAndOfficialPdf(unittest.TestCase):
             self.assertIn("Transcript", resp.headers.get("Content-Disposition", ""))
         finally:
             shutil.rmtree(session_dir, ignore_errors=True)
+
+    def test_v621_minor_fixes_export_filename_delegation_and_cache(self) -> None:
+        from gradeforge.reports_common import safe_export_filename
+
+        fname = safe_export_filename("Jordan Lee", "WMA13/01 · Pure Maths", "pdf")
+        self.assertEqual(fname, "GradeForge_Jordan_Lee_WMA13_01_Pure_Maths.pdf")
+        self.assertNotIn("__", fname)
+
+        hist_js = (ROOT_DIR / "ui" / "js" / "history_metrics_auth.js").read_text(encoding="utf-8")
+        self.assertIn("function ensureHistoryListDelegation(", hist_js)
+        self.assertIn("state.historyCache.get(wantedId)", hist_js)
+        self.assertIn("await api(`/api/history/${encodeURIComponent(wantedId)}`)", hist_js)
+
+        jobs_js = (ROOT_DIR / "ui" / "js" / "jobs_and_settings.js").read_text(encoding="utf-8")
+        self.assertIn("state.historyCache.clear()", jobs_js)
+        self.assertIn("state.historyCache.delete(id)", jobs_js)
+
+        search_js = (ROOT_DIR / "ui" / "js" / "history_search.js").read_text(encoding="utf-8")
+        self.assertIn('addEventListener("search"', search_js)
 
 
 if __name__ == "__main__":

@@ -336,10 +336,10 @@ def safe_export_filename(student_name: str = "Student", paper_title: str = "Asse
     clean_ext = ext.lstrip(".").lower() or "pdf"
     parts = []
     for raw in (student_name, paper_title):
-        token = SAFE_FILENAME_RE.sub("_", str(raw or "").strip()).strip("._-")
+        token = re.sub(r"_+", "_", SAFE_FILENAME_RE.sub("_", str(raw or "").strip())).strip("._-")
         if token:
-            parts.append(token[:36])
-    stem = "_".join(parts) if parts else "Report"
+            parts.append(token[:36].strip("._-"))
+    stem = re.sub(r"_+", "_", "_".join(parts)) if parts else "Report"
     return f"GradeForge_{stem}.{clean_ext}"
 
 

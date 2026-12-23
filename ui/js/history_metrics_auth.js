@@ -1,4 +1,4 @@
-// GradeForge v6.2.0 — Classic History, Rules, Feedback & Auth Recovery
+// GradeForge v6.2.1 — Classic History, Rules, Feedback & Auth Recovery
 
     function highlightEvidenceInText(rawText, terms) {
       const source = String(rawText || "");
@@ -108,8 +108,22 @@
 
     async function openHistoryEntry(idOrIndex) {
       let item = null;
-      if (typeof idOrIndex === "string" && idOrIndex.trim() && !/^\d+$/.test(idOrIndex.trim())) {
-        item = (state.history || []).find((r) => r.id === idOrIndex.trim()) || null;
+      const isStringId = typeof idOrIndex === "string" && idOrIndex.trim() && !/^\d+$/.test(idOrIndex.trim());
+      if (isStringId) {
+        const wantedId = idOrIndex.trim();
+        item = (state.history || []).find((r) => r.id === wantedId) || null;
+        if (!item) {
+          item = state.historyCache.get(wantedId) || null;
+        }
+        if (!item) {
+          try {
+            item = await api(`/api/history/${encodeURIComponent(wantedId)}`);
+            if (item && item.id) state.historyCache.set(item.id, item);
+          } catch (err) {
+            showToast((err && err.message) || String(err));
+            return;
+          }
+        }
       } else {
         item = (state.history || [])[Number(idOrIndex)] || null;
       }
@@ -232,6 +246,21 @@
           boardSel.dataset.optSig = optSig;
         }
         boardSel.value = facets.boards.includes(curBoard) ? curBoard : "ALL";
+      }
+      const subjSel = $("#historySubjectFilter");
+      if (subjSel && Array.isArray(facets.subjects) && facets.subjects.length) {
+        const curSubj = String(state.historySubject || "ALL");
+        const existingVals = new Set(Array.from(subjSel.options).map((o) => o.value));
+        facets.subjects.forEach((s) => {
+          if (s && !existingVals.has(s)) {
+            const opt = document.createElement("option");
+            opt.value = s;
+            opt.textContent = translateSubject(s);
+            subjSel.appendChild(opt);
+            existingVals.add(s);
+          }
+        });
+        subjSel.value = existingVals.has(curSubj) ? curSubj : "ALL";
       }
 
       if (statsGrid) {
@@ -365,25 +394,38 @@
         `;
       }).join("");
 
-      list.querySelectorAll("[data-delete-history]").forEach((button) => {
-        button.addEventListener("click", (event) => {
-          event.stopPropagation();
-          if (state.activeHistoryId === button.dataset.deleteHistory) {
-            state.activeHistoryId = null;
-          }
-          deleteHistoryItem(button.dataset.deleteHistory).catch((error) => showToast(error.message || String(error)));
-        });
-      });
-
-      list.querySelectorAll("[data-history-index]").forEach((rowEl) => {
-        rowEl.addEventListener("click", () => {
-          openHistoryEntry(rowEl.dataset.historyId || Number(rowEl.dataset.historyIndex));
-        });
-      });
+      ensureHistoryListDelegation(list);
       if (typeof ScrollDockController !== "undefined") {
         ScrollDockController.invalidate();
         ScrollDockController.syncListeners();
       }
+    }
+
+    function ensureHistoryListDelegation(list) {
+      if (!list || list.dataset.historyDelegated === "1") return;
+      list.dataset.historyDelegated = "1";
+      list.addEventListener("click", (event) => {
+        const target = event.target instanceof Element ? event.target : null;
+        if (!target) return;
+        const delBtn = target.closest("[data-delete-history]");
+        if (delBtn) {
+          event.stopPropagation();
+          const delId = delBtn.dataset.deleteHistory;
+          if (state.activeHistoryId === delId) state.activeHistoryId = null;
+          deleteHistoryItem(delId).catch((error) => showToast(error.message || String(error)));
+          return;
+        }
+        const openBtn = target.closest("[data-open-history]");
+        if (openBtn) {
+          event.stopPropagation();
+          openHistoryEntry(openBtn.dataset.openHistory);
+          return;
+        }
+        const rowEl = target.closest("[data-history-index]");
+        if (rowEl) {
+          openHistoryEntry(rowEl.dataset.historyId || Number(rowEl.dataset.historyIndex));
+        }
+      });
     }
 
     function renderHeuristics() {
