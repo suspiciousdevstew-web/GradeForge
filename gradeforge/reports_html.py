@@ -19,6 +19,7 @@ from .reports_common import (
     _compute_diagnostic_metrics,
     _effective_review_state,
     _ensure_student_summary,
+    _extract_official_report_meta,
     _filter_display_warnings,
     _float_val,
     _group_questions_by_script_page,
@@ -302,6 +303,109 @@ def _build_left_text_highlight_box_html(
     )
 
 
+def _vector_bar_table_html(ratio: float, color: str, width_pt: int = 58, height_pt: float = 4.5) -> str:
+    """Render a crisp horizontal attainment bar using nested table cells (zero Unicode tofu in PyMuPDF)."""
+    pct_fill = max(0, min(100, round(max(0.0, min(1.0, ratio)) * 100)))
+    pct_rem = 100 - pct_fill
+    if pct_fill <= 0:
+        cells = f"<td style='width:100%;height:{height_pt}pt;background-color:#E5E5EA;border:none;padding:0;'></td>"
+    elif pct_fill >= 100:
+        cells = f"<td style='width:100%;height:{height_pt}pt;background-color:{color};border:none;padding:0;'></td>"
+    else:
+        cells = (
+            f"<td style='width:{pct_fill}%;height:{height_pt}pt;background-color:{color};border:none;padding:0;'></td>"
+            f"<td style='width:{pct_rem}%;height:{height_pt}pt;background-color:#E5E5EA;border:none;padding:0;'></td>"
+        )
+    return (
+        f"<table style='width:{width_pt}pt;border-collapse:collapse;display:inline-table;"
+        f"vertical-align:middle;margin:0 4pt 0 0;'><tr>{cells}</tr></table>"
+    )
+
+
+def _build_cover_page_dossier_html(
+    result: dict[str, Any],
+    *,
+    meta: dict[str, str],
+    labels: dict[str, str],
+    language: str,
+) -> str:
+    """Render an official examination dossier card beside the scanned cover sheet on Page 1."""
+    breakdown = list(result.get("breakdown") or [])
+    total_f = _resolve_total_awarded(result, breakdown)
+    max_f = max(0.0, _float_val(result.get("maxMarks")))
+    pct = (total_f / max_f * 100.0) if max_f > 0 else 0.0
+    band = grade_band_for_percentage(pct)
+    conf_info = _resolve_confidence_canton(result, language=language)
+    conf_pct = round(float(conf_info["overallConfidence"]) * 100)
+    diag = _compute_diagnostic_metrics(breakdown, language=language)
+
+    def _kv_row(lbl: str, val: str, mono: bool = False) -> str:
+        if not val:
+            return ""
+        style_v = "font-family:monospace;font-size:8.0pt;color:#0055B3;font-weight:bold;" if mono else "font-size:8.2pt;color:#1D1D1F;font-weight:bold;"
+        return (
+            f"<tr>"
+            f"<td style='width:34%;border:0.45pt solid #E5E5EA;background-color:#F8F8FA;padding:3pt 5.5pt;font-size:7.6pt;color:#6E6E73;'>{escape(lbl)}</td>"
+            f"<td style='width:66%;border:0.45pt solid #E5E5EA;padding:3pt 5.5pt;{style_v}'>{escape(_clean_xml(val))}</td>"
+            f"</tr>"
+        )
+
+    bar_html = _vector_bar_table_html(total_f / max(0.5, max_f), "#0055B3", width_pt=120, height_pt=5.5)
+    mt_rows: list[str] = []
+    if diag["hasMarkCodes"]:
+        for m_lbl, m_earn, m_max, m_col in (
+            (labels["method_marks"], diag["mEarned"], diag["mMax"], "#007AFF"),
+            (labels["accuracy_marks"], diag["aEarned"], diag["aMax"], "#0055B3"),
+            (labels["independent_marks"], diag["bEarned"], diag["bMax"], "#5856D6"),
+        ):
+            if m_max > 0:
+                m_ratio = m_earn / m_max
+                mt_rows.append(
+                    f"<tr>"
+                    f"<td style='width:42%;border:none;border-bottom:0.4pt solid #EFEFF4;padding:2.5pt 0;font-size:7.6pt;color:#3A3A3C;'>{escape(m_lbl)}</td>"
+                    f"<td style='width:34%;border:none;border-bottom:0.4pt solid #EFEFF4;padding:2.5pt 0;'>{_vector_bar_table_html(m_ratio, m_col, width_pt=66, height_pt=4.5)}</td>"
+                    f"<td style='width:24%;border:none;border-bottom:0.4pt solid #EFEFF4;padding:2.5pt 0;text-align:right;font-family:monospace;font-size:7.6pt;color:#1D1D1F;font-weight:bold;'>{_num(m_earn)}/{_num(m_max)}</td>"
+                    f"</tr>"
+                )
+    mt_block = (
+        f"<div style='margin-top:7pt;font-size:7.4pt;font-weight:bold;color:#6E6E73;margin-bottom:2pt;'>{escape(labels['mark_type_breakdown'])}</div>"
+        f"<table style='width:100%;border-collapse:collapse;'>{''.join(mt_rows)}</table>"
+        if mt_rows
+        else ""
+    )
+
+    return f"""
+    <div style='padding:8pt 10pt;'>
+      <div style='font-size:7.0pt;font-weight:bold;color:#0055B3;letter-spacing:0.6pt;margin-bottom:2pt;'>{escape(labels['official_header_eyebrow'])}</div>
+      <div style='font-size:12.0pt;font-weight:bold;color:#1D1D1F;margin-bottom:6pt;'>{escape(_clean_xml(meta['paperTitle']))}</div>
+
+      <table style='width:100%;border-collapse:collapse;margin-bottom:8pt;'>
+        {_kv_row(labels['student'], meta['studentName'])}
+        {_kv_row(labels['paper_code'], meta['paperCode'], mono=True)}
+        {_kv_row(labels['exam_board'], meta['examBoard'])}
+        {_kv_row(labels['exam_session'], meta['examSession'])}
+        {_kv_row('Subject' if language != 'zh' else '学科', meta['subject'])}
+        {_kv_row(labels['uploaded_date'], meta['uploadedDate'], mono=True)}
+        {_kv_row(labels['assessed_date'], meta['assessedDate'], mono=True)}
+        {_kv_row(labels['ms_provenance'], meta['markSchemeProvenance'])}
+        {_kv_row(labels['document_ref'], meta['documentRef'], mono=True)}
+      </table>
+
+      <div style='background-color:#F4F8FF;border:0.6pt solid #C9DDF8;border-left:2.8pt solid #0055B3;padding:7pt 9pt;margin-bottom:7pt;'>
+        <div style='font-size:7.3pt;font-weight:bold;color:#0055B3;margin-bottom:2pt;'>{escape(labels['score'])} &amp; {escape(labels['grade_band'])}</div>
+        <div style='font-size:15pt;font-weight:bold;color:#1D1D1F;font-family:monospace;'>{_num(total_f)} / {_num(max_f)} &nbsp;<span style='font-size:10pt;color:#0055B3;'>({pct:.1f}% · {escape(band)})</span></div>
+        <div style='margin-top:4pt;'>{bar_html}<span style='font-size:7.4pt;color:#6E6E73;'>{escape(labels['confidence_short'])}: <b style='color:#1D1D1F;'>{conf_pct}%</b></span></div>
+      </div>
+
+      {mt_block}
+
+      <div style='margin-top:8pt;background-color:#F5F5F7;border-left:2pt solid #8E8E93;padding:4.5pt 6.5pt;font-size:7.4pt;color:#48484A;'>
+        <b>✓ {escape(labels['cover_excluded_note'])}</b>
+      </div>
+    </div>
+    """
+
+
 def _build_end_summary_blocks(
     result: dict[str, Any],
     *,
@@ -319,6 +423,7 @@ def _build_end_summary_blocks(
     pct = (total_f / max_f * 100.0) if max_f > 0 else 0.0
     band = grade_band_for_percentage(pct)
     subject_name = _clean_xml(str(result.get("subject") or (result.get("audit") or {}).get("subject") or "General"))
+    meta = _extract_official_report_meta(result, student_name=student_name, paper_title=paper_title, language=language)
     feedback = _clean_xml(result.get("overallFeedback") or "No feedback provided.")
     engine = _clean_xml(result.get("engine") or "GradeForge")
     display_warnings = _filter_display_warnings(result.get("warnings") or [])
@@ -346,20 +451,21 @@ def _build_end_summary_blocks(
 
     diag_cells_html: list[str] = []
     if diag["hasMarkCodes"]:
-        for lbl_key, earned_v, max_v in (
-            (labels["method_marks"], diag["mEarned"], diag["mMax"]),
-            (labels["accuracy_marks"], diag["aEarned"], diag["aMax"]),
-            (labels["independent_marks"], diag["bEarned"], diag["bMax"]),
+        for lbl_key, earned_v, max_v, b_col in (
+            (labels["method_marks"], diag["mEarned"], diag["mMax"], "#007AFF"),
+            (labels["accuracy_marks"], diag["aEarned"], diag["aMax"], "#0055B3"),
+            (labels["independent_marks"], diag["bEarned"], diag["bMax"], "#5856D6"),
         ):
             if max_v > 0:
                 p_v = round((earned_v / max_v) * 100)
-                diag_cells_html.append(f"<td><b>{escape(lbl_key)}:</b> {_num(earned_v)} / {_num(max_v)} ({p_v}%)</td>")
+                m_bar = _vector_bar_table_html(earned_v / max_v, b_col, width_pt=38, height_pt=4.0) if vector_bars else _html_bar(earned_v / max_v, b_col, width_px=42)
+                diag_cells_html.append(f"<td><b>{escape(lbl_key)}:</b><br/>{m_bar}<span style='font-family:monospace;'>{_num(earned_v)}/{_num(max_v)}</span> ({p_v}%)</td>")
     ecf_suffix = f" · {diag['ecfCount']} ECF" if diag["ecfCount"] else ""
     diag_cells_html.append(
-        f"<td><b>{escape(labels['outcomes_label'])}:</b> "
-        f"{diag['fullCount']} {escape(labels['full_short'])} · "
-        f"{diag['partialCount']} {escape(labels['partial_short'])} · "
-        f"{diag['zeroCount']} {escape(labels['zero_short'])}{ecf_suffix}</td>"
+        f"<td><b>{escape(labels['outcomes_label'])}:</b><br/>"
+        f"✓ {diag['fullCount']} {escape(labels['full_short'])} · "
+        f"◐ {diag['partialCount']} {escape(labels['partial_short'])} · "
+        f"× {diag['zeroCount']} {escape(labels['zero_short'])}{ecf_suffix}</td>"
     )
 
     topic_pills_html = ""
@@ -380,15 +486,26 @@ def _build_end_summary_blocks(
             f"<b style='font-size:8pt;color:#6E6E73;'>{topic_hdr}</b> &nbsp; {' &nbsp; '.join(pills)}</div>"
         )
 
+    code_disp = escape(_clean_xml(meta["paperCode"] or "—"))
+    board_disp = escape(_clean_xml(meta["examBoard"] or "—"))
+    session_disp = escape(_clean_xml(meta["examSession"] or "—"))
     blocks.append(
         f"""
+        <div style="font-size:6.9pt;font-weight:bold;color:#0055B3;letter-spacing:0.5pt;">{escape(labels['official_header_eyebrow'])} &nbsp;·&nbsp; {escape(labels['document_ref'])}: <span style="font-family:monospace;">{escape(meta['documentRef'])}</span></div>
         <h1>{escape(labels['final_review_heading'])} — {escape(_clean_xml(paper_title))}</h1>
         <table>
           <tr>
-            <td><b>{escape(labels['student'])}:</b> {escape(_clean_xml(student_name))}</td>
-            <td><b>{escape(labels['paper'])}:</b> {escape(_clean_xml(paper_title))} ({escape(subject_name)})</td>
-            <td><b>{escape(labels['score'])}:</b> {_num(total_f)} / {_num(max_f)} ({pct:.1f}%)</td>
-            <td><b>{escape(labels['grade_band'])}:</b> {escape(band)} &nbsp;·&nbsp; <b>{escape(labels['confidence_short'])}:</b> {conf_pct}%</td>
+            <td style="width:24%;"><b>{escape(labels['student'])}:</b> {escape(_clean_xml(student_name))}</td>
+            <td style="width:19%;"><b>{escape(labels['paper_code'])}:</b> <span style="font-family:monospace;color:#0055B3;font-weight:bold;">{code_disp}</span></td>
+            <td style="width:21%;"><b>{escape(labels['exam_board'])}:</b> {board_disp}</td>
+            <td style="width:18%;"><b>{escape(labels['exam_session'])}:</b> {session_disp}</td>
+            <td style="width:18%;"><b>{escape(labels['uploaded_date'])}:</b> <span style="font-family:monospace;">{escape(meta['uploadedDate'])}</span></td>
+          </tr>
+          <tr>
+            <td colspan="2"><b>{escape(labels['paper'])}:</b> {escape(_clean_xml(paper_title))} ({escape(subject_name)})</td>
+            <td><b>{escape(labels['score'])}:</b> <span style="font-family:monospace;font-weight:bold;">{_num(total_f)} / {_num(max_f)}</span> ({pct:.1f}%)</td>
+            <td><b>{escape(labels['grade_band'])}:</b> <b style="color:#0055B3;">{escape(band)}</b></td>
+            <td><b>{escape(labels['confidence_short'])}:</b> <span style="font-family:monospace;font-weight:bold;">{conf_pct}%</span></td>
           </tr>
         </table>
         <table><tr>{''.join(diag_cells_html)}</tr></table>
@@ -400,7 +517,7 @@ def _build_end_summary_blocks(
     mod_conf_q_count = 0
     flagged_q_count = 0
     bar_rows_html: list[str] = []
-    for row in breakdown:
+    for row_idx, row in enumerate(breakdown):
         q_num = escape(_clean_xml(str(row.get("questionNumber", ""))))
         m_val = _float_val(row.get("marks"))
         max_q = max(0.5, _float_val(row.get("maxQuestionMarks"), 1.0))
@@ -416,21 +533,23 @@ def _build_end_summary_blocks(
         pct_q = round(ratio * 100)
         st_col = _status_color_for_row(row)
         pal = _palette_for_status(st_col)
+        st_lbl = f"✓ {labels['status_full']}" if st_col == "green" else (f"◐ {labels['status_partial']}" if st_col == "yellow" else f"× {labels['status_unmet']}")
         s_comment_raw = _clean_xml(str(row.get("studentComment") or _row_student_comment(row, language)))
         s_comment = escape(s_comment_raw[:135] + ("…" if len(s_comment_raw) > 137 else ""))
         conf_cell_col = "#7A4F08" if is_flg else ("#0055B3" if q_conf_pct >= 85 else "#6E6E73")
         conf_badge = f"{'· ' if is_flg else ''}{q_conf_pct}%"
+        zebra_bg = "#FAFAFC" if (row_idx % 2 == 1) else "#FFFFFF"
         if vector_bars:
-            perf_cell = f"<span style='color:{pal['hex_text']};font-weight:bold;'>{pct_q}%</span>"
+            perf_cell = f"{_vector_bar_table_html(ratio, pal['hex_border'], width_pt=46, height_pt=4.2)}<b style='color:{pal['hex_text']};font-family:monospace;'>{pct_q}%</b> <span style='font-size:6.8pt;color:#6E6E73;'>{escape(st_lbl)}</span>"
         else:
-            perf_cell = f"{_html_bar(ratio, pal['hex_border'], width_px=64)}<b>{pct_q}%</b>"
+            perf_cell = f"{_html_bar(ratio, pal['hex_border'], width_px=54)}<b>{pct_q}%</b> <span style='font-size:7pt;color:#6E6E73;'>{escape(st_lbl)}</span>"
         bar_rows_html.append(
-            f"<tr>"
-            f"<td style='width:10%;font-weight:bold;color:#1D1D1F;'>Q{q_num}</td>"
-            f"<td style='width:13%;font-weight:bold;background-color:{pal['hex_bg']};color:{pal['hex_text']};'>{_num(m_val)} / {_num(max_q)}</td>"
-            f"<td style='width:22%;font-size:8.1pt;'>{perf_cell}</td>"
-            f"<td style='width:10%;font-size:8pt;font-weight:bold;color:{conf_cell_col};'>{conf_badge}</td>"
-            f"<td style='width:45%;font-size:8.1pt;color:#3A3A3C;'>{s_comment}</td>"
+            f"<tr style='background-color:{zebra_bg};'>"
+            f"<td style='width:9%;font-weight:bold;color:#1D1D1F;'>Q{q_num}</td>"
+            f"<td style='width:12%;font-weight:bold;font-family:monospace;background-color:{pal['hex_bg']};color:{pal['hex_text']};'>{_num(m_val)} / {_num(max_q)}</td>"
+            f"<td style='width:25%;font-size:7.9pt;'>{perf_cell}</td>"
+            f"<td style='width:9%;font-size:7.9pt;font-family:monospace;font-weight:bold;color:{conf_cell_col};'>{conf_badge}</td>"
+            f"<td style='width:45%;font-size:8.0pt;color:#3A3A3C;'>{s_comment}</td>"
             f"</tr>"
         )
 
@@ -609,9 +728,10 @@ def _build_end_summary_blocks(
     signoff_html = f"""
     <table>
       <tr>
-        <td style="background-color:#F8F8FA;width:36%;"><b>{escape(labels['signoff_reviewer'])}:</b> ______________________</td>
-        <td style="background-color:#F8F8FA;width:34%;"><b>{escape(labels['signoff_score'])}:</b> ______ / {_num(max_f)}</td>
-        <td style="background-color:#F8F8FA;width:30%;"><b>{escape(labels['signoff_date'])}:</b> ______________</td>
+        <td style="background-color:#F8F8FA;width:24%;"><b>{escape(labels['document_ref'])}:</b> <span style="font-family:monospace;">{escape(meta['documentRef'])}</span></td>
+        <td style="background-color:#F8F8FA;width:32%;"><b>{escape(labels['signoff_reviewer'])}:</b> ________________</td>
+        <td style="background-color:#F8F8FA;width:24%;"><b>{escape(labels['signoff_score'])}:</b> ____ / {_num(max_f)}</td>
+        <td style="background-color:#F8F8FA;width:20%;"><b>{escape(labels['signoff_date'])}:</b> __________</td>
       </tr>
     </table>
     """
@@ -644,6 +764,7 @@ def build_report_html(
     band = grade_band_for_percentage(pct)
     language = _report_language(result, report_language)
     labels = _labels(language)
+    meta = _extract_official_report_meta(result, student_name=student_name, paper_title=paper_title, language=language)
     conf_info = _resolve_confidence_canton(result, language=language)
     conf_pct = round(float(conf_info["overallConfidence"]) * 100)
 
@@ -755,7 +876,10 @@ def build_report_html(
 </head>
 <body>
   <div class="top-banner">
-    <div><b style="font-size:11pt;">{escape(labels['title'])}</b> &nbsp;·&nbsp; <span style="color:#6E6E73;">{escape(_clean_xml(paper_title))} ({escape(_clean_xml(student_name))})</span></div>
+    <div>
+      <div style="font-size:7pt;font-weight:700;color:#0055B3;letter-spacing:0.06em;">{escape(labels['official_header_eyebrow'])}{f" · {escape(_clean_xml(meta['examBoard']))}" if meta['examBoard'] else ""}{f" · {escape(_clean_xml(meta['paperCode']))}" if meta['paperCode'] else ""}{f" · {escape(_clean_xml(meta['examSession']))}" if meta['examSession'] else ""}</div>
+      <div style="margin-top:2px;"><b style="font-size:11.2pt;">{escape(labels['title'])}</b> &nbsp;·&nbsp; <span style="color:#6E6E73;">{escape(_clean_xml(paper_title))} ({escape(_clean_xml(student_name))})</span> &nbsp;·&nbsp; <span style="font-size:8pt;color:#8E8E93;">{escape(labels['uploaded_date'])}: {escape(meta['uploadedDate'])}</span></div>
+    </div>
     <div style="display:flex;align-items:center;gap:10px;"><span class="score-pill">{escape(labels['score'])}: {_num(total_f)} / {_num(max_f)} ({pct:.1f}% · {escape(band)})</span><span style="color:#6E6E73;font-size:8.8pt;">{escape(labels['confidence_short'])}: {conf_pct}%</span></div>
   </div>
 

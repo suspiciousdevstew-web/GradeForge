@@ -11,8 +11,11 @@ from typing import Any, Optional
 
 from PIL import Image
 
+from . import __version__
 from .reports_common import (
     _clean_xml,
+    _compute_diagnostic_metrics,
+    _extract_official_report_meta,
     _float_val,
     _group_questions_by_script_page,
     _labels,
@@ -24,13 +27,16 @@ from .reports_common import (
     _resolve_confidence_canton,
     _resolve_script_page_image,
     _resolve_total_awarded,
+    _row_student_comment,
     _status_color_for_row,
     _truncate_clean,
 )
 from .reports_html import (
+    _build_cover_page_dossier_html,
     _build_end_summary_blocks,
     _build_left_text_highlight_box_html,
     _build_right_explanation_card_html,
+    _vector_bar_table_html,
 )
 from .utils import grade_band_for_percentage, import_pymupdf
 
@@ -129,22 +135,356 @@ def _draw_connector_curve(
     shape.commit()
 
 
+def _stamp_official_footers(
+    doc: Any,
+    fitz_mod: Any,
+    *,
+    meta: dict[str, str],
+    labels: dict[str, str],
+    language: str,
+) -> None:
+    """Stamp crisp 3-column official running footers with `Page X of Y` onto every page."""
+    total_pages = len(doc)
+    if total_pages == 0:
+        return
+    footer_css = "body, div, span { font-family: sans-serif; font-size: 6.8pt; color: #6E6E73; line-height: 1.1; }"
+    left_bits = [labels["official_record_footer"]]
+    if meta.get("examBoard"):
+        left_bits.append(meta["examBoard"])
+    if meta.get("paperCode"):
+        left_bits.append(meta["paperCode"])
+    left_bits.append(f"{labels['document_ref']} {meta['documentRef']}")
+    left_txt = " · ".join(left_bits)
+    center_txt = (
+        f"{labels['uploaded_date']}: {meta['uploadedDate']} · "
+        f"{labels['assessed_date']}: {meta['assessedDate']}"
+    )
+    for idx, page in enumerate(doc):
+        pw = float(page.rect.width)
+        ph = float(page.rect.height)
+        margin_x = 22.0 if pw >= 700.0 else 28.0
+        line_y = ph - 20.5
+        sh = page.new_shape()
+        sh.draw_line(fitz_mod.Point(margin_x, line_y), fitz_mod.Point(pw - margin_x, line_y))
+        sh.finish(color=(0.824, 0.824, 0.843), width=0.45)
+        sh.commit()
+        page_lbl = f"第 {idx + 1} / {total_pages} 页" if language == "zh" else f"Page {idx + 1} of {total_pages}"
+        mid_w = max(140.0, pw - margin_x * 2)
+        left_end = margin_x + mid_w * 0.50
+        mid_end = margin_x + mid_w * 0.83
+        page.insert_htmlbox(
+            fitz_mod.Rect(margin_x, line_y + 2.5, left_end, ph - 4.0),
+            f"<div style='text-align:left;'>{escape(_clean_xml(left_txt))}</div>",
+            css=footer_css,
+            scale_low=0.65,
+        )
+        page.insert_htmlbox(
+            fitz_mod.Rect(left_end + 2.0, line_y + 2.5, mid_end, ph - 4.0),
+            f"<div style='text-align:center;'>{escape(_clean_xml(center_txt))}</div>",
+            css=footer_css,
+            scale_low=0.65,
+        )
+        page.insert_htmlbox(
+            fitz_mod.Rect(mid_end + 2.0, line_y + 2.5, pw - margin_x, ph - 4.0),
+            f"<div style='text-align:right;color:#1D1D1F;font-weight:bold;'>{escape(page_lbl)}</div>",
+            css=footer_css,
+            scale_low=0.70,
+        )
+
+
+def _apply_pdf_metadata(doc: Any, *, meta: dict[str, str], labels: dict[str, str], pdf_format: str) -> None:
+    """Embed official searchable PDF document metadata properties."""
+    kind = "Official Transcript" if pdf_format == "official_transcript" else labels["title"]
+    title_parts = [p for p in (meta.get("paperCode"), meta.get("paperTitle"), meta.get("studentName")) if p]
+    subj_parts = [p for p in (meta.get("examBoard"), meta.get("paperCode"), meta.get("subject"), meta.get("examSession")) if p]
+    keywords = ", ".join(
+        p for p in ("GradeForge", meta.get("examBoard"), meta.get("paperCode"), meta.get("subject"), meta.get("examSession"), meta.get("documentRef")) if p
+    )
+    try:
+        doc.set_metadata(
+            {
+                "title": f"{kind} — {' · '.join(title_parts)}",
+                "author": "GradeForge AI Paper Marking Workbench",
+                "subject": " · ".join(subj_parts) or meta.get("subject") or "Assessment",
+                "keywords": keywords,
+                "creator": f"GradeForge v{__version__}",
+                "producer": f"GradeForge PDF Engine v{__version__}",
+            }
+        )
+    except Exception:
+        pass
+
+
+def _build_official_transcript_pdf(
+    result: dict[str, Any],
+    *,
+    meta: dict[str, str],
+    labels: dict[str, str],
+    language: str,
+    fitz: Any,
+) -> bytes:
+    """Render an institutional Portrait A4 Statement of Marks & Official Examination Transcript."""
+    breakdown: list[dict[str, Any]] = list(result.get("breakdown") or [])
+    total_f = _resolve_total_awarded(result, breakdown)
+    max_f = max(0.0, _float_val(result.get("maxMarks")))
+    pct = (total_f / max_f * 100.0) if max_f > 0 else 0.0
+    band = grade_band_for_percentage(pct)
+    conf_info = _resolve_confidence_canton(result, language=language)
+    conf_pct = round(float(conf_info["overallConfidence"]) * 100)
+    diag = _compute_diagnostic_metrics(breakdown, language=language)
+
+    page_w, page_h = 595.0, 842.0  # Portrait A4
+    margin_x = 28.0
+    content_w = page_w - margin_x * 2
+    css = (
+        "body, div, td, th, span, p, li { font-family: sans-serif; font-size: 8.3pt; color: #1D1D1F; line-height: 1.32; } "
+        "h2 { font-size: 9.6pt; color: #1D1D1F; margin: 6pt 0 3.5pt 0; border-bottom: 0.7pt solid #D2D2D7; padding-bottom: 1.8pt; } "
+        "table { width: 100%; border-collapse: collapse; margin-bottom: 5pt; } "
+        "th, td { border: 0.45pt solid #E5E5EA; padding: 3pt 5pt; vertical-align: top; text-align: left; } "
+        "th { background-color: #F2F2F7; font-size: 7.4pt; color: #48484A; }"
+    )
+
+    doc = fitz.open()
+    measure_doc = fitz.open()
+    try:
+        def _measure(html_s: str, width: float) -> float:
+            mp = measure_doc.new_page(width=page_w, height=1800)
+            try:
+                sp, _ = mp.insert_htmlbox(fitz.Rect(0, 0, width, 1600), html_s, css=css, scale_low=0.85)
+                return max(20.0, (1600.0 - float(sp)) + 4.0) if sp >= 0 else 1200.0
+            except Exception:
+                return 80.0
+            finally:
+                try:
+                    measure_doc.delete_page(0)
+                except Exception:
+                    pass
+
+        def _draw_letterhead(p: Any, is_first: bool) -> float:
+            sh = p.new_shape()
+            sh.draw_rect(fitz.Rect(0, 0, page_w, page_h))
+            sh.finish(color=None, fill=(1.0, 1.0, 1.0), width=0.0)
+            hdr_h = 62.0 if is_first else 42.0
+            sh.draw_rect(fitz.Rect(0, 0, page_w, hdr_h))
+            sh.finish(color=None, fill=(0.973, 0.976, 0.984), width=0.0)
+            sh.draw_rect(fitz.Rect(0, 0, 4.2, hdr_h))
+            sh.finish(color=None, fill=(0.0, 0.333, 0.702), width=0.0)
+            sh.draw_line(fitz.Point(margin_x, hdr_h), fitz.Point(page_w - margin_x, hdr_h))
+            sh.finish(color=(0.0, 0.333, 0.702), width=0.9 if is_first else 0.55)
+            sh.commit()
+            if is_first:
+                eyebrow = labels["official_header_eyebrow"]
+                if meta["examBoard"]:
+                    eyebrow += f" · {meta['examBoard'].upper()}"
+                lh_html = (
+                    f"<div style='font-size:6.8pt;font-weight:bold;color:#0055B3;letter-spacing:0.6pt;'>{escape(_clean_xml(eyebrow))}</div>"
+                    f"<div style='font-size:12.8pt;font-weight:bold;color:#1D1D1F;margin-top:1.5pt;'>{escape(labels['transcript_title'])}</div>"
+                    f"<div style='font-size:7.6pt;color:#6E6E73;margin-top:1pt;'>{escape(_clean_xml(meta['paperTitle']))} &nbsp;·&nbsp; {escape(_clean_xml(meta['studentName']))}</div>"
+                )
+                ref_html = (
+                    f"<div style='text-align:right;font-size:7.1pt;color:#6E6E73;'>{escape(labels['document_ref'])}<br/>"
+                    f"<b style='font-family:monospace;font-size:8.6pt;color:#0055B3;'>{escape(meta['documentRef'])}</b></div>"
+                )
+                p.insert_htmlbox(fitz.Rect(margin_x, 10.0, page_w - 138.0, hdr_h - 4.0), lh_html, css=css, scale_low=0.72)
+                p.insert_htmlbox(fitz.Rect(page_w - 134.0, 16.0, page_w - margin_x, hdr_h - 6.0), ref_html, css=css, scale_low=0.75)
+            else:
+                cont_l = f"<b>{escape(labels['transcript_title'])}</b> &nbsp;·&nbsp; <span style='color:#6E6E73;'>{escape(_clean_xml(meta['paperCode'] or meta['paperTitle']))} — {escape(_clean_xml(meta['studentName']))}</span>"
+                cont_r = f"<b style='font-family:monospace;color:#0055B3;'>{_num(total_f)}/{_num(max_f)} ({pct:.1f}% · {escape(band)})</b>"
+                p.insert_htmlbox(fitz.Rect(margin_x, 13.0, page_w - 160.0, hdr_h - 4.0), f"<div style='font-size:8.0pt;'>{cont_l}</div>", css=css, scale_low=0.72)
+                p.insert_htmlbox(fitz.Rect(page_w - 156.0, 13.0, page_w - margin_x, hdr_h - 4.0), f"<div style='text-align:right;font-size:7.8pt;'>{cont_r}</div>", css=css, scale_low=0.72)
+            return hdr_h + 12.0
+
+        # Build discrete flow sections for Portrait A4 pagination.
+        blocks: list[str] = []
+        blocks.append(
+            f"""
+            <table>
+              <tr>
+                <td style="width:28%;background-color:#F8F8FA;"><b>{escape(labels['student'])}</b><br/><span style="font-size:9.2pt;font-weight:bold;">{escape(_clean_xml(meta['studentName']))}</span></td>
+                <td style="width:22%;background-color:#F8F8FA;"><b>{escape(labels['paper_code'])}</b><br/><span style="font-family:monospace;font-size:9.0pt;color:#0055B3;font-weight:bold;">{escape(_clean_xml(meta['paperCode'] or '—'))}</span></td>
+                <td style="width:26%;background-color:#F8F8FA;"><b>{escape(labels['exam_board'])}</b><br/>{escape(_clean_xml(meta['examBoard'] or '—'))}</td>
+                <td style="width:24%;background-color:#F8F8FA;"><b>{escape(labels['exam_session'])}</b><br/>{escape(_clean_xml(meta['examSession'] or '—'))}</td>
+              </tr>
+              <tr>
+                <td><b>{'Subject' if language != 'zh' else '学科'}</b><br/>{escape(_clean_xml(meta['subject']))}</td>
+                <td><b>{escape(labels['uploaded_date'])}</b><br/><span style="font-family:monospace;">{escape(meta['uploadedDate'])}</span></td>
+                <td><b>{escape(labels['assessed_date'])}</b><br/><span style="font-family:monospace;">{escape(meta['assessedDate'])}</span></td>
+                <td><b>{escape(labels['ms_provenance'])}</b><br/>{escape(_clean_xml(meta['markSchemeProvenance']))}</td>
+              </tr>
+            </table>
+            """
+        )
+
+        mt_html = ""
+        if diag["hasMarkCodes"]:
+            mt_cells: list[str] = []
+            for m_lbl, m_earn, m_max, m_col in (
+                (labels["method_marks"], diag["mEarned"], diag["mMax"], "#007AFF"),
+                (labels["accuracy_marks"], diag["aEarned"], diag["aMax"], "#0055B3"),
+                (labels["independent_marks"], diag["bEarned"], diag["bMax"], "#5856D6"),
+            ):
+                if m_max > 0:
+                    mt_cells.append(
+                        f"<td style='background-color:#FFFFFF;border:0.45pt solid #DCE7F5;padding:4pt 6pt;'>"
+                        f"<div style='font-size:7.0pt;color:#6E6E73;'>{escape(m_lbl)}</div>"
+                        f"<div style='margin-top:2pt;'>{_vector_bar_table_html(m_earn / m_max, m_col, width_pt=56, height_pt=4.5)}"
+                        f"<b style='font-family:monospace;font-size:8.0pt;'>{_num(m_earn)}/{_num(m_max)}</b></div></td>"
+                    )
+            if mt_cells:
+                mt_html = f"<table style='margin-top:5pt;margin-bottom:0;'><tr>{''.join(mt_cells)}</tr></table>"
+
+        blocks.append(
+            f"""
+            <div style="background-color:#F4F8FF;border:0.7pt solid #C9DDF8;border-left:3.2pt solid #0055B3;padding:9pt 11pt;margin-bottom:6pt;">
+              <table style="margin:0;">
+                <tr>
+                  <td style="border:none;background:transparent;padding:0;width:44%;">
+                    <div style="font-size:7.1pt;font-weight:bold;color:#0055B3;">{escape(labels['score'])}</div>
+                    <div style="font-size:18pt;font-weight:bold;font-family:monospace;color:#1D1D1F;">{_num(total_f)} / {_num(max_f)}</div>
+                  </td>
+                  <td style="border:none;background:transparent;padding:0;width:22%;text-align:center;">
+                    <div style="font-size:7.1pt;color:#6E6E73;">Percentage</div>
+                    <div style="font-size:14pt;font-weight:bold;font-family:monospace;color:#0055B3;">{pct:.1f}%</div>
+                  </td>
+                  <td style="border:none;background:transparent;padding:0;width:18%;text-align:center;">
+                    <div style="font-size:7.1pt;color:#6E6E73;">{escape(labels['grade_band'])}</div>
+                    <div style="font-size:15pt;font-weight:bold;color:#1D1D1F;">{escape(band)}</div>
+                  </td>
+                  <td style="border:none;background:transparent;padding:0;width:16%;text-align:right;">
+                    <div style="font-size:7.1pt;color:#6E6E73;">{escape(labels['confidence_short'])}</div>
+                    <div style="font-size:13pt;font-weight:bold;font-family:monospace;color:#1D1D1F;">{conf_pct}%</div>
+                  </td>
+                </tr>
+              </table>
+              {mt_html}
+            </div>
+            """
+        )
+
+        # Chunked official Question & Mark-Point Ledger
+        chunk_sz = 9
+        q_rows: list[str] = []
+        for idx_r, row in enumerate(breakdown):
+            qk = escape(_clean_xml(str(row.get("questionNumber") or "")))
+            mv = _float_val(row.get("marks"))
+            mx = max(0.5, _float_val(row.get("maxQuestionMarks"), 1.0))
+            ratio = max(0.0, min(1.0, mv / mx))
+            st_col = _status_color_for_row(row)
+            pal = _palette_for_status(st_col)
+            st_lbl = f"✓ {labels['status_full']}" if st_col == "green" else (f"◐ {labels['status_partial']}" if st_col == "yellow" else f"× {labels['status_unmet']}")
+            ledger = [pt for pt in (row.get("pointLedger") or []) if isinstance(pt, dict)]
+            code_summary = " ".join(
+                f"{'✓' if str(pt.get('status') or '') in {'awarded', 'ecf_awarded'} else ('~' if str(pt.get('status') or '') == 'partial' else '×')}{escape(_clean_xml(str(pt.get('markCode') or 'P')))}"
+                for pt in ledger[:8]
+            )
+            comment_txt = _truncate_clean(_clean_xml(str(row.get("studentComment") or _row_student_comment(row, language) or row.get("reasoning") or "")), 145)
+            zebra = "#FAFAFC" if (idx_r % 2 == 1) else "#FFFFFF"
+            code_div = (
+                f"<div style='font-family:monospace;color:#0055B3;font-size:7.1pt;margin-bottom:1pt;'>{code_summary}</div>"
+                if code_summary
+                else ""
+            )
+            q_rows.append(
+                f"<tr style='background-color:{zebra};'>"
+                f"<td style='width:10%;font-weight:bold;'>Q{qk}</td>"
+                f"<td style='width:13%;font-family:monospace;font-weight:bold;color:{pal['hex_text']};background-color:{pal['hex_bg']};'>{_num(mv)} / {_num(mx)}</td>"
+                f"<td style='width:24%;'>{_vector_bar_table_html(ratio, pal['hex_border'], width_pt=46, height_pt=4.0)}<b style='font-family:monospace;font-size:7.6pt;'>{round(ratio*100)}%</b> <span style='font-size:6.8pt;color:#6E6E73;'>{escape(st_lbl)}</span></td>"
+                f"<td style='width:53%;font-size:7.5pt;color:#3A3A3C;'>{code_div}{escape(comment_txt)}</td>"
+                f"</tr>"
+            )
+        if q_rows:
+            total_c = (len(q_rows) + chunk_sz - 1) // chunk_sz
+            for ci in range(total_c):
+                sfx = f" ({ci + 1}/{total_c})" if total_c > 1 else ""
+                slice_r = "".join(q_rows[ci * chunk_sz : (ci + 1) * chunk_sz])
+                blocks.append(
+                    f"<h2>{escape(labels['chart_heading'])}{sfx}</h2>"
+                    f"<table><thead><tr>"
+                    f"<th>{escape(labels['question'])}</th>"
+                    f"<th>{escape(labels['marks'])}</th>"
+                    f"<th>{escape(labels['attainment_status'])}</th>"
+                    f"<th>{escape(labels['explanations_col'])}</th>"
+                    f"</tr></thead><tbody>{slice_r}</tbody></table>"
+                )
+
+        # Reuse official feedback, recovery plan, narrative, confidence & sign-off blocks from reports_html
+        end_blocks = _build_end_summary_blocks(
+            result,
+            student_name=meta["studentName"],
+            paper_title=meta["paperTitle"],
+            language=language,
+            labels=labels,
+            chart_chunk_size=10,
+            vector_bars=True,
+        )
+        # Skip the first 2 duplicate overview/chart blocks since transcript already rendered them richer above.
+        if len(end_blocks) >= 2:
+            blocks.extend(end_blocks[2:])
+        else:
+            blocks.extend(end_blocks)
+
+        page_bottom = page_h - 32.0
+        cur_p = doc.new_page(width=page_w, height=page_h)
+        y_cur = _draw_letterhead(cur_p, is_first=True)
+        for blk in blocks:
+            blk_s = f"<div>{blk}</div>"
+            bh = _measure(blk_s, content_w)
+            if y_cur + bh > page_bottom and y_cur > 100.0:
+                cur_p = doc.new_page(width=page_w, height=page_h)
+                y_cur = _draw_letterhead(cur_p, is_first=False)
+            avail = max(40.0, page_bottom - y_cur)
+            sp, _ = cur_p.insert_htmlbox(fitz.Rect(margin_x, y_cur, page_w - margin_x, page_bottom), blk_s, css=css, scale_low=0.38)
+            if sp >= 0:
+                used = max(24.0, (avail - float(sp)) + 6.0)
+                y_cur += used + 4.0
+            else:
+                cur_p = doc.new_page(width=page_w, height=page_h)
+                y_cur = _draw_letterhead(cur_p, is_first=False)
+                cur_p.insert_htmlbox(fitz.Rect(margin_x, y_cur, page_w - margin_x, page_bottom), blk_s, css=css, scale_low=0.28)
+                y_cur = page_bottom
+
+        _stamp_official_footers(doc, fitz, meta=meta, labels=labels, language=language)
+        _apply_pdf_metadata(doc, meta=meta, labels=labels, pdf_format="official_transcript")
+        try:
+            doc.subset_fonts()
+        except Exception:
+            pass
+        return doc.tobytes(garbage=4, deflate=True)
+    finally:
+        try:
+            measure_doc.close()
+        except Exception:
+            pass
+        try:
+            doc.close()
+        except Exception:
+            pass
+
+
 def build_pdf_report(
     result: Any,
     *,
     student_name: str = "Student",
     paper_title: str = "Assessment",
     report_language: str = "auto",
+    pdf_format: str = "annotated",
 ) -> bytes:
     """
-    Render a side-by-side Landscape A4 PDF report matching the student's paper & GradeForge Workbench layout:
-    - Pages 1..N: Highlighted student script page on the LEFT + dashed Bezier connector lines + aligned marking explanations on the RIGHT.
-    - Final page(s): Paginated Score & Topic Overview, Mark-Type (M/A/B) Diagnostics, Lost-Mark Recovery Plan,
-      Final Overall Feedback, Examiner Narrative, and Overall Marking Confidence Rating Canton (guaranteed zero blank pages).
+    Render an official GradeForge PDF report:
+    - `pdf_format="annotated"` (default): Landscape A4 side-by-side highlighted script spreads +
+      official masthead & Page X of Y running footers + Page 1 examination dossier + end summary.
+    - `pdf_format="official_transcript"`: Portrait A4 institutional Statement of Marks & Examiner Transcript.
     """
     if hasattr(result, "model_dump"):
         result = result.model_dump()
     fitz = import_pymupdf()
+
+    language = _report_language(result, report_language)
+    labels = _labels(language)
+    meta = _extract_official_report_meta(result, student_name=student_name, paper_title=paper_title, language=language)
+    fmt_norm = str(pdf_format or "annotated").strip().lower()
+    if fmt_norm in {"official_transcript", "transcript", "statement", "official"}:
+        return _build_official_transcript_pdf(result, meta=meta, labels=labels, language=language, fitz=fitz)
 
     breakdown: list[dict[str, Any]] = list(result.get("breakdown") or [])
     script_pages: list[dict[str, Any]] = list(result.get("scriptPages") or [])
@@ -152,8 +492,6 @@ def build_pdf_report(
     max_f = max(0.0, _float_val(result.get("maxMarks")))
     pct = (total_f / max_f * 100.0) if max_f > 0 else 0.0
     band = grade_band_for_percentage(pct)
-    language = _report_language(result, report_language)
-    labels = _labels(language)
     conf_info = _resolve_confidence_canton(result, language=language)
     conf_pct = round(float(conf_info["overallConfidence"]) * 100)
 
@@ -216,43 +554,55 @@ def build_pdf_report(
 
         def _draw_running_banner(pdf_page: Any, *, is_first: bool, page_badge: str, show_split_headers: bool = True) -> float:
             _paint_apple_canvas(pdf_page, fitz, page_w, page_h)
-            # Crisp Apple light white header bar + bottom hairline
+            # Crisp Apple light white official header bar + institutional accent + bottom hairline
             hdr_sh = pdf_page.new_shape()
-            hdr_sh.draw_rect(fitz.Rect(0, 0, page_w, 40.5))
+            hdr_sh.draw_rect(fitz.Rect(0, 0, page_w, 42.5))
             hdr_sh.finish(color=None, fill=(1.0, 1.0, 1.0), width=0.0)
-            hdr_sh.draw_line(fitz.Point(0, 40.5), fitz.Point(page_w, 40.5))
+            hdr_sh.draw_rect(fitz.Rect(0, 0, 3.6, 42.5))
+            hdr_sh.finish(color=None, fill=(0.0, 0.333, 0.702), width=0.0)
+            hdr_sh.draw_line(fitz.Point(0, 42.5), fitz.Point(page_w, 42.5))
             hdr_sh.finish(color=(0.824, 0.824, 0.843), width=0.55)
             hdr_sh.commit()
 
             # Rounded vector score capsule pill on the right
-            pill_rect = fitz.Rect(586.0, 11.5, 760.0, 29.5)
+            pill_rect = fitz.Rect(586.0, 12.0, 760.0, 30.0)
             pill_sh = pdf_page.new_shape()
             pill_sh.draw_rect(pill_rect, radius=_rect_radius(pill_rect, 9.0))
-            pill_sh.finish(color=(0.886, 0.886, 0.906), fill=(0.949, 0.949, 0.969), width=0.45)
+            pill_sh.finish(color=(0.788, 0.867, 0.973), fill=(0.941, 0.969, 1.0), width=0.45)
             pill_sh.commit()
 
+            eyebrow_bits = [labels["official_header_eyebrow"]]
+            if meta.get("examBoard"):
+                eyebrow_bits.append(meta["examBoard"])
+            if meta.get("paperCode"):
+                eyebrow_bits.append(meta["paperCode"])
+            if meta.get("examSession"):
+                eyebrow_bits.append(meta["examSession"])
+            eyebrow_line = " · ".join(eyebrow_bits)
             title_html = (
-                f"<div style='font-size:{'10.0pt' if is_first else '9.0pt'};color:#1D1D1F;padding-top:1pt;'>"
+                f"<div style='font-size:6.1pt;font-weight:bold;color:#0055B3;letter-spacing:0.4pt;margin-bottom:0.8pt;'>"
+                f"{escape(_clean_xml(eyebrow_line))}</div>"
+                f"<div style='font-size:{'9.4pt' if is_first else '8.7pt'};color:#1D1D1F;'>"
                 f"<b>{escape(labels['title'])}</b> &nbsp;·&nbsp; "
                 f"<span style='color:#6E6E73;'>{escape(_clean_xml(paper_title))} ({escape(_clean_xml(student_name))})</span></div>"
             )
             badge_html = (
-                f"<div style='text-align:right;font-size:7.6pt;color:#6E6E73;padding-top:2pt;'>"
+                f"<div style='text-align:right;font-size:7.3pt;color:#6E6E73;padding-top:4pt;'>"
                 f"{escape(page_badge)}</div>"
             )
             pill_html = (
-                f"<div style='text-align:center;font-size:7.9pt;color:#1D1D1F;padding-top:1.2pt;'>"
+                f"<div style='text-align:center;font-size:7.8pt;color:#1D1D1F;padding-top:1.4pt;'>"
                 f"<b>{escape(labels['score'])}: {_num(total_f)}/{_num(max_f)}</b> "
-                f"<span style='color:#6E6E73;'>({pct:.1f}% · {escape(band)})</span></div>"
+                f"<span style='color:#0055B3;'>({pct:.1f}% · {escape(band)})</span></div>"
             )
             conf_html = (
-                f"<div style='text-align:right;font-size:7.8pt;color:#6E6E73;padding-top:1.5pt;'>"
+                f"<div style='text-align:right;font-size:7.6pt;color:#6E6E73;padding-top:2pt;'>"
                 f"{escape(labels['confidence_short'])} <b style='color:#1D1D1F;'>{conf_pct}%</b></div>"
             )
-            pdf_page.insert_htmlbox(fitz.Rect(left_x0, 12.5, 456.0, 32.0), title_html, css=card_css, scale_low=0.72)
-            pdf_page.insert_htmlbox(fitz.Rect(458.0, 13.0, 581.0, 31.0), badge_html, css=card_css, scale_low=0.68)
-            pdf_page.insert_htmlbox(fitz.Rect(pill_rect.x0 + 4.0, 13.0, pill_rect.x1 - 4.0, 30.0), pill_html, css=card_css, scale_low=0.68)
-            pdf_page.insert_htmlbox(fitz.Rect(764.0, 13.0, right_x1, 31.0), conf_html, css=card_css, scale_low=0.72)
+            pdf_page.insert_htmlbox(fitz.Rect(left_x0, 7.0, 456.0, 39.5), title_html, css=card_css, scale_low=0.68)
+            pdf_page.insert_htmlbox(fitz.Rect(458.0, 12.0, 581.0, 33.0), badge_html, css=card_css, scale_low=0.68)
+            pdf_page.insert_htmlbox(fitz.Rect(pill_rect.x0 + 4.0, 13.5, pill_rect.x1 - 4.0, 30.5), pill_html, css=card_css, scale_low=0.68)
+            pdf_page.insert_htmlbox(fitz.Rect(764.0, 13.0, right_x1, 31.5), conf_html, css=card_css, scale_low=0.72)
 
             if not show_split_headers:
                 return 49.0
@@ -465,7 +815,7 @@ def build_pdf_report(
                 base_im = resolved_images.pop(p_no, None)
 
                 pane_top_est = 65.0
-                pane_bottom = page_h - 16.0
+                pane_bottom = page_h - 26.0
                 avail_h = pane_bottom - pane_top_est
 
                 card_entries: list[tuple[dict[str, Any], str, float, str]] = []
@@ -583,19 +933,30 @@ def build_pdf_report(
                         img_rect = left_frame
 
                     if not chunk:
-                        empty_note = labels["cover_excluded_note"] if is_cov else labels["blank_page_note"]
-                        note_rect = fitz.Rect(right_x0, pane_top + 10.0, right_x1, pane_top + 78.0)
-                        _draw_apple_platter(pdf_page, fitz, note_rect, radius_pts=8.5, accent_rgb=(0.557, 0.557, 0.576))
-                        note_html = (
-                            f"<div style='padding:8pt 10pt;color:#48484A;font-size:8.6pt;'>"
-                            f"<b style='color:#1D1D1F;'>✓ {escape(badge_lbl)}</b><br/>{escape(empty_note)}</div>"
-                        )
-                        pdf_page.insert_htmlbox(
-                            fitz.Rect(note_rect.x0 + 5.0, note_rect.y0 + 3.0, note_rect.x1 - 4.0, note_rect.y1 - 3.0),
-                            note_html,
-                            css=card_css,
-                            scale_low=0.75,
-                        )
+                        if is_cov:
+                            dossier_html = _build_cover_page_dossier_html(result, meta=meta, labels=labels, language=language)
+                            note_rect = fitz.Rect(right_x0, pane_top, right_x1, min(pane_bottom, pane_top + 430.0))
+                            _draw_apple_platter(pdf_page, fitz, note_rect, radius_pts=9.0, accent_rgb=(0.0, 0.333, 0.702))
+                            pdf_page.insert_htmlbox(
+                                fitz.Rect(note_rect.x0 + 5.0, note_rect.y0 + 3.0, note_rect.x1 - 5.0, note_rect.y1 - 3.0),
+                                dossier_html,
+                                css=card_css,
+                                scale_low=0.65,
+                            )
+                        else:
+                            empty_note = labels["blank_page_note"]
+                            note_rect = fitz.Rect(right_x0, pane_top + 10.0, right_x1, pane_top + 78.0)
+                            _draw_apple_platter(pdf_page, fitz, note_rect, radius_pts=8.5, accent_rgb=(0.557, 0.557, 0.576))
+                            note_html = (
+                                f"<div style='padding:8pt 10pt;color:#48484A;font-size:8.6pt;'>"
+                                f"<b style='color:#1D1D1F;'>✓ {escape(badge_lbl)}</b><br/>{escape(empty_note)}</div>"
+                            )
+                            pdf_page.insert_htmlbox(
+                                fitz.Rect(note_rect.x0 + 5.0, note_rect.y0 + 3.0, note_rect.x1 - 4.0, note_rect.y1 - 3.0),
+                                note_html,
+                                css=card_css,
+                                scale_low=0.75,
+                            )
                         continue
 
                     eff_pane_top = pane_top
@@ -689,7 +1050,7 @@ def build_pdf_report(
 
         elif breakdown:
             pane_top_est = 65.0
-            pane_bottom = page_h - 16.0
+            pane_bottom = page_h - 26.0
             avail_h = pane_bottom - pane_top_est
             left_w = left_x1 - left_x0
 
@@ -792,7 +1153,7 @@ def build_pdf_report(
         )
         summary_w = right_x1 - left_x0 - 16.0
         summary_top = 49.0
-        summary_bottom = page_h - 18.0
+        summary_bottom = page_h - 28.0
         summary_avail_h = summary_bottom - summary_top
 
         measured_end_blocks: list[tuple[str, float]] = [
@@ -864,6 +1225,8 @@ def build_pdf_report(
                         scale_low=0.25,
                     )
 
+        _stamp_official_footers(doc, fitz, meta=meta, labels=labels, language=language)
+        _apply_pdf_metadata(doc, meta=meta, labels=labels, pdf_format="annotated")
         try:
             doc.subset_fonts()
         except Exception:

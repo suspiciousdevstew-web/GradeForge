@@ -22,10 +22,11 @@ from .extraction import (
 from .heuristics import extract_heuristics_from_text, heuristic_to_dict
 from .logging_utils import log
 from .ocr_enhance import extract_domain_ocr_vocabulary, set_active_ocr_vocabulary
+from .paper_metadata import resolve_paper_metadata
 from .precision import coerce_precision_options, evaluate_marking_confidence_and_revision, line_matches_crossed_out
 from .schemas import ExtractedDocument, Heuristic, MarkingResult, PrecisionOptions
 from .spatial_layout import align_breakdown_to_spatial_pages, extract_spatial_pages
-from .storage import HEURISTICS_LIMIT, HISTORY_LIMIT, heuristics_store, history_store, new_id
+from .storage import HEURISTICS_LIMIT, HISTORY_LIMIT, heuristics_store, history_store, new_id, utc_now
 from .utils import emit_progress
 
 
@@ -283,6 +284,30 @@ def run_marking_workflow(
         ),
     )
     student_docs = script.student_docs
+    uploaded_at = utc_now()
+    ms_uploads = [u for u in non_student_uploads if u.role == "mark_scheme"]
+    spec_uploads = [u for u in non_student_uploads if u.role == "marker_specs"]
+    meta = resolve_paper_metadata(
+        student_file_names=[u.file_name for u in raw_student_uploads],
+        mark_scheme_file_names=[u.file_name for u in ms_uploads],
+        question_paper_file_names=[u.file_name for u in qp_uploads],
+        marker_specs_file_names=[u.file_name for u in spec_uploads],
+        spatial_pages=script.spatial_pages,
+        student_text="\n\n".join(d.text or "" for d in student_docs),
+        mark_scheme_text=mark_scheme_doc.text if mark_scheme_doc else "",
+        question_paper_text=question_paper_doc.text if question_paper_doc else "",
+        user_student_name=student_name,
+        user_paper_title=paper_title,
+        user_subject=subject,
+        user_exam_board=precision.examBoard,
+        uploaded_at=uploaded_at,
+        allow_ai=True,
+    )
+    effective_subject = str(meta.get("subject") or subject or "General").strip() or "General"
+    clean_student = str(meta.get("studentName") or student_name or "Student").strip() or "Student"
+    clean_paper = str(meta.get("paperTitle") or paper_title or "Assessment").strip() or "Assessment"
+    if str(precision.examBoard or "").strip().lower() in {"", "auto"} and meta.get("examBoard"):
+        precision = precision.model_copy(update={"examBoard": str(meta["examBoard"])})
     precomputed_rubric = None
     effective_max_marks = max_marks
     mark_scheme_source = "uploaded"
@@ -301,8 +326,8 @@ def run_marking_workflow(
             marker_specs_doc=marker_specs_doc,
             manual_context=manual_feedback,
             exam_board=precision.examBoard,
-            subject=subject,
-            paper_title=paper_title,
+            subject=effective_subject,
+            paper_title=clean_paper,
             user_max_marks=max_marks,
             user_max_marks_explicit=(not max_marks_auto),
             model=model,
@@ -320,7 +345,7 @@ def run_marking_workflow(
 
     emit_progress(progress_callback, "Retrieving and saving RAG marking rules.")
     stored_count = _store_context_rules(
-        subject=subject,
+        subject=effective_subject,
         manual_feedback=manual_feedback,
         marker_specs_doc=marker_specs_doc,
     )
@@ -338,7 +363,7 @@ def run_marking_workflow(
             stored_count += store_new_rules(
                 extract_heuristics_from_text(
                     teacher_text=teacher_combined.text,
-                    subject=subject,
+                    subject=effective_subject,
                     ai_marking=manual_feedback or None,
                     source="teacher_marked_paper",
                 )
@@ -355,7 +380,7 @@ def run_marking_workflow(
         precomputed_rubric=precomputed_rubric,
         max_marks=effective_max_marks,
         expected_total_score=expected_total_score,
-        subject=subject,
+        subject=effective_subject,
         heuristics=heuristics_store.read(),
         preferred_model=model,
         manual_context=manual_feedback,
@@ -364,7 +389,7 @@ def run_marking_workflow(
         progress_callback=progress_callback,
     )
     emit_progress(progress_callback, "Aligning answer segments & earned-mark coordinates...")
-    align_result_to_script(result, script, precision=precision, subject=subject)
+    align_result_to_script(result, script, precision=precision, subject=effective_subject)
     if teacher_uploads:
         result.extractedDocuments.extend(doc for doc in docs if doc.role == "teacher_marked_paper")
     result.audit["storedRagRuleCount"] = stored_count
@@ -380,17 +405,23 @@ def run_marking_workflow(
     # Re-evaluate confidence & humanRevisionWarnings after spatial alignment & teacher warnings
     refresh_marking_confidence(result, report_language=report_language)
 
-    clean_student = (student_name or "Student").strip() or "Student"
-    clean_paper = (paper_title or "Assessment").strip() or "Assessment"
     result.audit["studentName"] = clean_student
     result.audit["paperTitle"] = clean_paper
+    result.audit["subject"] = effective_subject
+    result.audit["paperCode"] = str(meta.get("paperCode") or "")
+    result.audit["examBoard"] = str(meta.get("examBoard") or "")
+    result.audit["examSession"] = str(meta.get("examSession") or "")
+    result.audit["uploadedAt"] = str(meta.get("uploadedAt") or uploaded_at)
+    result.audit["uploadedDate"] = str(meta.get("uploadedDate") or uploaded_at[:10])
+    result.audit["sourceFileNames"] = list(meta.get("sourceFileNames") or [])
+    result.audit["metadataSource"] = str(meta.get("metadataSource") or "default")
 
     if save_history:
         emit_progress(progress_callback, "Saving marking session to History...")
         saved_entry = history_store.prepend(
             build_history_payload(
                 result=result,
-                subject=subject,
+                subject=effective_subject,
                 student_name=clean_student,
                 paper_title=clean_paper,
                 expected_total_score=expected_total_score,
@@ -498,10 +529,19 @@ def build_history_payload(
     report_language: str,
 ) -> dict[str, Any]:
     """Serialize a finished marking result into the persisted History record format."""
+    audit = result.audit if isinstance(result.audit, dict) else {}
+    uploaded_at = str(audit.get("uploadedAt") or utc_now())
     return {
         "subject": subject,
         "studentName": student_name,
         "paperTitle": paper_title,
+        "paperCode": str(audit.get("paperCode") or ""),
+        "examBoard": str(audit.get("examBoard") or ""),
+        "examSession": str(audit.get("examSession") or ""),
+        "uploadedAt": uploaded_at,
+        "uploadedDate": str(audit.get("uploadedDate") or uploaded_at[:10])[:10],
+        "sourceFileNames": list(audit.get("sourceFileNames") or []),
+        "metadataSource": str(audit.get("metadataSource") or "default"),
         "awardedMarks": result.totalAwarded,
         "totalAwarded": result.totalAwarded,
         "maxMarks": result.maxMarks,

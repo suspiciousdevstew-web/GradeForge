@@ -25,7 +25,7 @@ DATASET_DIR = Path("/Users/stevensuper/Desktop/GradeForge Dataset")
 
 class TestV600AccuracyArchitecture(unittest.TestCase):
     def test_version_is_6_0_0(self) -> None:
-        self.assertEqual(gradeforge.__version__, "6.1.1")
+        self.assertEqual(gradeforge.__version__, "6.2.0")
 
     def test_pillar1_compiled_item_ordered_ms_no_collision(self) -> None:
         """Duplicate original past-paper Q# labels (e.g. two Q8s) must never collide."""

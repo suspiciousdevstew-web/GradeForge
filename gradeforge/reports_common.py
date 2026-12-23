@@ -7,8 +7,10 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import io
 import re
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
@@ -1164,6 +1166,84 @@ def _report_language(result: dict[str, Any], requested: str) -> str:
     return "zh" if any("\u3400" <= char <= "\u9fff" for char in text) else "en"
 
 
+def _extract_official_report_meta(
+    result: dict[str, Any],
+    *,
+    student_name: str,
+    paper_title: str,
+    language: str,
+) -> dict[str, str]:
+    """Assemble official exam-board dossier metadata for PDF & HTML headers, footers, and cover sheets."""
+    audit = result.get("audit") if isinstance(result.get("audit"), dict) else {}
+    subject = str(result.get("subject") or audit.get("subject") or "General").strip() or "General"
+    paper_code = str(result.get("paperCode") or audit.get("paperCode") or "").strip()
+    exam_board = str(result.get("examBoard") or audit.get("examBoard") or "").strip()
+    exam_session = str(result.get("examSession") or audit.get("examSession") or "").strip()
+    uploaded_raw = str(
+        result.get("uploadedAt")
+        or audit.get("uploadedAt")
+        or result.get("uploadedDate")
+        or audit.get("uploadedDate")
+        or result.get("createdAt")
+        or ""
+    ).strip()
+    created_raw = str(result.get("createdAt") or audit.get("createdAt") or uploaded_raw or "").strip()
+
+    if not (paper_code and exam_board):
+        from .paper_metadata import backfill_history_metadata
+
+        bf = backfill_history_metadata({**result, "studentName": student_name, "paperTitle": paper_title, "subject": subject})
+        paper_code = paper_code or str(bf.get("paperCode") or "")
+        exam_board = exam_board or str(bf.get("examBoard") or "")
+        exam_session = exam_session or str(bf.get("examSession") or "")
+        if not uploaded_raw:
+            uploaded_raw = str(bf.get("uploadedDate") or bf.get("uploadedAt") or "")
+
+    now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    uploaded_date = uploaded_raw[:10] if re.match(r"^\d{4}-\d{2}-\d{2}", uploaded_raw) else now_iso
+    assessed_date = created_raw[:10] if re.match(r"^\d{4}-\d{2}-\d{2}", created_raw) else uploaded_date
+
+    # Normalize exam board label for crisp official mastheads.
+    eb_low = exam_board.lower()
+    if eb_low in {"", "auto", "general"}:
+        exam_board_disp = ""
+    elif "edexcel" in eb_low or "pearson" in eb_low:
+        exam_board_disp = "Pearson Edexcel"
+    elif "caie" in eb_low or "cambridge" in eb_low or "cie" in eb_low:
+        exam_board_disp = "Cambridge CAIE"
+    elif "college board" in eb_low or eb_low == "ap":
+        exam_board_disp = "College Board AP"
+    else:
+        exam_board_disp = exam_board
+
+    hist_id = str(audit.get("historyId") or result.get("id") or "").strip()
+    if hist_id:
+        ref_hash = hashlib.sha256(hist_id.encode("utf-8")).hexdigest()[:6].upper()
+    else:
+        seed = f"{student_name}|{paper_title}|{paper_code}|{result.get('maxMarks', 0)}|{uploaded_date}"
+        ref_hash = hashlib.sha256(seed.encode("utf-8")).hexdigest()[:6].upper()
+    doc_ref = f"GF-{assessed_date[:4]}-{ref_hash}"
+
+    ms_src = str(audit.get("markSchemeSource") or "").strip().lower()
+    if ms_src in {"autonomous", "ai", "synthesized", "auto"}:
+        ms_prov = "AI 自主生成评分标准" if language == "zh" else "Autonomous AI Mark Scheme"
+    else:
+        ms_prov = "官方评分标准 (已上传)" if language == "zh" else "Official Mark Scheme (Uploaded)"
+
+    return {
+        "studentName": str(student_name or "Student").strip() or "Student",
+        "paperTitle": str(paper_title or "Assessment").strip() or "Assessment",
+        "subject": subject,
+        "paperCode": paper_code,
+        "examBoard": exam_board_disp,
+        "examSession": exam_session,
+        "uploadedDate": uploaded_date,
+        "assessedDate": assessed_date,
+        "documentRef": doc_ref,
+        "markSchemeProvenance": ms_prov,
+    }
+
+
 def _labels(language: str) -> dict[str, str]:
     if language == "zh":
         return {
@@ -1219,6 +1299,22 @@ def _labels(language: str) -> dict[str, str]:
             "engine": "评分引擎",
             "writer": "报告撰写",
             "no_breakdown": "暂无逐题明细。",
+            "official_header_eyebrow": "GRADEFORGE 正式考试评估记录",
+            "paper_code": "试卷代码",
+            "exam_board": "考试局",
+            "exam_session": "考季 / 日期",
+            "uploaded_date": "上传日期",
+            "assessed_date": "评估日期",
+            "document_ref": "档案编号",
+            "ms_provenance": "评分标准来源",
+            "transcript_title": "正式考试成绩单与逐题评分档案",
+            "official_record_footer": "GradeForge 正式评估档案",
+            "attainment_status": "状态",
+            "status_full": "满分",
+            "status_partial": "部分",
+            "status_unmet": "未得分",
+            "examiner_signoff_title": "阅卷复核与档案确认",
+            "mark_type_breakdown": "采分类型达成率",
         }
     return {
         "title": "GradeForge Evaluation Report",
@@ -1273,4 +1369,20 @@ def _labels(language: str) -> dict[str, str]:
         "engine": "Marking engine",
         "writer": "Report writer",
         "no_breakdown": "No question breakdown available.",
+        "official_header_eyebrow": "GRADEFORGE OFFICIAL ASSESSMENT RECORD",
+        "paper_code": "Paper Code",
+        "exam_board": "Exam Board",
+        "exam_session": "Series / Date",
+        "uploaded_date": "Uploaded",
+        "assessed_date": "Assessed",
+        "document_ref": "Ref",
+        "ms_provenance": "Mark Scheme",
+        "transcript_title": "Official Examination Transcript & Statement of Marks",
+        "official_record_footer": "GradeForge Official Assessment Record",
+        "attainment_status": "Status",
+        "status_full": "Full",
+        "status_partial": "Partial",
+        "status_unmet": "Unmet",
+        "examiner_signoff_title": "Examiner Moderation & Verification Sign-Off",
+        "mark_type_breakdown": "Mark-Type Attainment",
     }

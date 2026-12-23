@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- GradeForge v6.1.1 | v4.0 Local-First Hybrid Engine | Always-On Local Hybrid Vision Layer -->
+<!-- GradeForge v6.2.0 | v4.0 Local-First Hybrid Engine | Always-On Local Hybrid Vision Layer -->
 <html lang="en" data-theme="light" data-platform="macos">
 <head>
   <meta charset="utf-8">
@@ -606,14 +606,27 @@
             <span class="sf-icon sf-history sf-19" aria-hidden="true"></span>
             <h2 class="panel-title" data-i18n="history">History</h2>
           </div>
-          <div class="actions">
-            <input id="historySearchInput" type="search" data-i18n-placeholder="historySearchPlaceholder" placeholder="Search student or paper…" style="width:220px;">
-            <select id="historySubjectFilter" style="width:auto;min-width:130px;">
+          <div class="actions history-toolbar-actions">
+            <input id="historySearchInput" type="search" data-i18n-placeholder="historySearchPlaceholder" placeholder="Search name, code (WMA13), board, date…" style="width:236px;">
+            <select id="historyBoardFilter" style="width:auto;min-width:120px;"><option value="ALL" data-i18n="allBoards">All Boards</option></select>
+            <select id="historySubjectFilter" style="width:auto;min-width:124px;">
               <option value="ALL" data-i18n="allSubjects">All Subjects</option>
               <option value="Mathematics" data-i18n="subjMath">Mathematics</option>
+              <option value="Further Mathematics" data-i18n="subjFurtherMath">Further Mathematics</option>
+              <option value="Chemistry" data-i18n="subjChemistry">Chemistry</option>
+              <option value="Physics" data-i18n="subjPhysics">Physics</option>
+              <option value="Biology" data-i18n="subjBiology">Biology</option>
               <option value="Sciences" data-i18n="subjSciences">Sciences</option>
               <option value="Computer Science" data-i18n="subjCS">Computer Science</option>
+              <option value="Humanities" data-i18n="subjHumanities">Humanities</option>
               <option value="General" data-i18n="subjGeneral">General</option>
+            </select>
+            <select id="historySortSelect" style="width:auto;min-width:112px;">
+              <option value="relevance" data-i18n="sortRelevance">Best Match</option>
+              <option value="newest" data-i18n="sortNewest">Newest</option>
+              <option value="oldest" data-i18n="sortOldest">Oldest</option>
+              <option value="score_desc" data-i18n="sortHighScore">Highest Score</option>
+              <option value="score_asc" data-i18n="sortLowScore">Lowest Score</option>
             </select>
             <button class="secondary" id="refreshHistoryButton" type="button" data-i18n="refreshBtn">Refresh</button>
             <button class="danger" id="clearHistoryButton" type="button" data-i18n="clearAllBtn">Clear All</button>
@@ -621,6 +634,7 @@
         </div>
         <div class="panel-body">
           <div id="reviewQueuePanel" class="review-queue-inset" style="margin-bottom:14px;"></div>
+          <div id="historyFilterChips" class="history-filter-chips" hidden></div>
           <div class="kpi-grid" id="historyStatsGrid"></div>
           <div class="stack" id="historyList" data-scroll-inner></div>
         </div>
@@ -1072,6 +1086,7 @@
   <script defer src="/js/jobs_and_settings.js"></script>
   <script defer src="/js/spatial_layout_ui.js"></script>
   <script defer src="/js/workbench_renderer.js"></script>
+  <script defer src="/js/history_search.js"></script>
   <script defer src="/js/history_metrics_auth.js"></script>
 </body>
 </html>

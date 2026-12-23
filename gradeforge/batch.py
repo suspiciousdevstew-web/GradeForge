@@ -27,6 +27,7 @@ from .extraction import (
 from .heuristics import extract_heuristics_from_text
 from .logging_utils import log
 from .ocr_enhance import extract_domain_ocr_vocabulary
+from .paper_metadata import resolve_paper_metadata
 from .precision import coerce_precision_options, enrich_rubric_for_precision
 from .reports import build_docx_report, build_pdf_report, build_report_html
 from .rubric import parse_rubric
@@ -317,10 +318,12 @@ def run_batch_marking(
     if not groups:
         raise RuntimeError("No readable student files were found in the batch upload.")
 
+    batch_uploaded_at = utc_now()
     ms_uploads = list(mark_scheme_uploads or [])
     qp_uploads = list(question_paper_uploads or [])
+    spec_uploads = list(marker_specs_uploads or [])
     emit_progress(progress_callback, "Extracting shared mark scheme, question paper, and specifications...")
-    shared_docs = extract_many([*ms_uploads, *(marker_specs_uploads or []), *qp_uploads])
+    shared_docs = extract_many([*ms_uploads, *spec_uploads, *qp_uploads])
     mark_scheme_doc = combine_documents(shared_docs, "mark_scheme", "Mark scheme")
     marker_specs_doc = combine_documents(shared_docs, "marker_specs", "Marker specifications")
     question_paper_doc = combine_documents(shared_docs, "question_paper", "Question paper")
@@ -505,6 +508,34 @@ def run_batch_marking(
                     question_paper_uploads=qp_uploads,
                     ocr_vocabulary=shared_ocr_vocabulary,
                 )
+            st_meta = resolve_paper_metadata(
+                student_file_names=file_names,
+                mark_scheme_file_names=[u.file_name for u in ms_uploads],
+                question_paper_file_names=[u.file_name for u in qp_uploads],
+                marker_specs_file_names=[u.file_name for u in spec_uploads],
+                spatial_pages=script.spatial_pages,
+                student_text="\n\n".join(d.text or "" for d in script.student_docs),
+                mark_scheme_text=st_ms_doc.text if st_ms_doc else "",
+                question_paper_text=question_paper_doc.text if question_paper_doc else "",
+                user_student_name="",
+                user_paper_title=paper_title,
+                user_subject=subject,
+                user_exam_board=precision.examBoard,
+                uploaded_at=batch_uploaded_at,
+                allow_ai=True,
+            )
+            eff_student_name = (
+                str(st_meta.get("studentName") or "").strip()
+                if st_meta.get("studentName") and str(st_meta["studentName"]).strip().lower() != "student"
+                else student_name
+            )
+            eff_subject = str(st_meta.get("subject") or subject or "General").strip() or "General"
+            eff_paper_title = str(st_meta.get("paperTitle") or paper_title or "Class Assessment").strip() or "Class Assessment"
+            st_precision = (
+                precision.model_copy(update={"examBoard": str(st_meta["examBoard"])})
+                if str(precision.examBoard or "").strip().lower() in {"", "auto"} and st_meta.get("examBoard")
+                else precision
+            )
             result = grade_submission(
                 student_documents=script.student_docs,
                 mark_scheme_document=st_ms_doc,
@@ -515,15 +546,15 @@ def run_batch_marking(
                 precomputed_rubric=[item.model_copy(deep=True) for item in st_rubric],
                 max_marks=st_max_marks,
                 expected_total_score=None,
-                subject=subject,
+                subject=eff_subject,
                 heuristics=heuristics,
                 preferred_model=model,
                 manual_context=manual_feedback,
                 report_language=report_language,
-                precision_options=precision,
+                precision_options=st_precision,
                 progress_callback=None,
             )
-            align_result_to_script(result, script, precision=precision, subject=subject)
+            align_result_to_script(result, script, precision=st_precision, subject=eff_subject)
             result.audit["markSchemeSource"] = st_ms_source
             result.audit["totalMarksSource"] = st_total_source
             if st_synth_warnings:
@@ -531,16 +562,24 @@ def run_batch_marking(
             refresh_marking_confidence(result, report_language=report_language)
             pct = round((result.totalAwarded / result.maxMarks * 100.0) if result.maxMarks > 0 else 0.0, 1)
             band = grade_band_for_percentage(pct)
-            result.audit["studentName"] = student_name
-            result.audit["paperTitle"] = paper_title
+            result.audit["studentName"] = eff_student_name
+            result.audit["paperTitle"] = eff_paper_title
+            result.audit["subject"] = eff_subject
+            result.audit["paperCode"] = str(st_meta.get("paperCode") or "")
+            result.audit["examBoard"] = str(st_meta.get("examBoard") or "")
+            result.audit["examSession"] = str(st_meta.get("examSession") or "")
+            result.audit["uploadedAt"] = str(st_meta.get("uploadedAt") or batch_uploaded_at)
+            result.audit["uploadedDate"] = str(st_meta.get("uploadedDate") or batch_uploaded_at[:10])
+            result.audit["sourceFileNames"] = list(st_meta.get("sourceFileNames") or file_names)
+            result.audit["metadataSource"] = str(st_meta.get("metadataSource") or "default")
             result.audit["storedRagRuleCount"] = stored_rule_count
             if save_history:
                 saved_entry = history_store.prepend(
                     build_history_payload(
                         result=result,
-                        subject=subject,
-                        student_name=student_name,
-                        paper_title=paper_title,
+                        subject=eff_subject,
+                        student_name=eff_student_name,
+                        paper_title=eff_paper_title,
                         expected_total_score=None,
                         manual_feedback=manual_feedback,
                         report_language=report_language,
@@ -551,7 +590,7 @@ def run_batch_marking(
                 result.audit["historyId"] = saved_entry.get("id")
             return BatchStudentItem(
                 studentId=student_id,
-                studentName=student_name,
+                studentName=eff_student_name,
                 fileNames=file_names,
                 totalAwarded=result.totalAwarded,
                 maxMarks=result.maxMarks,

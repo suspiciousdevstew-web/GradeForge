@@ -1,4 +1,4 @@
-// GradeForge v6.1.1 — Classic History, Rules, Feedback & Auth Recovery
+// GradeForge v6.2.0 — Classic History, Rules, Feedback & Auth Recovery
 
     function highlightEvidenceInText(rawText, terms) {
       const source = String(rawText || "");
@@ -137,6 +137,9 @@
         fullItem.audit || {}
       );
       if (fullItem.id) auditObj.historyId = fullItem.id;
+      ["paperCode", "examBoard", "examSession", "uploadedAt", "uploadedDate"].forEach((k) => {
+        if (fullItem[k] && !auditObj[k]) auditObj[k] = fullItem[k];
+      });
       const totalAwardedNum = Number(fullItem.awardedMarks ?? fullItem.totalAwarded ?? 0);
       const maxMarksNum = Number(fullItem.maxMarks || 100);
       const restoredResult = {
@@ -207,11 +210,30 @@
       if (!state.result && !state.jobStatus.active && typeof renderResult === "function" && state._lastRecentIdleSig !== recentSig) {
         renderResult(null);
       }
-      const historyDomSig = `${state.language}|${state.activeHistoryId || ""}|${state.historyQuery || ""}|${state.historySubject || "ALL"}|${rows.map((r) => `${r.id}:${r.awardedMarks}/${r.maxMarks}:${r.studentName || ""}:${r.paperTitle || ""}`).join(",")}`;
+      const boardFilter = String(state.historyBoard || "ALL");
+      const sortBy = String(state.historySort || "relevance");
+      const reviewOnly = Boolean(state.historyReviewOnly);
+      const historyDomSig = `${state.language}|${state.activeHistoryId || ""}|${state.historyQuery || ""}|${state.historySubject || "ALL"}|${boardFilter}|${sortBy}|${reviewOnly ? "1" : "0"}|${rows.map((r) => `${r.id}:${r.awardedMarks}/${r.maxMarks}:${r.studentName || ""}:${r.paperTitle || ""}:${r.paperCode || ""}:${r.examBoard || ""}:${r.uploadedDate || ""}`).join(",")}`;
       if (list && state._lastHistoryDomSig === historyDomSig && list.childElementCount > 0) {
         return;
       }
       state._lastHistoryDomSig = historyDomSig;
+      const hsApi = typeof window !== "undefined" ? window.GradeForgeHistorySearch : null;
+      const facets = hsApi && hsApi.extractHistoryFacetOptions ? hsApi.extractHistoryFacetOptions(rows) : { boards: [], subjects: [], topCodes: [], reviewCount: 0 };
+
+      const boardSel = $("#historyBoardFilter");
+      if (boardSel) {
+        const curBoard = String(state.historyBoard || "ALL");
+        const nextOpts = [`<option value="ALL">${escapeHtml(t("allBoards") || "All Boards")}</option>`]
+          .concat(facets.boards.map((b) => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`));
+        const optSig = nextOpts.join("");
+        if (boardSel.dataset.optSig !== optSig) {
+          boardSel.innerHTML = optSig;
+          boardSel.dataset.optSig = optSig;
+        }
+        boardSel.value = facets.boards.includes(curBoard) ? curBoard : "ALL";
+      }
+
       if (statsGrid) {
         if (!totalCount) {
           statsGrid.innerHTML = "";
@@ -228,22 +250,69 @@
       }
       if (!list) return;
 
+      const chipsEl = $("#historyFilterChips");
+      const query = String(state.historyQuery || "").trim();
+      const subjFilter = String(state.historySubject || "ALL");
+      const hasActiveFilter = Boolean(query || subjFilter !== "ALL" || boardFilter !== "ALL" || reviewOnly);
+
+      if (chipsEl) {
+        if (!totalCount) {
+          chipsEl.hidden = true;
+          chipsEl.innerHTML = "";
+        } else {
+          const chipBtns = [];
+          if (facets.reviewCount > 0 || reviewOnly) {
+            chipBtns.push(`<button type="button" class="history-chip ${reviewOnly ? "is-active" : ""}" data-hchip="review">${escapeHtml(t("needsReviewChip") || "Needs Review")} (${facets.reviewCount})</button>`);
+          }
+          facets.topCodes.forEach((code) => {
+            const active = query.toLowerCase().includes(code.toLowerCase());
+            chipBtns.push(`<button type="button" class="history-chip mono ${active ? "is-active" : ""}" data-hchip-code="${escapeHtml(code)}">${escapeHtml(code)}</button>`);
+          });
+          if (hasActiveFilter) {
+            chipBtns.push(`<button type="button" class="history-chip is-reset" data-hchip="reset">${escapeHtml(t("resetFiltersBtn") || "Reset")}</button>`);
+          }
+          chipsEl.hidden = chipBtns.length === 0;
+          chipsEl.innerHTML = chipBtns.join("");
+          if (chipsEl.dataset.bound !== "1") {
+            chipsEl.dataset.bound = "1";
+            chipsEl.addEventListener("click", (ev) => {
+              const btn = ev.target instanceof Element ? ev.target.closest("[data-hchip],[data-hchip-code]") : null;
+              if (!btn) return;
+              if (btn.dataset.hchip === "review") {
+                state.historyReviewOnly = !state.historyReviewOnly;
+              } else if (btn.dataset.hchip === "reset") {
+                state.historyQuery = "";
+                state.historySubject = "ALL";
+                state.historyBoard = "ALL";
+                state.historyReviewOnly = false;
+                state.historySort = "relevance";
+                if ($("#historySearchInput")) $("#historySearchInput").value = "";
+                if ($("#historySubjectFilter")) $("#historySubjectFilter").value = "ALL";
+                if ($("#historyBoardFilter")) $("#historyBoardFilter").value = "ALL";
+                if ($("#historySortSelect")) $("#historySortSelect").value = "relevance";
+              } else if (btn.dataset.hchipCode) {
+                const code = btn.dataset.hchipCode;
+                state.historyQuery = String(state.historyQuery || "").trim().toLowerCase() === code.toLowerCase() ? "" : code;
+                if ($("#historySearchInput")) $("#historySearchInput").value = state.historyQuery;
+              }
+              renderHistory();
+            });
+          }
+        }
+      }
+
       if (!totalCount) {
         list.innerHTML = `<div class="empty">${SVG.emptyHistory}<div class="empty-sub">${escapeHtml(t("noHistory"))}</div></div>`;
         return;
       }
 
-      const query = String(state.historyQuery || "").trim().toLowerCase();
-      const subjFilter = String(state.historySubject || "ALL");
-      const filtered = rows
-        .map((row, index) => ({ row, index }))
-        .filter(({ row }) => {
+      const filtered = hsApi && hsApi.searchHistoryRows
+        ? hsApi.searchHistoryRows(rows, { query, subject: subjFilter, examBoard: boardFilter, needsReviewOnly: reviewOnly, sortBy })
+        : rows.map((row, index) => ({ row, index, matchTerms: [] })).filter(({ row }) => {
           if (subjFilter !== "ALL" && String(row.subject || "General") !== subjFilter) return false;
           if (!query) return true;
-          const hay = [row.studentName, row.paperTitle, row.subject, row.engine, row.createdAt]
-            .map((x) => String(x || "").toLowerCase())
-            .join(" ");
-          return hay.includes(query);
+          const hay = [row.studentName, row.paperTitle, row.paperCode, row.examBoard, row.subject, row.engine, row.createdAt, row.uploadedDate].map((x) => String(x || "").toLowerCase()).join(" ");
+          return hay.includes(query.toLowerCase());
         });
 
       if (!filtered.length) {
@@ -251,18 +320,38 @@
         return;
       }
 
-      list.innerHTML = filtered.map(({ row, index }, pos) => {
+      const hl = (txt, terms) => (hsApi && hsApi.highlightHistoryText ? hsApi.highlightHistoryText(txt, terms) : escapeHtml(txt));
+      const countNoteHtml = hasActiveFilter
+        ? `<div class="small muted history-result-count">${escapeHtml((t("showingResultsCount") || "Showing {n} of {total}").replace("{n}", String(filtered.length)).replace("{total}", String(totalCount)))}</div>`
+        : "";
+      list.innerHTML = countNoteHtml + filtered.map(({ row, index, matchTerms = [] }, pos) => {
         const stCol = computeStatusColor(row.awardedMarks, row.maxMarks);
         const pct = Math.round((Number(row.awardedMarks || 0) / Math.max(0.5, Number(row.maxMarks || 100))) * 100);
         const isCurrent = Boolean(state.activeHistoryId && row.id === state.activeHistoryId);
+        const audit = row.audit && typeof row.audit === "object" ? row.audit : {};
+        const paperCode = String(row.paperCode || audit.paperCode || "").trim();
+        const examBoard = String(row.examBoard || audit.examBoard || "").trim();
+        const examSession = String(row.examSession || audit.examSession || "").trim();
+        const uploadedDate = String(row.uploadedDate || audit.uploadedDate || String(row.uploadedAt || audit.uploadedAt || row.createdAt || "").slice(0, 10)).trim();
+        const pills = [];
+        if (paperCode) pills.push(`<span class="history-code-pill mono">${hl(paperCode, matchTerms)}</span>`);
+        if (examBoard) pills.push(`<span class="history-board-pill">${hl(examBoard, matchTerms)}</span>`);
+        if (examSession) pills.push(`<span class="history-session-pill">${hl(examSession, matchTerms)}</span>`);
+        if (row.needsReview || row.definitelyNeedsHumanRevision) {
+          pills.push(`<span class="history-review-pill">${escapeHtml(t("needsReviewChip") || "Needs Review")}</span>`);
+        }
+        const dateLabel = uploadedDate
+          ? `${escapeHtml(t("uploadedLabel") || "Uploaded")} ${escapeHtml(uploadedDate)}`
+          : escapeHtml(formatCleanHistoryDate(row.createdAt));
         return `
           <article class="history-row-card ${isCurrent ? "is-active-history" : ""}" style="--stagger-i:${Math.min(pos, 10)};" data-history-index="${index}" data-history-id="${escapeHtml(row.id || "")}">
             <div class="dz-title-group" style="flex:1 1 auto;">
               <span class="recent-doc-icon" aria-hidden="true">${SVG.docSheet}</span>
               <div style="min-width:0;flex:1 1 auto;">
-                <div class="strong" style="font-size:14px;">${escapeHtml(formatHistoryTitle(row))}</div>
-                <div class="small muted" style="margin-top:2px;">
-                  ${escapeHtml(translateSubject(row.subject || "General"))} · ${escapeHtml(formatCleanHistoryDate(row.createdAt))}
+                <div class="strong" style="font-size:14px;">${hl(formatHistoryTitle(row), matchTerms)}</div>
+                ${pills.length ? `<div class="history-meta-row">${pills.join("")}</div>` : ""}
+                <div class="small muted history-date-meta" style="margin-top:3px;">
+                  ${hl(translateSubject(row.subject || "General"), matchTerms)} · ${dateLabel}
                   ${row.engine ? ` · <span class="mono">${escapeHtml(row.engine)}</span>` : ""}
                 </div>
               </div>

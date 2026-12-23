@@ -1,4 +1,4 @@
-/* GradeForge v6.1.1 — Apple HIG Spatial Paper & Markings Workbench, Confidence Canton & 2-Column Table */
+/* GradeForge v6.2.0 — Apple HIG Spatial Paper & Markings Workbench, Confidence Canton & 2-Column Table */
 
 :root {
   --ov-fill-alpha: 0.06;
@@ -1085,7 +1085,7 @@ html[data-highlight-intensity="vivid"] .q-pill-dot { opacity: 0.96; }
   }
 }
 
-/* v6.1.1 — Teacher Save-for-Review Bookmarks, Batch Rows & Floating Review Scroll FAB */
+/* v6.2.0 — Teacher Save-for-Review Bookmarks, Batch Rows & Floating Review Scroll FAB */
 .review-save-btn {
   display: inline-flex;
   align-items: center;
@@ -1195,4 +1195,108 @@ html[data-highlight-intensity="vivid"] .q-pill-dot { opacity: 0.96; }
   .review-scroll-fab {
     display: none !important;
   }
+}
+
+/* v6.2.0 — Smart History Search Toolbar, Filter Chips & Official Metadata Pills */
+.history-toolbar-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.history-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.history-filter-chips[hidden] {
+  display: none !important;
+}
+.history-chip {
+  appearance: none;
+  border: 0.75px solid var(--separator);
+  background: var(--fill-4);
+  color: var(--ink-secondary);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.25;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+.history-chip:hover {
+  background: var(--fill-3);
+  color: var(--ink);
+}
+.history-chip.is-active {
+  background: color-mix(in srgb, var(--apple-blue) 14%, transparent);
+  border-color: color-mix(in srgb, var(--apple-blue) 45%, transparent);
+  color: var(--apple-blue);
+  font-weight: 600;
+}
+.history-chip.is-reset {
+  background: transparent;
+  border-style: dashed;
+  color: var(--muted);
+}
+.history-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 4px;
+}
+.history-code-pill,
+.history-board-pill,
+.history-session-pill,
+.history-review-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 6px;
+  padding: 1.5px 6.5px;
+  font-size: 11px;
+  font-weight: 550;
+  line-height: 1.35;
+}
+.history-code-pill {
+  background: color-mix(in srgb, var(--apple-blue) 11%, transparent);
+  color: var(--apple-blue);
+  border: 0.5px solid color-mix(in srgb, var(--apple-blue) 26%, transparent);
+}
+.history-board-pill {
+  background: var(--fill-4);
+  color: var(--ink-secondary);
+  border: 0.5px solid var(--separator);
+}
+.history-session-pill {
+  background: transparent;
+  color: var(--muted);
+  border: 0.5px solid var(--separator);
+}
+.history-review-pill {
+  background: color-mix(in srgb, var(--amber) 14%, transparent);
+  color: var(--amber);
+  border: 0.5px solid color-mix(in srgb, var(--amber) 34%, transparent);
+}
+.history-result-count {
+  margin: -2px 0 6px 2px;
+  font-variant-numeric: tabular-nums;
+}
+mark.history-hit {
+  background: color-mix(in srgb, var(--apple-blue) 20%, transparent);
+  color: inherit;
+  border-radius: 3px;
+  padding: 0 1.5px;
+}
+[data-theme="dark"] mark.history-hit {
+  background: color-mix(in srgb, var(--apple-blue) 34%, transparent);
+}
+[data-theme="dark"] .history-chip {
+  background: rgb(255 255 255 / 0.06);
+  border-color: rgb(255 255 255 / 0.14);
+}
+[data-theme="dark"] .history-board-pill {
+  background: rgb(255 255 255 / 0.07);
 }

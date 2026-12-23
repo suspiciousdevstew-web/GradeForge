@@ -1,4 +1,4 @@
-// GradeForge v6.1.1 — Classic Spatial Paper & Markings Renderer, Confidence Canton & 2-Column Table
+// GradeForge v6.2.0 — Classic Spatial Paper & Markings Renderer, Confidence Canton & 2-Column Table
 
     const DARK_SCAN_TEST_KEY = "gradeforgeDarkScanReverseTest";
 
@@ -254,6 +254,10 @@
         }
         if (target.closest("#exportPdfButton")) {
           downloadReport("pdf").catch((error) => showToast(error.message));
+          return;
+        }
+        if (target.closest("#exportTranscriptPdfButton")) {
+          downloadReport("pdf", { pdfFormat: "official_transcript" }).catch((error) => showToast(error.message));
           return;
         }
         if (target.closest("#exportHtmlButton")) {
@@ -1017,6 +1021,7 @@
               </button>
               <button class="secondary ${!state.uploadCollapsed ? "is-switched-on" : ""}" type="button" id="toggleUploadPaneBtn" aria-pressed="${!state.uploadCollapsed ? "true" : "false"}">${escapeHtml(state.uploadCollapsed ? t("showUploadPane") : t("hideUploadPane"))}</button>
               <button class="primary" type="button" id="exportPdfButton">${SVG.download}<span>${escapeHtml(t("exportPdf"))}</span></button>
+              <button class="secondary" type="button" id="exportTranscriptPdfButton">${SVG.download}<span>${escapeHtml(t("exportTranscriptPdf") || "Transcript PDF")}</span></button>
               <button class="secondary" type="button" id="exportButton">${SVG.download}<span>${escapeHtml(t("exportWord"))}</span></button>
               <button class="secondary" type="button" id="exportHtmlButton">${SVG.download}<span>${escapeHtml(t("exportHtml"))}</span></button>
               <button class="apple-close-circle" type="button" id="closeMarkingWindowBtn" title="${escapeHtml(t("closeAria"))}" aria-label="${escapeHtml(t("closeAria"))}">${SVG.xmark}</button>

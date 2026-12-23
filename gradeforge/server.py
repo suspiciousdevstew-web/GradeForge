@@ -624,12 +624,37 @@ async def extract_heuristics(
 
 
 @app.get("/api/history")
-def get_history(summary: bool = False) -> list[dict[str, Any]]:
+def get_history(
+    summary: bool = False,
+    q: str = "",
+    subject: str = "",
+    examBoard: str = "",
+    sort: str = "relevance",
+    needsReview: Optional[bool] = None,
+) -> list[dict[str, Any]]:
     if summary and hasattr(history_store, "read_summaries"):
-        return history_store.read_summaries()
-    rows = history_store.read()
-    if summary:
-        return [summarize_history_record(row) for row in rows if isinstance(row, dict)]
+        rows = history_store.read_summaries()
+    else:
+        raw_rows = history_store.read()
+        rows = [summarize_history_record(row) for row in raw_rows if isinstance(row, dict)] if summary else raw_rows
+    has_query = bool(
+        str(q or "").strip()
+        or (str(subject or "").strip() and str(subject).strip().lower() != "all")
+        or (str(examBoard or "").strip() and str(examBoard).strip().lower() != "all")
+        or needsReview is not None
+        or str(sort or "relevance").strip().lower() not in {"", "relevance"}
+    )
+    if has_query:
+        from .history_search import search_history_records
+
+        return search_history_records(
+            rows,
+            query=q,
+            subject=subject,
+            exam_board=examBoard,
+            needs_review=needsReview,
+            sort_by=sort,
+        )
     return rows
 
 
@@ -797,6 +822,9 @@ def update_history_entry(history_id: str, body: dict[str, Any] = Body(...)) -> d
     allowed_fields = {
         "studentName",
         "paperTitle",
+        "paperCode",
+        "examBoard",
+        "examSession",
         "subject",
         "awardedMarks",
         "maxMarks",
@@ -859,11 +887,23 @@ def export_history_entry(history_id: str, body: Optional[dict[str, Any]] = Body(
         raise HTTPException(status_code=404, detail="History entry not found.")
     opts = body if isinstance(body, dict) else {}
     fmt = str(opts.get("format") or "pdf").strip().lower()
+    pdf_format = str(opts.get("pdfFormat") or "annotated").strip().lower()
     student_name = str(opts.get("studentName") or entry.get("studentName") or "Student")
     paper_title = str(opts.get("paperTitle") or entry.get("paperTitle") or entry.get("subject") or "Assessment")
     report_language = str(opts.get("reportLanguage") or entry.get("reportLanguage") or "auto")
+    audit_payload = dict(entry.get("audit") or {})
+    audit_payload.setdefault("reportLanguage", report_language)
+    for m_key in ("paperCode", "examBoard", "examSession", "uploadedAt", "uploadedDate"):
+        if entry.get(m_key) and not audit_payload.get(m_key):
+            audit_payload[m_key] = entry.get(m_key)
     result_dict = {
         "subject": entry.get("subject") or "General",
+        "paperCode": entry.get("paperCode") or audit_payload.get("paperCode") or "",
+        "examBoard": entry.get("examBoard") or audit_payload.get("examBoard") or "",
+        "examSession": entry.get("examSession") or audit_payload.get("examSession") or "",
+        "uploadedAt": entry.get("uploadedAt") or audit_payload.get("uploadedAt") or entry.get("createdAt") or "",
+        "uploadedDate": entry.get("uploadedDate") or audit_payload.get("uploadedDate") or "",
+        "createdAt": entry.get("createdAt") or "",
         "totalAwarded": entry.get("awardedMarks", entry.get("totalAwarded", 0)),
         "maxMarks": entry.get("maxMarks", 100),
         "breakdown": entry.get("breakdown") or [],
@@ -878,12 +918,13 @@ def export_history_entry(history_id: str, body: Optional[dict[str, Any]] = Body(
         "reportNarrative": entry.get("reportNarrative") or "",
         "engine": entry.get("engine") or "GradeForge",
         "warnings": entry.get("warnings") or [],
-        "audit": entry.get("audit") or {"reportLanguage": report_language},
+        "audit": audit_payload,
     }
     return export_report(
         {
             "result": result_dict,
             "format": fmt,
+            "pdfFormat": pdf_format,
             "studentName": student_name,
             "paperTitle": paper_title,
             "reportLanguage": report_language,
@@ -919,13 +960,16 @@ def export_report(body: dict[str, Any] = Body(...)) -> Response:
     paper_title = str(body.get("paperTitle") or result.get("paperTitle") or result.get("subject") or "Assessment")
     report_language = str(body.get("reportLanguage") or "auto")
     fmt = str(body.get("format") or "docx").strip().lower()
+    pdf_format = str(body.get("pdfFormat") or "annotated").strip().lower()
     if fmt == "pdf":
-        fname = safe_export_filename(student_name, paper_title, "pdf")
+        suffix_label = f"{paper_title}_Transcript" if pdf_format == "official_transcript" else paper_title
+        fname = safe_export_filename(student_name, suffix_label, "pdf")
         pdf_bytes = build_pdf_report(
             result,
             student_name=student_name,
             paper_title=paper_title,
             report_language=report_language,
+            pdf_format=pdf_format,
         )
         return Response(
             content=pdf_bytes,

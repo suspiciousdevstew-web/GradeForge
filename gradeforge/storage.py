@@ -33,22 +33,58 @@ def new_id(prefix: str) -> str:
     return f"{prefix}_{uuid.uuid4().hex[:12]}"
 
 
+SUMMARY_SCHEMA_VERSION = 2
+
+
 def summarize_history_record(row: dict[str, Any]) -> dict[str, Any]:
     """Build lightweight history summary without multi-MB base64 scriptPages or full breakdown."""
+    from .paper_metadata import backfill_history_metadata
+    from .utils import grade_band_for_percentage
+
     awarded = row.get("awardedMarks", row.get("totalAwarded", 0))
+    max_m = row.get("maxMarks", 100)
+    try:
+        pct = (float(awarded or 0.0) / max(0.5, float(max_m or 100.0))) * 100.0
+    except (TypeError, ValueError):
+        pct = 0.0
     audit = row.get("audit") if isinstance(row.get("audit"), dict) else {}
     script_pages = row.get("scriptPages") or []
     breakdown = row.get("breakdown") or []
+    if not (row.get("paperCode") and row.get("examBoard") and row.get("uploadedAt")):
+        meta_bf = backfill_history_metadata(row)
+    else:
+        meta_bf = {
+            "paperCode": str(row.get("paperCode") or audit.get("paperCode") or ""),
+            "examBoard": str(row.get("examBoard") or audit.get("examBoard") or ""),
+            "examSession": str(row.get("examSession") or audit.get("examSession") or ""),
+            "uploadedAt": str(row.get("uploadedAt") or audit.get("uploadedAt") or row.get("createdAt") or ""),
+            "uploadedDate": str(row.get("uploadedDate") or audit.get("uploadedDate") or str(row.get("createdAt") or "")[:10])[:10],
+            "sourceFileNames": list(row.get("sourceFileNames") or audit.get("sourceFileNames") or []),
+            "metadataSource": str(row.get("metadataSource") or audit.get("metadataSource") or "default"),
+        }
+    q_nums = [
+        str(item.get("questionNumber") or "").strip()
+        for item in breakdown[:40]
+        if isinstance(item, dict) and str(item.get("questionNumber") or "").strip()
+    ]
     return {
         "id": row.get("id"),
         "createdAt": row.get("createdAt"),
         "updatedAt": row.get("updatedAt"),
+        "uploadedAt": meta_bf["uploadedAt"],
+        "uploadedDate": meta_bf["uploadedDate"],
         "studentName": row.get("studentName") or "Student",
         "paperTitle": row.get("paperTitle") or row.get("subject") or "Assessment",
+        "paperCode": meta_bf["paperCode"],
+        "examBoard": meta_bf["examBoard"],
+        "examSession": meta_bf["examSession"],
+        "sourceFileNames": meta_bf["sourceFileNames"],
+        "metadataSource": meta_bf["metadataSource"],
         "subject": row.get("subject") or "General",
         "awardedMarks": awarded,
         "totalAwarded": awarded,
-        "maxMarks": row.get("maxMarks", 100),
+        "maxMarks": max_m,
+        "gradeBand": str(row.get("gradeBand") or grade_band_for_percentage(pct)),
         "engine": row.get("engine") or "GradeForge",
         "reportLanguage": row.get("reportLanguage") or "auto",
         "overallFeedback": row.get("overallFeedback") or "",
@@ -66,11 +102,18 @@ def summarize_history_record(row: dict[str, Any]) -> dict[str, Any]:
             "markingAuthority": audit.get("markingAuthority"),
             "reportLanguage": audit.get("reportLanguage") or row.get("reportLanguage") or "auto",
             "historyId": row.get("id"),
+            "paperCode": meta_bf["paperCode"],
+            "examBoard": meta_bf["examBoard"],
+            "examSession": meta_bf["examSession"],
+            "uploadedAt": meta_bf["uploadedAt"],
+            "uploadedDate": meta_bf["uploadedDate"],
         },
+        "questionNumbers": q_nums,
         "pageCount": len(script_pages),
         "questionCount": len(breakdown),
         "hasSpatialPages": bool(script_pages),
         "isSummaryStub": True,
+        "summarySchemaVersion": SUMMARY_SCHEMA_VERSION,
     }
 
 
@@ -352,8 +395,12 @@ class SqliteListStore:
             try:
                 self._migrate_legacy_json_unlocked(conn)
                 missing = conn.execute(
-                    "SELECT id, payload_json FROM collection_items WHERE collection = ? AND summary_json IS NULL",
-                    (self.collection,),
+                    """
+                    SELECT id, payload_json, summary_json FROM collection_items
+                    WHERE collection = ?
+                      AND (summary_json IS NULL OR summary_json NOT LIKE ?)
+                    """,
+                    (self.collection, f'%"summarySchemaVersion": {SUMMARY_SCHEMA_VERSION}%'),
                 ).fetchall()
                 if missing:
                     for m in missing:
