@@ -675,8 +675,8 @@
 
     async function clearHistory() {
       await api("/api/history", { method: "DELETE" });
-      await refreshHistory();
-      await refreshStatus();
+      state._lastReviewsDomSig = "";
+      await Promise.all([refreshHistory(), refreshReviews(), refreshStatus()]);
     }
 
     async function clearHeuristics() {
@@ -701,7 +701,8 @@
 
     async function deleteHistoryItem(id) {
       await api(`/api/history/${encodeURIComponent(id)}`, { method: "DELETE" });
-      await Promise.all([refreshHistory(), refreshStatus()]);
+      state._lastReviewsDomSig = "";
+      await Promise.all([refreshHistory(), refreshReviews(), refreshStatus()]);
     }
 
     function shortModelBadge(modelId) {

@@ -734,6 +734,31 @@ def delete_review(review_id: str) -> dict[str, bool]:
     return {"deleted": review_store.delete(review_id)}
 
 
+@app.delete("/api/reviews")
+def clear_reviews(status: str = "") -> dict[str, Any]:
+    """Clear all saved review items, or only those matching a given status (`open`, `reviewed`, `dismissed`, `closed`)."""
+    wanted = str(status or "").strip().lower()
+    if not wanted:
+        count = review_store.count()
+        review_store.clear()
+        return {"cleared": True, "deleted": count}
+    if wanted == "closed":
+        drop_statuses = {"reviewed", "dismissed"}
+    elif wanted in {"open", "reviewed", "dismissed"}:
+        drop_statuses = {wanted}
+    else:
+        raise HTTPException(
+            status_code=400,
+            detail="Review clear status must be empty, open, reviewed, dismissed, or closed.",
+        )
+    rows = review_store.read()
+    remaining = [row for row in rows if str(row.get("status") or "open").lower() not in drop_statuses]
+    deleted_count = len(rows) - len(remaining)
+    if deleted_count:
+        review_store.write(remaining)
+    return {"cleared": True, "deleted": deleted_count}
+
+
 @app.post("/api/feedback")
 def add_feedback(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
     if not isinstance(body, dict):
@@ -934,12 +959,19 @@ def export_history_entry(history_id: str, body: Optional[dict[str, Any]] = Body(
 
 @app.delete("/api/history/{history_id}")
 def delete_history_entry(history_id: str) -> dict[str, bool]:
-    return {"deleted": history_store.delete(history_id)}
+    deleted = history_store.delete(history_id)
+    if deleted:
+        rows = review_store.read()
+        remaining = [row for row in rows if row.get("historyId") != history_id]
+        if len(remaining) != len(rows):
+            review_store.write(remaining)
+    return {"deleted": deleted}
 
 
 @app.delete("/api/history")
 def clear_history() -> dict[str, bool]:
     history_store.clear()
+    review_store.clear()
     return {"cleared": True}
 
 

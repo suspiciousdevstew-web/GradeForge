@@ -483,6 +483,19 @@
           updateReviewStatus(statusBtn.dataset.reviewId, statusBtn.dataset.reviewStatus).catch((err) => showToast((err && err.message) || String(err)));
           return;
         }
+        const delBtn = target.closest("[data-delete-review]");
+        if (delBtn) {
+          e.stopPropagation();
+          deleteReviewItem(delBtn.dataset.deleteReview).catch((err) => showToast((err && err.message) || String(err)));
+          return;
+        }
+        const clearBtn = target.closest("[data-clear-reviews]");
+        if (clearBtn) {
+          e.stopPropagation();
+          const scope = clearBtn.dataset.clearReviews === "all" ? "" : (clearBtn.dataset.clearReviews || "");
+          clearReviews(scope).catch((err) => showToast((err && err.message) || String(err)));
+          return;
+        }
         const openBtn = target.closest("[data-open-review]");
         if (openBtn) {
           const rows = Array.isArray(state.reviews) ? state.reviews : [];
@@ -507,9 +520,10 @@
       if (!panel) return;
       ensureReviewQueueDelegation(panel);
       const rows = Array.isArray(state.reviews) ? state.reviews : [];
-      const openRows = rows.filter((row) => String(row.status || "open") === "open");
-      const displayRows = openRows.length ? openRows : rows.slice(0, 6);
-      const domSig = `${state.language}|${openRows.length}|${displayRows.map((r) => `${r.id}:${r.status || "open"}:${r.questionNumber}:${r.pointId || ""}`).join(",")}`;
+      const activeRows = rows.filter((row) => String(row.status || "open") !== "dismissed");
+      const openRows = activeRows.filter((row) => String(row.status || "open") === "open");
+      const displayRows = openRows.length ? openRows : activeRows.slice(0, 6);
+      const domSig = `${state.language}|${rows.length}|${activeRows.length}|${openRows.length}|${displayRows.map((r) => `${r.id}:${r.status || "open"}:${r.questionNumber}:${r.pointId || ""}`).join(",")}`;
       if (state._lastReviewsDomSig === domSig && panel.childElementCount > 0) {
         if (typeof syncSavedReviewButtonsDom === "function") syncSavedReviewButtonsDom();
         return;
@@ -523,7 +537,10 @@
       panel.innerHTML = `
         <div class="panel-header" style="padding:0 0 9px;">
           <div><h3 class="panel-title">${escapeHtml(t("reviewQueue"))}</h3><div class="small muted">${escapeHtml(t("reviewQueueSub"))}</div></div>
-          <span class="badge-mini">${openRows.length} ${escapeHtml(t("reviewOpen"))}</span>
+          <div class="actions" style="gap:8px;">
+            <span class="badge-mini">${openRows.length} ${escapeHtml(t("reviewOpen"))}</span>
+            <button class="danger" type="button" data-clear-reviews="all" style="min-height:26px;padding:0 9px;font-size:11.5px;">${escapeHtml(t("clearReviewsBtn") || "Clear All")}</button>
+          </div>
         </div>
         <div class="stack" style="gap:7px;">
           ${displayRows.map((row) => {
@@ -540,6 +557,7 @@
                 <button class="secondary" type="button" data-open-review="${escapeHtml(row.id || "")}" style="min-height:28px;padding:0 9px;font-size:12px;">${escapeHtml(t("openSavedPaper"))}</button>
                 ${status === "open" ? `<button class="ghost" type="button" data-review-status="reviewed" data-review-id="${escapeHtml(row.id || "")}" style="min-height:28px;padding:0 8px;font-size:12px;">${escapeHtml(t("markReviewed"))}</button>` : `<button class="ghost" type="button" data-review-status="open" data-review-id="${escapeHtml(row.id || "")}" style="min-height:28px;padding:0 8px;font-size:12px;">${escapeHtml(t("reopenReview"))}</button>`}
                 ${status === "open" ? `<button class="ghost" type="button" data-review-status="dismissed" data-review-id="${escapeHtml(row.id || "")}" style="min-height:28px;padding:0 8px;font-size:12px;">${escapeHtml(t("dismissReview"))}</button>` : ""}
+                <button class="danger" type="button" data-delete-review="${escapeHtml(row.id || "")}" title="${escapeHtml(t("deleteReviewAria") || "Delete")}" aria-label="${escapeHtml(t("deleteReviewAria") || "Delete")}" style="min-height:28px;padding:0 9px;font-size:12px;">×</button>
               </div>
             </article>`;
           }).join("")}
@@ -608,8 +626,27 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status })
       });
-      await refreshReviews();
+      state._lastReviewsDomSig = "";
+      await Promise.all([refreshReviews(), refreshStatus()]);
       syncSavedReviewButtonsDom();
+    }
+
+    async function deleteReviewItem(id) {
+      if (!id) return;
+      await api(`/api/reviews/${encodeURIComponent(id)}`, { method: "DELETE" });
+      state._lastReviewsDomSig = "";
+      await Promise.all([refreshReviews(), refreshStatus()]);
+      syncSavedReviewButtonsDom();
+      showToast(t("removedFromReview"));
+    }
+
+    async function clearReviews(status = "") {
+      const url = status ? `/api/reviews?status=${encodeURIComponent(status)}` : "/api/reviews";
+      await api(url, { method: "DELETE" });
+      state._lastReviewsDomSig = "";
+      await Promise.all([refreshReviews(), refreshStatus()]);
+      syncSavedReviewButtonsDom();
+      showToast(t("reviewsCleared") || "Saved reviews cleared.");
     }
 
     async function saveReviewItem(questionNumber, pointId = "") {
@@ -622,7 +659,8 @@
       const existing = findOpenReviewItem(questionNumber, ptStr);
       if (existing && existing.id) {
         await api(`/api/reviews/${encodeURIComponent(existing.id)}`, { method: "DELETE" });
-        await refreshReviews();
+        state._lastReviewsDomSig = "";
+        await Promise.all([refreshReviews(), refreshStatus()]);
         syncSavedReviewButtonsDom();
         showToast(t("removedFromReview"));
         return;
@@ -662,7 +700,8 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
       });
-      await refreshReviews();
+      state._lastReviewsDomSig = "";
+      await Promise.all([refreshReviews(), refreshStatus()]);
       syncSavedReviewButtonsDom();
       showToast(t("savedForReview"));
     }
