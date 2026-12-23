@@ -1,4 +1,4 @@
-/* GradeForge v6.1.0 — Apple HIG Spatial Paper & Markings Workbench, Confidence Canton & 2-Column Table */
+/* GradeForge v6.1.1 — Apple HIG Spatial Paper & Markings Workbench, Confidence Canton & 2-Column Table */
 
 :root {
   --ov-fill-alpha: 0.06;
@@ -1082,5 +1082,117 @@ html[data-highlight-intensity="vivid"] .q-pill-dot { opacity: 0.96; }
     position: static !important;
     transform: none !important;
     margin-bottom: 10px;
+  }
+}
+
+/* v6.1.1 — Teacher Save-for-Review Bookmarks, Batch Rows & Floating Review Scroll FAB */
+.review-save-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.review-save-btn.is-compact {
+  min-height: 24px;
+  height: 24px;
+  padding: 0 8px;
+  font-size: calc(10.5px * var(--ui-scale, 1));
+}
+.review-save-btn.is-saved,
+.scheme-anchor-card.is-expanded .review-save-btn.is-saved,
+[data-theme="dark"] .review-save-btn.is-saved,
+[data-theme="dark"] .scheme-anchor-card.is-expanded .review-save-btn.is-saved {
+  background: var(--blue-soft);
+  color: var(--apple-blue);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--apple-blue) 26%, transparent);
+}
+.review-save-btn.is-saved .sf-icon {
+  color: var(--apple-blue) !important;
+}
+.review-queue-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.review-queue-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--apple-blue);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.batch-student-row {
+  content-visibility: auto;
+  contain-intrinsic-size: 58px;
+}
+#batchUploadPanel[hidden] {
+  display: none !important;
+}
+.review-scroll-fab {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.94);
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.10), 0 1px 3px rgb(0 0 0 / 0.06);
+  overflow: hidden;
+  transition: opacity 160ms var(--easing-apple-fluid), transform 160ms var(--easing-apple-fluid);
+}
+.review-scroll-fab[hidden] {
+  display: none !important;
+}
+.review-scroll-fab-btn {
+  width: 38px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, transform 120ms var(--easing-apple-fluid), opacity 140ms ease;
+}
+.review-scroll-fab-btn:hover {
+  background: var(--fill-3);
+  color: var(--apple-blue);
+}
+.review-scroll-fab-btn:active {
+  transform: scale(0.93);
+}
+.review-scroll-fab-btn.is-at-edge {
+  opacity: 0.36;
+}
+.review-scroll-fab-btn .sf-icon.is-up {
+  transform: rotate(180deg);
+}
+.review-scroll-fab-sep {
+  width: 22px;
+  height: 0.5px;
+  background: var(--separator);
+}
+[data-theme="dark"] .review-scroll-fab {
+  background: rgb(36 36 38 / 0.94);
+  border-color: rgb(255 255 255 / 0.14);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.44);
+}
+@media print {
+  .review-scroll-fab {
+    display: none !important;
   }
 }

@@ -1,4 +1,4 @@
-// GradeForge v6.1.0 — Classic Spatial Paper & Markings Renderer, Confidence Canton & 2-Column Table
+// GradeForge v6.1.1 — Classic Spatial Paper & Markings Renderer, Confidence Canton & 2-Column Table
 
     const DARK_SCAN_TEST_KEY = "gradeforgeDarkScanReverseTest";
 
@@ -236,6 +236,18 @@
         }
 
         // Top action bar
+        if (target.closest("#backToBatchBtn")) {
+          activateTab("batch");
+          return;
+        }
+        if (target.closest("#openReviewQueueBtn")) {
+          activateTab("history");
+          requestAnimationFrame(() => {
+            const qPanel = $("#reviewQueuePanel");
+            if (qPanel) qPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+          });
+          return;
+        }
         if (target.closest("#exportButton")) {
           downloadReport("docx").catch((error) => showToast(error.message));
           return;
@@ -553,6 +565,9 @@
           ScrollDockController.invalidate();
           ScrollDockController.syncListeners();
         }
+        if (typeof syncReviewScrollFabVisibility === "function") {
+          syncReviewScrollFabVisibility();
+        }
         return;
       }
       state._lastRecentIdleSig = "";
@@ -641,9 +656,7 @@
           const quoteHtml = pt.verbatimQuote
             ? `<div class="muted small" style="margin-top:3px;">“${escapeHtml(pt.verbatimQuote)}”${hasBox ? ` · <u>${escapeHtml(t("highlightedOnScript"))}</u>` : ""}</div>`
             : "";
-          const reviewButton = (st !== "awarded" && st !== "ecf_awarded")
-            ? `<button type="button" class="q-expand-btn review-save-btn" data-save-review="1" data-review-q="${escapeHtml(qKey)}" data-review-point="${escapeHtml(String(pt.pointId || ""))}" title="${escapeHtml(t("saveForReview"))}">${escapeHtml(t("saveForReview"))}</button>`
-            : "";
+          const reviewButton = buildSaveReviewBtnHtml(qKey, String(pt.pointId || ""), { compact: true });
           return `
             <div class="pt-row ${cls} clickable-pt" data-pt-jump-q="${escapeHtml(qKey)}" data-pt-jump-id="${escapeHtml(String(pt.pointId || ""))}">
               <div class="pt-head">
@@ -697,7 +710,10 @@
               <span>/ ${number(row.maxQuestionMarks)}</span>
               <span class="badge-mini mono">${qConfPct}${t("confSuffix")}</span>
             </div>
-            <button type="button" class="q-expand-btn" data-expand-q="${escapeHtml(qKey)}">${escapeHtml(t("collapse"))}</button>
+            <div class="actions" style="gap:6px;">
+              ${buildSaveReviewBtnHtml(qKey, "", { compact: false })}
+              <button type="button" class="q-expand-btn" data-expand-q="${escapeHtml(qKey)}">${escapeHtml(t("collapse"))}</button>
+            </div>
           </div>
           ${explanationCellHtml}
         `;
@@ -734,6 +750,7 @@
               </div>
               <div class="micro-bar-right">
                 <span class="status-chip ${stCls}">${number(row.marks)}/${number(row.maxQuestionMarks)}</span>
+                ${buildSaveReviewBtnHtml(qKey, "", { compact: true })}
                 <button type="button" class="q-expand-btn" data-expand-q="${escapeHtml(qKey)}" aria-expanded="${isExpanded ? "true" : "false"}">${expandBtnLabel}</button>
               </div>
             </div>
@@ -918,6 +935,7 @@
                     <input class="override-input" type="number" min="0" max="${Number(row.maxQuestionMarks)}" step="0.5" value="${Number(row.marks)}" data-override-idx="${idx}" title="${t("overrideScore")}">
                     <span>/ ${number(row.maxQuestionMarks)}</span>
                   </div>
+                  ${buildSaveReviewBtnHtml(qKey, "", { compact: false })}
                 </div>
                 ${explanationCellHtml}
               </td>
@@ -991,6 +1009,12 @@
             </div>
 
             <div class="actions">
+              ${state.batchResult ? `<button class="secondary" type="button" id="backToBatchBtn">${escapeHtml(t("backToBatchBtn"))}</button>` : ""}
+              <button class="secondary review-queue-pill" type="button" id="openReviewQueueBtn">
+                <span class="sf-icon sf-book sf-13" aria-hidden="true"></span>
+                <span>${escapeHtml(t("openSavedReviewsBtn"))}</span>
+                ${(() => { const cnt = (Array.isArray(state.reviews) ? state.reviews : []).filter((r) => String(r.status || "open") === "open").length; return cnt > 0 ? `<span class="review-queue-count">${cnt}</span>` : ""; })()}
+              </button>
               <button class="secondary ${!state.uploadCollapsed ? "is-switched-on" : ""}" type="button" id="toggleUploadPaneBtn" aria-pressed="${!state.uploadCollapsed ? "true" : "false"}">${escapeHtml(state.uploadCollapsed ? t("showUploadPane") : t("hideUploadPane"))}</button>
               <button class="primary" type="button" id="exportPdfButton">${SVG.download}<span>${escapeHtml(t("exportPdf"))}</span></button>
               <button class="secondary" type="button" id="exportButton">${SVG.download}<span>${escapeHtml(t("exportWord"))}</span></button>
@@ -1117,5 +1141,86 @@
       if (typeof ScrollDockController !== "undefined") {
         ScrollDockController.invalidate();
         ScrollDockController.syncListeners();
+      }
+      if (typeof syncReviewScrollFabVisibility === "function") {
+        syncReviewScrollFabVisibility();
+      }
+    }
+
+    function buildSaveReviewBtnHtml(qKey, pointId = "", { compact = false } = {}) {
+      const saved = Boolean(typeof findOpenReviewItem === "function" && findOpenReviewItem(qKey, pointId));
+      const iconCls = saved ? "sf-check-circle" : "sf-book";
+      const label = compact
+        ? (saved ? t("savedReviewShort") : t("saveReviewShort"))
+        : (saved ? t("savedForReview") : t("saveForReview"));
+      const tip = saved ? t("savedForReview") : t("saveForReview");
+      return `<button type="button" class="q-expand-btn review-save-btn${compact ? " is-compact" : ""}${saved ? " is-saved" : ""}" data-save-review="1" data-review-q="${escapeHtml(qKey)}" data-review-point="${escapeHtml(pointId)}" aria-pressed="${saved ? "true" : "false"}" title="${escapeHtml(tip)}"><span class="sf-icon ${iconCls} sf-11" aria-hidden="true"></span><span>${escapeHtml(label)}</span></button>`;
+    }
+
+    let _reviewScrollFabBound = false;
+    let _reviewScrollFabRaf = 0;
+
+    function updateReviewScrollFabEdges() {
+      const fab = $("#reviewScrollFab");
+      if (!fab || fab.hidden) return;
+      const topBtn = $("#scrollReviewTopBtn");
+      const botBtn = $("#scrollReviewBottomBtn");
+      const inner = document.querySelector("#view-mark [data-scroll-inner]");
+      const winY = window.scrollY || 0;
+      const winMax = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      const inY = inner ? (inner.scrollTop || 0) : 0;
+      const inMax = inner ? Math.max(0, inner.scrollHeight - inner.clientHeight) : 0;
+      const atTop = winY <= 4 && inY <= 4;
+      const atBottom = (winMax <= 4 || winY >= winMax - 4) && (inMax <= 4 || inY >= inMax - 4);
+      if (topBtn) topBtn.classList.toggle("is-at-edge", atTop);
+      if (botBtn) botBtn.classList.toggle("is-at-edge", atBottom);
+    }
+
+    function scheduleReviewScrollFabEdges() {
+      if (_reviewScrollFabRaf) return;
+      _reviewScrollFabRaf = requestAnimationFrame(() => {
+        _reviewScrollFabRaf = 0;
+        updateReviewScrollFabEdges();
+      });
+    }
+
+    function bindReviewScrollFabOnce() {
+      if (_reviewScrollFabBound) return;
+      const fab = $("#reviewScrollFab");
+      if (!fab) return;
+      _reviewScrollFabBound = true;
+      const scrollBoth = (toBottom) => {
+        const behavior = (state.prefs && state.prefs.reduceMotion) ? "auto" : "smooth";
+        state.userScrolledWorkbench = true;
+        state.pendingInitialWorkbenchAlign = false;
+        const inner = document.querySelector("#view-mark [data-scroll-inner]");
+        if (inner) {
+          inner.scrollTo({ top: toBottom ? inner.scrollHeight : 0, behavior });
+        }
+        const winTarget = toBottom ? Math.max(0, document.documentElement.scrollHeight - window.innerHeight) : 0;
+        window.scrollTo({ top: winTarget, behavior });
+        setTimeout(scheduleReviewScrollFabEdges, 220);
+      };
+      const topBtn = $("#scrollReviewTopBtn");
+      const botBtn = $("#scrollReviewBottomBtn");
+      if (topBtn) topBtn.addEventListener("click", () => scrollBoth(false));
+      if (botBtn) botBtn.addEventListener("click", () => scrollBoth(true));
+      window.addEventListener("scroll", scheduleReviewScrollFabEdges, { passive: true });
+      window.addEventListener("resize", scheduleReviewScrollFabEdges, { passive: true });
+    }
+
+    function syncReviewScrollFabVisibility() {
+      const fab = $("#reviewScrollFab");
+      if (!fab) return;
+      bindReviewScrollFabOnce();
+      const shouldShow = state.activeTab === "mark" && Boolean(state.result);
+      fab.hidden = !shouldShow;
+      if (shouldShow) {
+        const inner = document.querySelector("#view-mark [data-scroll-inner]");
+        if (inner && inner.dataset.fabScrollBound !== "1") {
+          inner.dataset.fabScrollBound = "1";
+          inner.addEventListener("scroll", scheduleReviewScrollFabEdges, { passive: true });
+        }
+        scheduleReviewScrollFabEdges();
       }
     }

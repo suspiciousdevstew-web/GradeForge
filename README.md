@@ -1,19 +1,27 @@
 # GradeForge — AI Paper Marking Workbench
 
 [![CI](https://github.com/suspiciousdevstew-web/GradeForge/actions/workflows/ci.yml/badge.svg)](https://github.com/suspiciousdevstew-web/GradeForge/actions/workflows/ci.yml)
-[![Release v6.1.0](https://img.shields.io/badge/release-v6.1.0-007AFF.svg)](https://github.com/suspiciousdevstew-web/GradeForge/releases/tag/v6.1.0)
+[![Release v6.1.1](https://img.shields.io/badge/release-v6.1.1-007AFF.svg)](https://github.com/suspiciousdevstew-web/GradeForge/releases/tag/v6.1.1)
 [![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/License-PolyForm_Noncommercial_1.0.0-blue.svg)](./LICENSE)
 
 ## Download macOS App
 
-- **Direct sealed macOS installer (`.dmg`, Apple Silicon / arm64)**: [`GradeForge-6.1.0.dmg`](https://github.com/suspiciousdevstew-web/GradeForge/releases/download/v6.1.0/GradeForge-6.1.0.dmg). See the GitHub release for the verified SHA-256 digest.
+- **Direct sealed macOS installer (`.dmg`, Apple Silicon / arm64)**: [`GradeForge-6.1.1.dmg`](https://github.com/suspiciousdevstew-web/GradeForge/releases/download/v6.1.1/GradeForge-6.1.1.dmg). See the GitHub release for the verified SHA-256 digest.
 - **macOS compatibility**: built and smoke-tested on Apple Silicon with macOS 27.0. Intel Macs are not supported by this DMG. This build has an ad-hoc signature and is not notarized, so macOS may show a first-launch warning.
 - **All Releases**: [github.com/suspiciousdevstew-web/GradeForge/releases](https://github.com/suspiciousdevstew-web/GradeForge/releases)
-- **Version Release Notes & Download Issues**: [Release Issues (`v3.2.0` → `v6.1.0`)](https://github.com/suspiciousdevstew-web/GradeForge/issues?q=label%3Arelease)
+- **Version Release Notes & Download Issues**: [Release Issues (`v3.2.0` → `v6.1.1`)](https://github.com/suspiciousdevstew-web/GradeForge/issues?q=label%3Arelease)
 
 GradeForge marks scanned or typed student exam scripts against an uploaded mark scheme — or **autonomously synthesizes an exam-board atomic mark scheme (`M1` / `dM1` / `A1` / `B1`)** when the Mark Scheme is omitted, guided by official Edexcel/CAIE/AP/IB rules and optional uploaded Marker Guidelines PDFs. It OCRs handwritten and printed pages on-device, grades each point with your chosen AI provider plus deterministic checks (SymPy maths equivalence, OpenCV graph checks, examiner gates), and presents an Apple HIG spatial side-by-side review workbench with semantic Apple annotations, light/dark appearance with dark-mode scanned script smart-invert, dynamic macOS accents, live text size & vibrance controls, bilingual **English / 简体中文** UI, and one-click PDF / Word / HTML export.
 
-## What's New in `v6.1.0` — 94.64% 43-Paper Accuracy & Embedded Neural Verification
+## What's New in `v6.1.1` — Multi-Paper Autonomous Batch Marking, Teacher Review Bookmarks & Quick Scroll
+
+- **Smart Multi-Paper Batch Marking**: When no Mark Scheme or Blank Question Paper is uploaded, `run_batch_marking()` now pre-extracts each script once (parallelized), fingerprints printed paper codes/years/sessions/stems, clusters distinct exams, and synthesizes one autonomous mark scheme per distinct assessment — while homogeneous class batches still share a single rubric. Adds `Total Marks` & optional `Blank Question Paper` inputs, safer serial concurrency for `gemini`/`vsapi` gateways, mixed-`maxMarks`-safe class summary math, and aligns the UI default reasoning effort to **`medium`** (`microModerationMode="auto_uncertain"`).
+- **Close / New Batch Workflow**: Auto-collapses the batch upload panel on completion, adds **Show/Hide Upload**, **New Batch**, **Reset**, and circular **Close (`×`)** controls on Batch results, **← Batch Results** when inspecting a student paper (with full `activeHistoryId` session hydration), and live background batch progress in the persistent session bar.
+- **Restored Teacher "Save for Review" Controls**: Supports both question-level and point-level bookmark toggling (`POST` / `DELETE /api/reviews`) with in-place UI updates across every collapsed/expanded question card header, card drawer, Marking Ledger row, and **all** atomic mark-point rows, plus a **Saved Review** count pill in the review toolbar and auto-scroll-to-question when reopening saved items.
+- **Floating Review Scroll Controls**: Adds a bottom-right **Scroll to Top / Bottom** pill (`#reviewScrollFab`) on the Review page synchronized across both `#spatialViewport` and `window` (compositor-clean, zero `backdrop-filter`, dark-mode ready, print-hidden).
+- **UI & Engine Refinements**: Event delegation + DOM signature caching on batch results and saved review queues, `content-visibility: auto` on batch table rows, and rAF-coalesced passive scroll edge dimming.
+
+## Included from `v6.1.0` — 94.64% 43-Paper Accuracy & Embedded Neural Verification
 
 Verified across **all 43 / 43 real scanned exam & custom homework scripts** (`3,861` marks, `17` unique official Mark Scheme PDFs, `17` distinct student handwritings) against the calibrated Blind Gemini Pro reference (`mean |Gemini − Human GT| = 2.50m`), with **`0 / 43` errors**, **`0 / 43` fallback warnings**, and **`0 / 43` max-mark parse mismatches**:
 

@@ -1,4 +1,4 @@
-// GradeForge v6.1.0 — Classic History, Rules, Feedback & Auth Recovery
+// GradeForge v6.1.1 — Classic History, Rules, Feedback & Auth Recovery
 
     function highlightEvidenceInText(rawText, terms) {
       const source = String(rawText || "");
@@ -358,14 +358,77 @@
       return key === "reviewed" ? t("reviewReviewed") : (key === "dismissed" ? t("reviewDismissed") : t("reviewOpen"));
     }
 
+    function resetBatchSession({ keepUploadOpen = true } = {}) {
+      const form = $("#batchForm");
+      if (form) form.reset();
+      ["batchStudentPapersList", "batchMarkSchemeList", "batchQuestionPaperList", "batchMarkerSpecsList"].forEach((id) => {
+        const node = document.getElementById(id);
+        if (node) node.textContent = "";
+      });
+      state.batchResult = null;
+      if (typeof setBatchUploadCollapsed === "function") {
+        setBatchUploadCollapsed(!keepUploadOpen);
+      } else {
+        state.batchUploadCollapsed = !keepUploadOpen;
+        const panel = $("#batchUploadPanel");
+        if (panel) panel.hidden = !keepUploadOpen;
+      }
+      updateDropzoneStates();
+      populateModelSelects();
+      if (typeof renderBatchResult === "function") renderBatchResult(null);
+      if (typeof renderPersistentSessionBar === "function") renderPersistentSessionBar();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+    if (typeof window !== "undefined") {
+      window.resetBatchSession = resetBatchSession;
+    }
+
+    function ensureReviewQueueDelegation(panel) {
+      if (!panel || panel.dataset.delegatedBound === "1") return;
+      panel.dataset.delegatedBound = "1";
+      panel.addEventListener("click", async (e) => {
+        const target = e.target instanceof Element ? e.target : null;
+        if (!target) return;
+        const statusBtn = target.closest("[data-review-status]");
+        if (statusBtn) {
+          updateReviewStatus(statusBtn.dataset.reviewId, statusBtn.dataset.reviewStatus).catch((err) => showToast((err && err.message) || String(err)));
+          return;
+        }
+        const openBtn = target.closest("[data-open-review]");
+        if (openBtn) {
+          const rows = Array.isArray(state.reviews) ? state.reviews : [];
+          const row = rows.find((item) => item.id === openBtn.dataset.openReview);
+          if (!row || !row.historyId) return;
+          await openHistoryEntry(row.historyId);
+          if (row.questionNumber) {
+            const qKey = String(row.questionNumber);
+            if (typeof state._setCardExpandedState === "function") {
+              state._setCardExpandedState(qKey, true);
+            }
+            if (typeof focusQuestionInWorkbench === "function") {
+              setTimeout(() => focusQuestionInWorkbench(qKey, { scroll: true, pointId: row.pointId || null }), 90);
+            }
+          }
+        }
+      });
+    }
+
     function renderReviews() {
       const panel = $("#reviewQueuePanel");
       if (!panel) return;
+      ensureReviewQueueDelegation(panel);
       const rows = Array.isArray(state.reviews) ? state.reviews : [];
       const openRows = rows.filter((row) => String(row.status || "open") === "open");
       const displayRows = openRows.length ? openRows : rows.slice(0, 6);
+      const domSig = `${state.language}|${openRows.length}|${displayRows.map((r) => `${r.id}:${r.status || "open"}:${r.questionNumber}:${r.pointId || ""}`).join(",")}`;
+      if (state._lastReviewsDomSig === domSig && panel.childElementCount > 0) {
+        if (typeof syncSavedReviewButtonsDom === "function") syncSavedReviewButtonsDom();
+        return;
+      }
+      state._lastReviewsDomSig = domSig;
       if (!displayRows.length) {
         panel.innerHTML = `<div class="empty" style="min-height:110px;padding:14px 8px;">${SVG.emptyHistory}<div class="empty-sub">${escapeHtml(t("noSavedReviews"))}</div></div>`;
+        if (typeof syncSavedReviewButtonsDom === "function") syncSavedReviewButtonsDom();
         return;
       }
       panel.innerHTML = `
@@ -377,7 +440,7 @@
           ${displayRows.map((row) => {
             const status = String(row.status || "open");
             const target = `${row.studentName || t("studentCol")} · ${row.paperTitle || t("markedPaperFallback")}`;
-            const point = row.markCode || row.pointId || t("reviewPoint");
+            const point = row.markCode || row.pointId || t("reviewQuestion");
             return `<article class="history-row-card" style="cursor:default;">
               <div style="min-width:0;flex:1 1 auto;">
                 <div class="actions" style="gap:6px;"><span class="badge-mini mono">Q${escapeHtml(row.questionNumber || "?")}</span><span class="badge-mini">${escapeHtml(point)}</span><span class="badge-mini">${escapeHtml(reviewStatusLabel(status))}</span></div>
@@ -392,14 +455,60 @@
             </article>`;
           }).join("")}
         </div>`;
-      panel.querySelectorAll("[data-review-status]").forEach((btn) => {
-        btn.addEventListener("click", () => updateReviewStatus(btn.dataset.reviewId, btn.dataset.reviewStatus));
-      });
-      panel.querySelectorAll("[data-open-review]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const row = rows.find((item) => item.id === btn.dataset.openReview);
-          if (row && row.historyId) openHistoryEntry(row.historyId);
-        });
+      if (typeof syncSavedReviewButtonsDom === "function") syncSavedReviewButtonsDom();
+    }
+
+    function findOpenReviewItem(questionNumber, pointId = "") {
+      const historyId = state.activeHistoryId || (state.result && state.result.audit && state.result.audit.historyId) || "";
+      const qStr = String(questionNumber || "");
+      const ptStr = String(pointId || "");
+      const rows = Array.isArray(state.reviews) ? state.reviews : [];
+      return rows.find((row) => (
+        String(row.status || "open") === "open"
+        && (!historyId || row.historyId === historyId)
+        && String(row.questionNumber || "") === qStr
+        && String(row.pointId || "") === ptStr
+      )) || null;
+    }
+
+    function syncSavedReviewButtonsDom() {
+      const rows = Array.isArray(state.reviews) ? state.reviews : [];
+      const openCount = rows.filter((r) => String(r.status || "open") === "open").length;
+      const qBtn = $("#openReviewQueueBtn");
+      if (qBtn) {
+        const badge = qBtn.querySelector(".review-queue-count");
+        if (openCount > 0) {
+          if (badge) {
+            badge.textContent = String(openCount);
+          } else {
+            const span = document.createElement("span");
+            span.className = "review-queue-count";
+            span.textContent = String(openCount);
+            qBtn.appendChild(span);
+          }
+        } else if (badge) {
+          badge.remove();
+        }
+      }
+      $$("#resultPanel [data-save-review]").forEach((btn) => {
+        const qKey = btn.dataset.reviewQ || "";
+        const ptId = btn.dataset.reviewPoint || "";
+        const isCompact = btn.classList.contains("is-compact");
+        const saved = Boolean(findOpenReviewItem(qKey, ptId));
+        btn.classList.toggle("is-saved", saved);
+        btn.setAttribute("aria-pressed", saved ? "true" : "false");
+        btn.setAttribute("title", saved ? t("savedForReview") : t("saveForReview"));
+        const icon = btn.querySelector(".sf-icon");
+        if (icon) {
+          icon.classList.toggle("sf-check-circle", saved);
+          icon.classList.toggle("sf-book", !saved);
+        }
+        const label = btn.querySelector("span:last-child");
+        if (label && label !== icon) {
+          label.textContent = isCompact
+            ? (saved ? t("savedReviewShort") : t("saveReviewShort"))
+            : (saved ? t("savedForReview") : t("saveForReview"));
+        }
       });
     }
 
@@ -411,33 +520,61 @@
         body: JSON.stringify({ status })
       });
       await refreshReviews();
+      syncSavedReviewButtonsDom();
     }
 
-    async function saveReviewItem(questionNumber, pointId) {
+    async function saveReviewItem(questionNumber, pointId = "") {
       const historyId = state.activeHistoryId || (state.result && state.result.audit && state.result.audit.historyId);
       if (!historyId || !state.result) {
-        showToast(t("historySessionBadge"));
+        showToast(t("reviewNeedsSavedHistory"));
+        return;
+      }
+      const ptStr = String(pointId || "");
+      const existing = findOpenReviewItem(questionNumber, ptStr);
+      if (existing && existing.id) {
+        await api(`/api/reviews/${encodeURIComponent(existing.id)}`, { method: "DELETE" });
+        await refreshReviews();
+        syncSavedReviewButtonsDom();
+        showToast(t("removedFromReview"));
         return;
       }
       const row = (state.result.breakdown || []).find((item) => String(item.questionNumber) === String(questionNumber));
-      const point = row && (row.pointLedger || []).find((item) => String(item.pointId || "") === String(pointId || ""));
-      if (!row || !point) return;
-      await api("/api/reviews", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      if (!row) return;
+      let payload;
+      if (ptStr) {
+        const point = (row.pointLedger || []).find((item) => String(item.pointId || "") === ptStr);
+        if (!point) return;
+        payload = {
           historyId,
           questionNumber: row.questionNumber,
           pointId: point.pointId,
           markCode: point.markCode,
           requirement: point.requirement,
           reason: point.rationale || row.studentComment || row.reasoning,
-          paperTitle: $("#paperTitleInput")?.value || state.previousSession?.paperTitle || "Assessment",
-          studentName: $("#studentNameInput")?.value || state.previousSession?.studentName || "Student",
+          paperTitle: $("#paperTitleInput")?.value || state.previousSession?.paperTitle || state.currentSession?.paperTitle || "Assessment",
+          studentName: $("#studentNameInput")?.value || state.previousSession?.studentName || state.currentSession?.studentName || "Student",
           subject: state.result.subject || "General"
-        })
+        };
+      } else {
+        payload = {
+          historyId,
+          questionNumber: row.questionNumber,
+          pointId: "",
+          markCode: `${number(row.marks)}/${number(row.maxQuestionMarks)}`,
+          requirement: (Array.isArray(row.missingPoints) && row.missingPoints[0]) || "",
+          reason: row.studentComment || row.reasoning || "",
+          paperTitle: $("#paperTitleInput")?.value || state.previousSession?.paperTitle || state.currentSession?.paperTitle || "Assessment",
+          studentName: $("#studentNameInput")?.value || state.previousSession?.studentName || state.currentSession?.studentName || "Student",
+          subject: state.result.subject || "General"
+        };
+      }
+      await api("/api/reviews", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
       });
       await refreshReviews();
+      syncSavedReviewButtonsDom();
       showToast(t("savedForReview"));
     }
 

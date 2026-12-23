@@ -10,7 +10,7 @@
     document.documentElement.setAttribute("data-theme", "light");
   }
 })();
-// GradeForge v6.1.0 — Classic Workbench State, Bilingual i18n, Theme & Dropzone Bindings
+// GradeForge v6.1.1 — Classic Workbench State, Bilingual i18n, Theme & Dropzone Bindings
     const state = {
       result: null,
       currentSession: null,
@@ -18,6 +18,7 @@
       viewMode: "current",
       activeTab: "mark",
       batchResult: null,
+      batchUploadCollapsed: false,
       selectedQuestion: "ALL",
       selectedDocIndex: 0,
       docViewRendered: true,
@@ -160,7 +161,12 @@
         classMean: "Mean", classMedian: "Median", passRate: "Pass Rate", hardestQ: "Hardest / Easiest", itemAnalysis: "Item Performance",
         classInsights: "Class insights", classInsightsSub: "Question and marking-point patterns from completed scripts.",
         noClassInsights: "Not enough completed scripts for class insights.", missedBy: "missed by", attempts: "attempts",
-        saveForReview: "Save for review", savedForReview: "Saved for review", reviewQueue: "Saved review", reviewQueueSub: "Return to questions you want to revisit.",
+        saveForReview: "Save for review", savedForReview: "Saved for review", saveReviewShort: "Review", savedReviewShort: "Saved",
+        removedFromReview: "Removed from saved review", reviewNeedsSavedHistory: "Save this session to History first to bookmark items for review.",
+        openSavedReviewsBtn: "Saved Review", scrollToTop: "Scroll to Top", scrollToBottom: "Scroll to Bottom",
+        newBatchBtn: "New Batch", resetBatchBtn: "Reset", closeBatchAria: "Close batch results",
+        showBatchUpload: "Show Upload", hideBatchUpload: "Hide Upload", backToBatchBtn: "← Batch Results", returnToBatchBtn: "View Batch",
+        reviewQueue: "Saved review", reviewQueueSub: "Return to questions you want to revisit.",
         reviewOpen: "To review", reviewReviewed: "Reviewed", reviewDismissed: "Dismissed", markReviewed: "Mark reviewed", reopenReview: "Reopen", dismissReview: "Dismiss",
         noSavedReviews: "Nothing saved for review yet.", openSavedPaper: "Open paper →", reviewPoint: "Marking point", reviewQuestion: "Question",
         openReport: "Inspect", inspectPaperBtn: "Inspect Paper →", scriptsCountUnit: "scripts", studentCol: "Student", gradeCol: "Grade",
@@ -299,7 +305,12 @@
         exportCsv: "导出 CSV", exportAllZip: "全部报告 ZIP", classSummary: "班级统计概览", studentsCount: "学生人数",
         classMean: "平均分", classMedian: "中位数", passRate: "及格率", hardestQ: "最难题 / 最易题", itemAnalysis: "逐题得分分析",
         classInsights: "班级分析", classInsightsSub: "基于已完成答卷的逐题与采分点表现。", noClassInsights: "已完成答卷不足，暂时无法生成班级分析。", missedBy: "人失分", attempts: "份答卷",
-        saveForReview: "保存待复习", savedForReview: "已保存待复习", reviewQueue: "待复习", reviewQueueSub: "返回需要再次查看的题目。", reviewOpen: "待复习", reviewReviewed: "已复习", reviewDismissed: "已忽略", markReviewed: "标记为已复习", reopenReview: "重新打开", dismissReview: "忽略",
+        saveForReview: "保存待复习", savedForReview: "已保存待复习", saveReviewShort: "待复核", savedReviewShort: "已收藏",
+        removedFromReview: "已从待复核移除", reviewNeedsSavedHistory: "请先将本次批改保存至历史记录后再添加待复核。",
+        openSavedReviewsBtn: "待复核队列", scrollToTop: "回到顶部", scrollToBottom: "直达底部",
+        newBatchBtn: "新建批量", resetBatchBtn: "重置", closeBatchAria: "关闭批量结果",
+        showBatchUpload: "展开上传", hideBatchUpload: "收起上传", backToBatchBtn: "← 返回批量", returnToBatchBtn: "查看批量",
+        reviewQueue: "待复习", reviewQueueSub: "返回需要再次查看的题目。", reviewOpen: "待复习", reviewReviewed: "已复习", reviewDismissed: "已忽略", markReviewed: "标记为已复习", reopenReview: "重新打开", dismissReview: "忽略",
         noSavedReviews: "还没有保存待复习内容。", openSavedPaper: "打开试卷 →", reviewPoint: "采分点", reviewQuestion: "题目",
         openReport: "查看详情", inspectPaperBtn: "查看答卷 →", scriptsCountUnit: "份答卷", studentCol: "学生", gradeCol: "等级",
         actionCol: "操作", history: "历史批改记录", viewMarking: "打开", clear: "重置",
@@ -1051,6 +1062,9 @@
       if (tabName === "mark" && state.result) {
         scheduleSpatialLayout(true);
       }
+      if (typeof syncReviewScrollFabVisibility === "function") {
+        syncReviewScrollFabVisibility();
+      }
       if (tabName === "history") {
         renderHistory();
         refreshHistory().catch(() => {});
@@ -1074,6 +1088,7 @@
       ["teacherPaperForMarking", "teacherPaperForMarkingList", null, "teacherPaperForMarkingBadge", false],
       ["batchStudentPapers", "batchStudentPapersList", "tileBatchStudents", "batchStudentPapersBadge", true],
       ["batchMarkScheme", "batchMarkSchemeList", "tileBatchScheme", "batchMarkSchemeBadge", false],
+      ["batchQuestionPaper", "batchQuestionPaperList", null, "batchQuestionPaperBadge", false],
       ["batchMarkerSpecs", "batchMarkerSpecsList", null, "batchMarkerSpecsBadge", false],
       ["teacherPaper", "teacherPaperList", null, "teacherPaperBadge", true]
     ];
@@ -1232,9 +1247,18 @@
       if ($("#unloadLocalModelsBtn")) {
         $("#unloadLocalModelsBtn").addEventListener("click", () => unloadLocalModels().catch((err) => showToast(err.message || String(err))));
       }
+      if ($("#resetBatchFormBtn")) {
+        $("#resetBatchFormBtn").addEventListener("click", () => {
+          if (typeof window.resetBatchSession === "function") window.resetBatchSession({ keepUploadOpen: true });
+        });
+      }
     }
 
     window.resetMarkSession = function () {
+      if (state.activeTab === "batch" && typeof window.resetBatchSession === "function") {
+        window.resetBatchSession({ keepUploadOpen: true });
+        return;
+      }
       const form = $("#markForm");
       if (form) form.reset();
       $$(".file-list").forEach((node) => { node.textContent = ""; });

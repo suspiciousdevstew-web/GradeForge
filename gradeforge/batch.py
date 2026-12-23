@@ -70,6 +70,142 @@ SUPPORTED_STUDENT_SUFFIXES = {
 
 PAGE_SUFFIX_RE = re.compile(r"(?i)[_\-\s]+(?:p(?:age)?\s*\d+|part\s*\d+)$")
 
+_PAPER_CODE_RE = re.compile(
+    r"(?i)(?:^|[^a-z0-9])(WFM0[123]|WMA1[1234]|WME0[123]|WST0[123]|WDM11|970[01289]|9231|9618|9609|0580|0620|0625)"
+    r"(?:[/_\-\s]+(?:0?[1-6]|[1-6]\d))?(?:[^a-z0-9]|$)"
+)
+_YEAR_RE = re.compile(r"(?:^|[^0-9])(20\d{2})(?:[^0-9]|$)")
+_SESSION_WORD_RE = re.compile(
+    r"(?i)(?:^|[^a-z])(jan(?:uary)?|feb(?:ruary)?[_\-\s/]+mar(?:ch)?|feb(?:ruary)?|mar(?:ch)?|may[_\-\s/]+jun(?:e)?|may|jun(?:e)?|oct(?:ober)?[_\-\s/]+nov(?:ember)?|oct(?:ober)?|nov(?:ember)?)(?:[^a-z]|$)"
+)
+_CAIE_SESSION_RE = re.compile(r"(?i)(?:^|[^a-z0-9])([msw])(\d{2})(?:[^a-z0-9]|$)")
+_TOKEN_RE = re.compile(r"[a-z]{4,}")
+_MAIN_Q_RE = re.compile(r"(?m)^\s*(?:Q(?:uestion)?\s*)?(\d{1,2})\s*[\.)]")
+_PROMPT_LINE_RE = re.compile(
+    r"(?i)(?:\[\s*\d+\s*\]|\(\s*\d+\s*(?:marks?|m)?\s*\)|\b(?:find|show|prove|state|calculate|solve|sketch|explain|describe|determine|evaluate|write|hence|given\s+that|figure\s+\d+)\b)"
+)
+_BOILERPLATE_STOPWORDS = {
+    "question", "questions", "marks", "mark", "total", "page", "pages", "leave", "blank",
+    "turn", "over", "continued", "answer", "answers", "write", "space", "candidate", "name",
+    "paper", "edexcel", "pearson", "cambridge", "international", "mathematics", "pure",
+    "further", "mechanics", "statistics", "chemistry", "physics", "biology", "science",
+    "script", "completed", "examination", "session", "time", "hours", "minutes", "allow",
+    "working", "must", "shown", "give", "exact", "form", "where", "values", "value", "find",
+    "show", "that", "with", "from", "this", "which", "your", "does", "also", "then", "into",
+}
+
+
+def _normalize_session_token(text: str) -> str:
+    m = _SESSION_WORD_RE.search(text)
+    if m:
+        raw = m.group(1).lower()
+        if raw.startswith("jan"):
+            return "jan"
+        if raw.startswith(("feb", "mar")):
+            return "feb_mar"
+        if raw.startswith(("may", "jun")):
+            return "may_jun"
+        if raw.startswith(("oct", "nov")):
+            return "oct_nov"
+    cm = _CAIE_SESSION_RE.search(text)
+    if cm:
+        code = cm.group(1).lower()
+        return {"m": "feb_mar", "s": "may_jun", "w": "oct_nov"}.get(code, "")
+    return ""
+
+
+def _extract_assessment_fingerprint(script: StudentScript, files: list[UploadedDocument]) -> dict[str, Any]:
+    printed_chunks: list[str] = []
+    main_qs: set[int] = set()
+    for pg in (getattr(script, "spatial_pages", None) or []):
+        if pg.get("isCoverPage"):
+            continue
+        emq = pg.get("explicitMainQuestion")
+        if emq is not None:
+            try:
+                main_qs.add(int(emq))
+            except (TypeError, ValueError):
+                pass
+        for ln in (pg.get("lines") or []):
+            layer = str(ln.get("ocrLayer") or "").lower()
+            if ln.get("isPrinted") or layer in {"printed_question", "printed_prompt", "boilerplate"}:
+                txt = str(ln.get("text") or "").strip()
+                if txt:
+                    printed_chunks.append(txt)
+        for qz in (pg.get("questionZones") or []):
+            stem = str(qz.get("stemText") or qz.get("text") or "").strip()
+            if stem:
+                printed_chunks.append(stem)
+
+    if not printed_chunks:
+        for doc in (getattr(script, "student_docs", None) or []):
+            for line in str(getattr(doc, "text", "") or "").splitlines():
+                s = line.strip()
+                if not s:
+                    continue
+                mq = _MAIN_Q_RE.match(s)
+                if mq:
+                    try:
+                        main_qs.add(int(mq.group(1)))
+                    except (TypeError, ValueError):
+                        pass
+                if _PROMPT_LINE_RE.search(s) or _PAPER_CODE_RE.search(s):
+                    printed_chunks.append(s)
+    elif not main_qs:
+        for txt in printed_chunks:
+            mq = _MAIN_Q_RE.match(txt)
+            if mq:
+                try:
+                    main_qs.add(int(mq.group(1)))
+                except (TypeError, ValueError):
+                    pass
+
+    fname_text = " ".join(f.file_name for f in files)
+    printed_text = "\n".join(printed_chunks)
+    meta_text = f"{fname_text}\n{printed_text[:4000]}"
+
+    pm = _PAPER_CODE_RE.search(meta_text)
+    paper_code = re.sub(r"[^A-Z0-9]", "", pm.group(1).upper()) if pm else ""
+
+    ym = _YEAR_RE.search(fname_text) or _YEAR_RE.search(printed_text[:4000])
+    year = ym.group(1) if ym else ""
+    if not year:
+        cm = _CAIE_SESSION_RE.search(fname_text)
+        if cm:
+            year = f"20{cm.group(2)}"
+
+    session = _normalize_session_token(fname_text) or _normalize_session_token(printed_text[:4000])
+    tokens = {
+        tok for tok in _TOKEN_RE.findall(printed_text.lower())
+        if tok not in _BOILERPLATE_STOPWORDS
+    }
+    return {
+        "paper_code": paper_code,
+        "year": year,
+        "session": session,
+        "tokens": tokens,
+        "main_qs": main_qs,
+    }
+
+
+def _scripts_share_same_assessment(fp_a: dict[str, Any], fp_b: dict[str, Any]) -> bool:
+    if fp_a["paper_code"] and fp_b["paper_code"] and fp_a["paper_code"] != fp_b["paper_code"]:
+        return False
+    if fp_a["year"] and fp_b["year"] and fp_a["year"] != fp_b["year"]:
+        return False
+    if fp_a["session"] and fp_b["session"] and fp_a["session"] != fp_b["session"]:
+        return False
+    ta, tb = fp_a["tokens"], fp_b["tokens"]
+    if len(ta) >= 12 and len(tb) >= 12:
+        inter = len(ta & tb)
+        jaccard = inter / max(1, len(ta | tb))
+        containment = inter / max(1, min(len(ta), len(tb)))
+        return bool(jaccard >= 0.35 or containment >= 0.50)
+    qa, qb = fp_a["main_qs"], fp_b["main_qs"]
+    if qa and qb and qa.isdisjoint(qb):
+        return False
+    return True
+
 
 def group_student_uploads(uploads: list[UploadedDocument]) -> list[tuple[str, list[UploadedDocument]]]:
     """Expand any ZIP archives and group uploaded files into per-student bundles."""
@@ -209,10 +345,8 @@ def run_batch_marking(
     )
 
     pre_extracted_scripts: dict[int, StudentScript] = {}
-    effective_max_marks = max_marks
-    mark_scheme_source = "uploaded"
-    total_marks_source = "mark_scheme"
-    synthesis_warnings: list[str] = []
+    per_student_scheme: dict[int, tuple[Any, list[Any], float, str, str, list[str]]] = {}
+    total_students = len(groups)
 
     if mark_scheme_doc is not None:
         shared_rubric = enrich_rubric_for_precision(
@@ -222,54 +356,136 @@ def run_batch_marking(
             requested_max_marks=max_marks,
             reference_graphics=getattr(mark_scheme_doc, "referenceGraphics", None) or None,
         )
+        for idx in range(1, total_students + 1):
+            per_student_scheme[idx] = (mark_scheme_doc, shared_rubric, max_marks, "uploaded", "mark_scheme", [])
     else:
-        # Synthesize one shared autonomous mark scheme before grading any student scripts.
-        first_student_files = groups[0][1]
-        first_script = extract_student_script(
-            first_student_files,
-            precision=precision,
-            question_paper_uploads=qp_uploads,
-            ocr_vocabulary=shared_ocr_vocabulary,
-        )
-        pre_extracted_scripts[1] = first_script
         qp_spatial, qp_images = extract_question_paper_visual_context(qp_uploads, precision=precision)
         has_qp_text = bool(question_paper_doc and question_paper_doc.text.strip())
-        emit_progress(progress_callback, "Synthesizing autonomous mark scheme & mark budget...")
-        synth = synthesize_autonomous_mark_scheme(
-            question_paper_doc=question_paper_doc,
-            student_documents=first_script.student_docs,
-            spatial_pages=qp_spatial if has_qp_text else (qp_spatial or first_script.spatial_pages),
-            page_images=qp_images if has_qp_text else (qp_images or first_script.page_images),
-            marker_specs_doc=marker_specs_doc,
-            manual_context=manual_feedback,
-            exam_board=precision.examBoard,
-            subject=subject,
-            paper_title=paper_title,
-            user_max_marks=max_marks,
-            user_max_marks_explicit=(not max_marks_auto),
-            model=model,
-        )
-        mark_scheme_doc = synth.mark_scheme_document
-        shared_rubric = synth.rubric
-        effective_max_marks = synth.resolved_max_marks
-        mark_scheme_source = synth.mark_scheme_source
-        total_marks_source = synth.total_marks_source
-        synthesis_warnings = list(synth.warnings)
+        if has_qp_text or qp_spatial:
+            first_script = extract_student_script(
+                groups[0][1],
+                precision=precision,
+                question_paper_uploads=qp_uploads,
+                ocr_vocabulary=shared_ocr_vocabulary,
+            )
+            pre_extracted_scripts[1] = first_script
+            emit_progress(progress_callback, "Synthesizing autonomous mark scheme & mark budget...")
+            synth = synthesize_autonomous_mark_scheme(
+                question_paper_doc=question_paper_doc,
+                student_documents=first_script.student_docs,
+                spatial_pages=qp_spatial if has_qp_text else (qp_spatial or first_script.spatial_pages),
+                page_images=qp_images if has_qp_text else (qp_images or first_script.page_images),
+                marker_specs_doc=marker_specs_doc,
+                manual_context=manual_feedback,
+                exam_board=precision.examBoard,
+                subject=subject,
+                paper_title=paper_title,
+                user_max_marks=max_marks,
+                user_max_marks_explicit=(not max_marks_auto),
+                model=model,
+            )
+            bundle = (
+                synth.mark_scheme_document,
+                synth.rubric,
+                synth.resolved_max_marks,
+                synth.mark_scheme_source,
+                synth.total_marks_source,
+                list(synth.warnings),
+            )
+            for idx in range(1, total_students + 1):
+                per_student_scheme[idx] = bundle
+        else:
+            # No Mark Scheme & no Blank Question Paper: pre-extract each script once and cluster distinct exams
+            # so heterogeneous multi-paper batches synthesize one rubric per distinct assessment.
+            def _extract_entry(item: tuple[int, tuple[str, list[UploadedDocument]]]) -> tuple[int, StudentScript]:
+                entry_idx, (_name, entry_files) = item
+                return (
+                    entry_idx,
+                    extract_student_script(
+                        entry_files,
+                        precision=precision,
+                        question_paper_uploads=qp_uploads,
+                        ocr_vocabulary=shared_ocr_vocabulary,
+                    ),
+                )
 
-    total_students = len(groups)
-    # GRADEFORGE_BATCH_WORKERS (1-4) wins when set; otherwise Gemini runs serially (tight per-minute quotas) and
-    # other providers use 2 parallel students.
+            indexed_extract = list(enumerate(groups, start=1))
+            if total_students > 1:
+                with ThreadPoolExecutor(max_workers=min(2, total_students)) as extract_pool:
+                    for entry_idx, script_obj in extract_pool.map(_extract_entry, indexed_extract):
+                        pre_extracted_scripts[entry_idx] = script_obj
+            else:
+                entry_idx, script_obj = _extract_entry(indexed_extract[0])
+                pre_extracted_scripts[entry_idx] = script_obj
+
+            fps: dict[int, dict[str, Any]] = {
+                idx: _extract_assessment_fingerprint(pre_extracted_scripts[idx], groups[idx - 1][1])
+                for idx in range(1, total_students + 1)
+            }
+            clusters: list[list[int]] = []
+            for idx in range(1, total_students + 1):
+                placed = False
+                for cluster in clusters:
+                    rep_idx = max(cluster, key=lambda c_idx: len(fps[c_idx]["tokens"]))
+                    if _scripts_share_same_assessment(fps[rep_idx], fps[idx]):
+                        cluster.append(idx)
+                        placed = True
+                        break
+                if not placed:
+                    clusters.append([idx])
+
+            for c_num, cluster in enumerate(clusters, start=1):
+                rep_idx = max(cluster, key=lambda c_idx: len(fps[c_idx]["tokens"]))
+                rep_script = pre_extracted_scripts[rep_idx]
+                rep_name = groups[rep_idx - 1][0]
+                if len(clusters) > 1:
+                    emit_progress(
+                        progress_callback,
+                        f"Synthesizing autonomous mark scheme ({c_num}/{len(clusters)}) for {rep_name}...",
+                    )
+                else:
+                    emit_progress(progress_callback, "Synthesizing autonomous mark scheme & mark budget...")
+                synth = synthesize_autonomous_mark_scheme(
+                    question_paper_doc=question_paper_doc,
+                    student_documents=rep_script.student_docs,
+                    spatial_pages=rep_script.spatial_pages,
+                    page_images=rep_script.page_images,
+                    marker_specs_doc=marker_specs_doc,
+                    manual_context=manual_feedback,
+                    exam_board=precision.examBoard,
+                    subject=subject,
+                    paper_title=paper_title if len(clusters) == 1 else f"{paper_title} — {rep_name}",
+                    user_max_marks=max_marks,
+                    user_max_marks_explicit=(not max_marks_auto),
+                    model=model,
+                )
+                bundle = (
+                    synth.mark_scheme_document,
+                    synth.rubric,
+                    synth.resolved_max_marks,
+                    synth.mark_scheme_source,
+                    synth.total_marks_source,
+                    list(synth.warnings),
+                )
+                for member_idx in cluster:
+                    per_student_scheme[member_idx] = bundle
+
+    # GRADEFORGE_BATCH_WORKERS (1-4) wins when set; otherwise Gemini and vsapi run serially (tight gateway
+    # concurrency/rate quotas) and other providers use 2 parallel students.
     if os.environ.get("GRADEFORGE_BATCH_WORKERS", "").strip():
         workers = max(1, min(4, env_int("GRADEFORGE_BATCH_WORKERS", 2)))
     else:
         try:
             from .api_config import load_api_config
-            is_gemini_batch = str(model or "").startswith("gemini:") or (
-                str(load_api_config().get("provider") or "").lower() == "gemini"
+            active_provider = str(load_api_config().get("provider") or "").lower()
+            model_lower = str(model or "").lower()
+            serial_provider = (
+                model_lower.startswith(("gemini:", "vsapi:"))
+                or active_provider in {"gemini", "vsapi"}
             )
         except Exception:
-            is_gemini_batch = False
-        workers = 1 if is_gemini_batch else 2
+            serial_provider = False
+        workers = 1 if serial_provider else 2
 
     def _grade_one(entry: tuple[int, tuple[str, list[UploadedDocument]]]) -> BatchStudentItem:
         index, (student_name, files) = entry
@@ -279,6 +495,7 @@ def run_batch_marking(
         )
         student_id = f"student_{index:03d}"
         file_names = [f.file_name for f in files]
+        st_ms_doc, st_rubric, st_max_marks, st_ms_source, st_total_source, st_synth_warnings = per_student_scheme[index]
         try:
             script = pre_extracted_scripts.get(index)
             if script is None:
@@ -290,13 +507,13 @@ def run_batch_marking(
                 )
             result = grade_submission(
                 student_documents=script.student_docs,
-                mark_scheme_document=mark_scheme_doc,
+                mark_scheme_document=st_ms_doc,
                 marker_specs_document=marker_specs_doc,
                 question_paper_document=question_paper_doc,
                 student_page_images=script.page_images,
                 student_pages_meta=script.pages_meta,
-                precomputed_rubric=[item.model_copy(deep=True) for item in shared_rubric],
-                max_marks=effective_max_marks,
+                precomputed_rubric=[item.model_copy(deep=True) for item in st_rubric],
+                max_marks=st_max_marks,
                 expected_total_score=None,
                 subject=subject,
                 heuristics=heuristics,
@@ -307,10 +524,10 @@ def run_batch_marking(
                 progress_callback=None,
             )
             align_result_to_script(result, script, precision=precision, subject=subject)
-            result.audit["markSchemeSource"] = mark_scheme_source
-            result.audit["totalMarksSource"] = total_marks_source
-            if synthesis_warnings:
-                result.warnings.extend(synthesis_warnings)
+            result.audit["markSchemeSource"] = st_ms_source
+            result.audit["totalMarksSource"] = st_total_source
+            if st_synth_warnings:
+                result.warnings.extend(st_synth_warnings)
             refresh_marking_confidence(result, report_language=report_language)
             pct = round((result.totalAwarded / result.maxMarks * 100.0) if result.maxMarks > 0 else 0.0, 1)
             band = grade_band_for_percentage(pct)
@@ -393,13 +610,18 @@ def compute_batch_summary(students: list[BatchStudentItem], *, max_marks: float)
     min_m = round_half(min(scores))
     max_m = round_half(max(scores))
     std_m = round(statistics.pstdev(scores), 2) if len(scores) > 1 else 0.0
-    mean_pct = round((mean_m / max_marks * 100.0) if max_marks > 0 else 0.0, 1)
+    distinct_maxes = {round(float(s.maxMarks), 2) for s in completed}
+    if len(distinct_maxes) > 1:
+        mean_pct = round(statistics.mean([float(s.percentage) for s in completed]), 1)
+    else:
+        mean_pct = round((mean_m / max_marks * 100.0) if max_marks > 0 else 0.0, 1)
     pass_count = sum(1 for s in completed if s.percentage >= 50.0)
     pass_rate = round(pass_count / len(completed) * 100.0, 1)
 
     q_order: list[str] = []
     q_max: dict[str, float] = {}
     q_scores: dict[str, list[float]] = {}
+    q_pcts: dict[str, list[float]] = {}
     point_scores: dict[tuple[str, str], list[float]] = {}
     point_meta: dict[tuple[str, str], tuple[str, str, float]] = {}
     for s in completed:
@@ -409,8 +631,10 @@ def compute_batch_summary(students: list[BatchStudentItem], *, max_marks: float)
             if q not in q_scores:
                 q_order.append(q)
                 q_scores[q] = []
+                q_pcts[q] = []
                 q_max[q] = float(b.maxQuestionMarks)
             q_scores[q].append(float(b.marks))
+            q_pcts[q].append(max(0.0, min(100.0, float(b.marks) / max(0.5, float(b.maxQuestionMarks)) * 100.0)))
             for pt in b.pointLedger:
                 key = (q, str(pt.pointId or pt.markCode or "P"))
                 point_scores.setdefault(key, []).append(float(pt.awardedMarks))
@@ -419,16 +643,15 @@ def compute_batch_summary(students: list[BatchStudentItem], *, max_marks: float)
     q_stats: list[BatchQuestionStat] = []
     for q in q_order:
         vals = q_scores[q]
-        mx = max(0.5, q_max[q])
         avg_q = round(statistics.mean(vals), 2)
-        avg_pct = round(avg_q / mx * 100.0, 1)
+        avg_pct = round(statistics.mean(q_pcts[q]), 1)
         q_stats.append(
             BatchQuestionStat(
                 questionNumber=q,
                 maxQuestionMarks=q_max[q],
                 meanMarks=avg_q,
                 averagePercentage=avg_pct,
-                fullMarksCount=sum(1 for v in vals if v >= q_max[q] - 1e-6),
+                fullMarksCount=sum(1 for v, p in zip(vals, q_pcts[q]) if p >= 99.99),
                 zeroMarksCount=sum(1 for v in vals if v <= 1e-6),
             )
         )

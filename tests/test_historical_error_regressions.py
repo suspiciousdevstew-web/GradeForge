@@ -301,7 +301,7 @@ class HistoricalAndDatasetRegressionTests(unittest.TestCase):
         i18n_js = (REPO_ROOT / "ui" / "js" / "i18n_and_state.js").read_text(encoding="utf-8")
 
         self.assertIn('data-platform="macos"', index_html)
-        self.assertIn("v6.1.0", index_html)
+        self.assertIn("v6.1.1", index_html)
         self.assertIn('id="topMoreMenuBtn"', index_html)
         self.assertIn("applyApplePlatformAttribute", i18n_js)
         self.assertIn("document.hidden", i18n_js)

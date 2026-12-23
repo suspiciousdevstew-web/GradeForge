@@ -1,4 +1,4 @@
-// GradeForge v6.1.0 — Classic Jobs, Polling, API Settings, Batch, Rules & Native Export
+// GradeForge v6.1.1 — Classic Jobs, Polling, API Settings, Batch, Rules & Native Export
 
     function collectPrecisionOptions({ forBatch = false } = {}) {
       const activeFmt = (forBatch && $("#batchWorkFormatSelect") && $("#batchWorkFormatSelect").value)
@@ -10,7 +10,8 @@
         || "";
       const onDevOnly = $("#precOnDeviceOnlyOcr") ? Boolean($("#precOnDeviceOnlyOcr").checked) : false;
       return {
-        reasoningEffort: ($("#precReasoningEffort") && $("#precReasoningEffort").value) || "low",
+        reasoningEffort: ($("#precReasoningEffort") && $("#precReasoningEffort").value) || "medium",
+        microModerationMode: "auto_uncertain",
         examBoard: activeFmt,
         strictness: ($("#precStrictness") && $("#precStrictness").value) || "strict_exam_board",
         markGranularity: Number(($("#precGranularity") && $("#precGranularity").value) || 0.5),
@@ -415,6 +416,9 @@
       }
       await finishJobProgress();
       state.batchResult = job.batch;
+      if (!state.prefs || state.prefs.autoCollapseSidebar !== false) {
+        setBatchUploadCollapsed(true);
+      }
       renderBatchResult(job.batch);
       await refreshHistory();
       await refreshStatus();
@@ -422,9 +426,95 @@
       return job.batch;
     }
 
+    function setBatchUploadCollapsed(collapsed) {
+      state.batchUploadCollapsed = Boolean(collapsed);
+      const uploadPanel = $("#batchUploadPanel");
+      if (uploadPanel) uploadPanel.hidden = state.batchUploadCollapsed;
+      const toggleBtn = $("#toggleBatchUploadBtn");
+      if (toggleBtn) {
+        toggleBtn.classList.toggle("is-switched-on", !state.batchUploadCollapsed);
+        toggleBtn.setAttribute("aria-pressed", String(!state.batchUploadCollapsed));
+        toggleBtn.textContent = state.batchUploadCollapsed ? t("showBatchUpload") : t("hideBatchUpload");
+      }
+      if (typeof ScrollDockController !== "undefined") {
+        ScrollDockController.invalidate();
+        ScrollDockController.syncListeners();
+      }
+    }
+
+    function ensureBatchPanelDelegation(panel) {
+      if (!panel || panel.dataset.delegatedBound === "1") return;
+      panel.dataset.delegatedBound = "1";
+      panel.addEventListener("click", (e) => {
+        const target = e.target instanceof Element ? e.target : null;
+        if (!target) return;
+        if (target.closest("#toggleBatchUploadBtn")) {
+          setBatchUploadCollapsed(!state.batchUploadCollapsed);
+          if (!state.batchUploadCollapsed) window.scrollTo({ top: 0, behavior: "smooth" });
+          return;
+        }
+        if (target.closest("#newBatchSessionBtn")) {
+          if (typeof window.resetBatchSession === "function") window.resetBatchSession({ keepUploadOpen: true });
+          return;
+        }
+        if (target.closest("#closeBatchResultBtn")) {
+          state.batchResult = null;
+          setBatchUploadCollapsed(false);
+          renderBatchResult(null);
+          renderPersistentSessionBar();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          return;
+        }
+        const csvBtn = target.closest("#batchExportCsvBtn");
+        if (csvBtn && state.batchResult) {
+          exportBatchBundle(state.batchResult, "csv", csvBtn);
+          return;
+        }
+        const zipBtn = target.closest("#batchExportZipBtn");
+        if (zipBtn && state.batchResult) {
+          exportBatchBundle(state.batchResult, "zip", zipBtn);
+          return;
+        }
+        const openBtn = target.closest("[data-open-batch-idx]");
+        if (openBtn && state.batchResult) {
+          const students = Array.isArray(state.batchResult.students) ? state.batchResult.students : [];
+          const item = students[Number(openBtn.dataset.openBatchIdx)];
+          if (!item || !item.result) return;
+          const histId = (item.result.audit && item.result.audit.historyId) || null;
+          const studentLabel = item.studentName || "Student";
+          const paperLabel = state.batchResult.paperTitle || "Batch Assessment";
+          state.currentSession = {
+            result: item.result,
+            studentName: studentLabel,
+            paperTitle: paperLabel,
+            subject: item.result.subject || state.batchResult.subject || "General",
+            historyId: histId
+          };
+          state.previousSession = null;
+          state.viewMode = "current";
+          state.result = item.result;
+          state.activeHistoryId = histId;
+          state.selectedQuestion = "ALL";
+          state.selectedDocIndex = 0;
+          state.expandedQuestions = new Set();
+          state.summaryExpanded = false;
+          state.pendingInitialWorkbenchAlign = true;
+          state.userScrolledWorkbench = false;
+          if ($("#studentNameInput")) $("#studentNameInput").value = studentLabel;
+          if ($("#paperTitleInput")) $("#paperTitleInput").value = paperLabel;
+          setUploadPaneCollapsed(true);
+          activateTab("mark");
+          renderResult(state.result, { animateEntrance: true });
+          renderPersistentSessionBar();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+      });
+    }
+
     function renderBatchResult(batch) {
       const panel = $("#batchResultPanel");
       if (!panel) return;
+      ensureBatchPanelDelegation(panel);
       if (!batch) {
         panel.innerHTML = `
           <div class="panel markings-dock" data-scroll-dock>
@@ -446,7 +536,7 @@
       const rowsHtml = students.map((st, idx) => {
         const stCol = computeStatusColor(st.totalAwarded, st.maxMarks);
         return `
-          <tr>
+          <tr class="batch-student-row">
             <td><strong>${escapeHtml(st.studentName || `Student ${idx + 1}`)}</strong><div class="small muted">${escapeHtml((st.fileNames || []).join(", "))}</div></td>
             <td class="mono strong">${number(st.totalAwarded)} / ${number(st.maxMarks)} (${Math.round(st.percentage || 0)}%)</td>
             <td><span class="status-chip st-${stCol}">${escapeHtml(st.gradeBand || "-")}</span></td>
@@ -463,8 +553,11 @@
               <div class="small muted">${escapeHtml(translateSubject(batch.subject || "General"))} · ${students.length} ${escapeHtml(t("scriptsCountUnit"))}</div>
             </div>
             <div class="actions">
+              <button class="secondary ${!state.batchUploadCollapsed ? "is-switched-on" : ""}" type="button" id="toggleBatchUploadBtn" aria-pressed="${!state.batchUploadCollapsed ? "true" : "false"}" style="min-height:30px;padding:0 11px;font-size:12px;">${escapeHtml(state.batchUploadCollapsed ? t("showBatchUpload") : t("hideBatchUpload"))}</button>
+              <button class="secondary" type="button" id="newBatchSessionBtn" style="min-height:30px;padding:0 11px;font-size:12px;">${escapeHtml(t("newBatchBtn"))}</button>
               <button class="secondary" type="button" id="batchExportCsvBtn" style="min-height:30px;padding:0 11px;font-size:12px;">${escapeHtml(t("exportCsv"))}</button>
               <button class="secondary" type="button" id="batchExportZipBtn" style="min-height:30px;padding:0 11px;font-size:12px;">${escapeHtml(t("exportAllZip"))}</button>
+              <button class="apple-close-circle" type="button" id="closeBatchResultBtn" title="${escapeHtml(t("closeBatchAria"))}" aria-label="${escapeHtml(t("closeBatchAria"))}">${SVG.xmark}</button>
             </div>
           </div>
           <div class="panel-body">
@@ -489,28 +582,6 @@
         </div>
       `;
 
-      const csvBtn = panel.querySelector("#batchExportCsvBtn");
-      if (csvBtn) {
-        csvBtn.addEventListener("click", () => exportBatchBundle(batch, "csv", csvBtn));
-      }
-      const zipBtn = panel.querySelector("#batchExportZipBtn");
-      if (zipBtn) {
-        zipBtn.addEventListener("click", () => exportBatchBundle(batch, "zip", zipBtn));
-      }
-
-      panel.querySelectorAll("[data-open-batch-idx]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const item = students[Number(btn.dataset.openBatchIdx)];
-          if (!item || !item.result) return;
-          state.result = item.result;
-          state.viewMode = "current";
-          if ($("#studentNameInput")) $("#studentNameInput").value = item.studentName || "Student";
-          if ($("#paperTitleInput")) $("#paperTitleInput").value = batch.paperTitle || "Batch Assessment";
-          setUploadPaneCollapsed(true);
-          activateTab("mark");
-          renderResult(state.result);
-        });
-      });
       if (typeof ScrollDockController !== "undefined") {
         ScrollDockController.invalidate();
         ScrollDockController.syncListeners();
@@ -703,11 +774,11 @@
       const diag = $("#diagnosticsGrid");
       if (diag) {
         const counts = status.counts || {};
-        const diagSig = `${state.language}|${status.version || "6.1.0"}|${cfg.provider || "deepseek"}:${cfg.model || "deepseek-flash"}|${Number(counts.history || 0)}|${Number(counts.heuristics || 0)}`;
+        const diagSig = `${state.language}|${status.version || "6.1.1"}|${cfg.provider || "deepseek"}:${cfg.model || "deepseek-flash"}|${Number(counts.history || 0)}|${Number(counts.heuristics || 0)}`;
         if (state._lastDiagSig !== diagSig || diag.childElementCount === 0) {
           state._lastDiagSig = diagSig;
           diag.innerHTML = `
-            <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagVersion"))}</div><div class="kpi-val">${escapeHtml(status.version || "6.1.0")}</div></div>
+            <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagVersion"))}</div><div class="kpi-val">${escapeHtml(status.version || "6.1.1")}</div></div>
             <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagActiveEngine"))}</div><div class="strong" style="margin-top:4px;">${escapeHtml(`${cfg.provider || "deepseek"}:${cfg.model || "deepseek-flash"}`)}</div></div>
             <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagSavedHistory"))}</div><div class="kpi-val">${Number(counts.history || 0)}</div></div>
             <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagStoredRules"))}</div><div class="kpi-val">${Number(counts.heuristics || 0)}</div></div>
@@ -1298,12 +1369,14 @@
 
       const jobAwayFromMainView = js.active && (
         (js.kind === "single" && (state.activeTab !== "mark" || state.viewMode === "previous"))
+        || (js.kind === "batch" && state.activeTab !== "batch")
       );
       if (jobAwayFromMainView) {
+        const isBatchJob = js.kind === "batch";
         const pctInt = Math.max(0, Math.min(100, Math.round(js.displayPct || 0)));
         const scaleVal = Math.max(0.02, pctInt / 100).toFixed(3);
-        const titleLbl = js.title || "Current Marking Session";
-        const barKey = `${state.language}|${titleLbl}|${js.modelBadge || ""}`;
+        const titleLbl = js.title || (isBatchJob ? "Class Batch" : "Current Marking Session");
+        const barKey = `${state.language}|${js.kind}|${titleLbl}|${js.modelBadge || ""}`;
         setSmoothBannerVisible(bar, true);
         if (bar.dataset.barMode === "job" && bar.dataset.barKey === barKey) {
           const barStageEl = $("#persistentJobStage");
@@ -1337,12 +1410,12 @@
           </div>
           <div class="actions">
             <button class="primary" type="button" id="persistentGoLiveBtn" style="min-height:32px;padding:0 13px;font-size:12px;">
-              ${escapeHtml(t("showLiveMarkingBtn"))}
+              ${escapeHtml(isBatchJob ? t("returnToBatchBtn") : t("showLiveMarkingBtn"))}
             </button>
           </div>
         `;
         const btn = $("#persistentGoLiveBtn");
-        if (btn) btn.addEventListener("click", () => returnToCurrentSession());
+        if (btn) btn.addEventListener("click", () => { if (isBatchJob) activateTab("batch"); else returnToCurrentSession(); });
         return;
       }
 

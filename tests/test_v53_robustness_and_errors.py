@@ -42,7 +42,7 @@ class _FakeResponse:
 
 class V53RobustnessAndErrorsTests(unittest.TestCase):
     def test_version_bumped_to_530(self) -> None:
-        self.assertEqual(gradeforge.__version__, "6.1.0")
+        self.assertEqual(gradeforge.__version__, "6.1.1")
 
     def test_redact_secrets_masks_tokens_and_preserves_plain_text(self) -> None:
         sk_msg = "key sk-abcdefghijklmnopqrstuv"

@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- GradeForge v6.1.0 | v4.0 Local-First Hybrid Engine | Always-On Local Hybrid Vision Layer -->
+<!-- GradeForge v6.1.1 | v4.0 Local-First Hybrid Engine | Always-On Local Hybrid Vision Layer -->
 <html lang="en" data-theme="light" data-platform="macos">
 <head>
   <meta charset="utf-8">
@@ -361,8 +361,8 @@
                             <select id="precReasoningEffort">
                               <option value="xhigh" data-i18n="effortXhigh">xhigh (Chief)</option>
                               <option value="high" data-i18n="effortHigh">high</option>
-                              <option value="medium" data-i18n="effortMedium">medium</option>
-                              <option value="low" selected data-i18n="effortLow">low (Fast)</option>
+                              <option value="medium" selected data-i18n="effortMedium">medium</option>
+                              <option value="low" data-i18n="effortLow">low (Fast)</option>
                             </select>
                           </label>
                           <label class="apple-list-row">
@@ -437,14 +437,17 @@
          ===================================================================== -->
     <section class="view" id="view-batch">
       <div class="stack-lg">
-        <div class="panel">
+        <div class="panel" id="batchUploadPanel">
           <div class="panel-header">
             <div class="dz-title-group">
               <span class="sf-icon sf-stack sf-19" aria-hidden="true"></span>
               <h2 class="panel-title" data-i18n="batchPanelTitle">Class Batch Marking</h2>
             </div>
+            <div class="actions">
+              <button class="ghost" id="resetBatchFormBtn" type="button" data-i18n="resetBatchBtn" style="min-height:28px;padding:0 10px;font-size:12px;">Reset</button>
+            </div>
           </div>
-          <div class="panel-body">
+          <div class="panel-body" id="batchUploadPanelBody">
             <form class="stack" id="batchForm">
               <div class="upload-grid-2">
                 <label class="dropzone-tile" id="tileBatchStudents" data-dropzone="batchStudentPapers">
@@ -517,6 +520,10 @@
                       </select>
                     </label>
                     <label class="apple-list-row">
+                      <span class="apple-row-label" data-i18n="maxMarks">Total Marks</span>
+                      <input name="maxMarks" type="number" min="1" step="0.5" data-i18n-placeholder="autoPlaceholder" placeholder="Auto">
+                    </label>
+                    <label class="apple-list-row">
                       <span class="apple-row-label" data-i18n="markingEngineLabel">Marking Engine</span>
                       <select id="batchModelInput" name="model">
                         <option value="deepseek:deepseek-flash" selected>Hybrid + DeepSeek 4.1 Flash</option>
@@ -531,20 +538,36 @@
                     </label>
                   </div>
                   <input id="batchCustomModelInput" type="text" data-i18n-placeholder="customModelPlaceholder" placeholder="provider:model-id" hidden>
-                  <label class="dropzone-tile" data-dropzone="batchMarkerSpecs">
-                    <div class="dropzone-tile-head">
-                      <span class="dz-title-group">
-                        <span class="dz-icon-box" aria-hidden="true">
-                          <span class="sf-icon sf-guidelines" aria-hidden="true"></span>
+                  <div class="upload-grid-2">
+                    <label class="dropzone-tile" data-dropzone="batchQuestionPaper">
+                      <div class="dropzone-tile-head">
+                        <span class="dz-title-group">
+                          <span class="dz-icon-box" aria-hidden="true">
+                            <span class="sf-icon sf-doc sf-15" aria-hidden="true"></span>
+                          </span>
+                          <span class="dropzone-tile-title" data-i18n="blankQuestionPaper">Blank Question Paper</span>
                         </span>
-                        <span class="dropzone-tile-title" data-i18n="markerGuidelines">Marker Guidelines</span>
-                      </span>
-                      <span class="badge-mini" id="batchMarkerSpecsBadge">Optional</span>
-                    </div>
-                    <div class="dropzone-tile-hint" data-i18n="markerGuidelinesHint">Optional · Edexcel / AP / CAIE guidance PDF</div>
-                    <input id="batchMarkerSpecs" name="markerSpecs" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.docx,.txt,.md" class="sr-only">
-                    <div class="file-list" id="batchMarkerSpecsList"></div>
-                  </label>
+                        <span class="badge-mini" id="batchQuestionPaperBadge">Optional</span>
+                      </div>
+                      <div class="dropzone-tile-hint" data-i18n="batchSchemeHint">PDF, images, Word, or text</div>
+                      <input id="batchQuestionPaper" name="questionPaper" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.docx,.txt,.md" class="sr-only">
+                      <div class="file-list" id="batchQuestionPaperList"></div>
+                    </label>
+                    <label class="dropzone-tile" data-dropzone="batchMarkerSpecs">
+                      <div class="dropzone-tile-head">
+                        <span class="dz-title-group">
+                          <span class="dz-icon-box" aria-hidden="true">
+                            <span class="sf-icon sf-guidelines" aria-hidden="true"></span>
+                          </span>
+                          <span class="dropzone-tile-title" data-i18n="markerGuidelines">Marker Guidelines</span>
+                        </span>
+                        <span class="badge-mini" id="batchMarkerSpecsBadge">Optional</span>
+                      </div>
+                      <div class="dropzone-tile-hint" data-i18n="markerGuidelinesHint">Optional · Edexcel / AP / CAIE guidance PDF</div>
+                      <input id="batchMarkerSpecs" name="markerSpecs" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.docx,.txt,.md" class="sr-only">
+                      <div class="file-list" id="batchMarkerSpecsList"></div>
+                    </label>
+                  </div>
                   <div class="format-reminder-bar">
                     <span data-i18n="officialFormatReminder">Compatible with all exam boards, homework, essays, labs, and custom rubrics.</span>
                   </div>
@@ -884,6 +907,16 @@
       </div>
     </section>
   </main>
+
+  <div class="review-scroll-fab" id="reviewScrollFab" hidden role="group" aria-label="Page scroll controls">
+    <button type="button" class="review-scroll-fab-btn" id="scrollReviewTopBtn" data-i18n-title="scrollToTop" data-i18n-aria-label="scrollToTop" title="Scroll to Top" aria-label="Scroll to Top">
+      <span class="sf-icon sf-chevron-down sf-14 is-up" aria-hidden="true"></span>
+    </button>
+    <span class="review-scroll-fab-sep" aria-hidden="true"></span>
+    <button type="button" class="review-scroll-fab-btn" id="scrollReviewBottomBtn" data-i18n-title="scrollToBottom" data-i18n-aria-label="scrollToBottom" title="Scroll to Bottom" aria-label="Scroll to Bottom">
+      <span class="sf-icon sf-chevron-down sf-14" aria-hidden="true"></span>
+    </button>
+  </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
