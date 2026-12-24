@@ -36,6 +36,8 @@ from .extraction_pdf_math import (  # noqa: F401
     _reconstruct_2d_math_in_pdf_table_rows,
     _reconstruct_2d_math_in_rect,
     _translate_pdf_symbol_pua,
+    build_visual_math_ocr_supplement,
+    has_ascii_cipher_math_corruption,
     normalize_mathtype_inequality_glyphs,
 )
 from .logging_utils import log
@@ -947,19 +949,14 @@ def _extract_pdf(data: bytes, *, role: str = "student_paper") -> Tuple[str, list
                     # Born-digital 0-ink official booklet page: never feed printed stems/questions into student answer text
                     continue
                 has_structured_table = (" | " in page_text) or (len(page_text.strip()) >= 120 and role in {"mark_scheme", "question_paper", "marker_specs"})
-                if (
-                    had_cambria_pua
-                    and not (role in {"mark_scheme", "question_paper", "marker_specs"} and has_structured_table)
-                    and (apple_vision_available() or rapidocr_available())
-                ):
+                has_ascii_cipher = has_ascii_cipher_math_corruption(page_text)
+                if (had_cambria_pua or has_ascii_cipher) and (
+                    has_ascii_cipher or not (role in {"mark_scheme", "question_paper", "marker_specs"} and has_structured_table)
+                ) and (apple_vision_available() or rapidocr_available()):
                     try:
-                        pm = page.get_pixmap(matrix=fitz.Matrix(2.0, 2.0), alpha=False)
-                        with Image.open(io.BytesIO(pm.tobytes("png"))) as ms_im:
-                            ms_rgb = mask_normalized_rects_white_rgb(ms_im.convert("RGB"), strike_rects) if strike_rects else ms_im.convert("RGB")
-                            rec_obs = run_on_device_ensemble_ocr(ms_rgb, include_words=False, enable_tiling=False)
-                            rec_txt, _, _ = reconstruct_layout_from_boxes(rec_obs)
-                            if rec_txt.strip():
-                                page_text = f"{page_text}\n[Visual Math OCR Supplement]:\n{_clean_ruled_lines_and_margin_stamps(rec_txt)}".strip()
+                        supp_clean = build_visual_math_ocr_supplement(page, fitz, strike_rects, _clean_ruled_lines_and_margin_stamps)
+                        if supp_clean:
+                            page_text = f"{page_text}\n[Visual Math OCR Supplement]:\n{supp_clean}".strip()
                     except Exception:
                         pass
                 text_parts.append(f"--- PDF PAGE {index + 1} TEXT ---\n{page_text}")

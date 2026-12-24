@@ -1196,3 +1196,55 @@ def _order_non_table_pdf_blocks(
             return [(float(idx_s), item_s[2]) for idx_s, item_s in enumerate(seq)]
 
     return [(b[1], b[4]) for b in sorted(enriched, key=lambda item: (round(item[1] / 3.0), item[0]))]
+
+
+_ASCII_CIPHER_MATH_RE = re.compile(
+    r"(?:\\frac\{\s*[!\"#$%&'()*+,\-\s]{1,12}\}"
+    r"|\\frac\{[^}]*\}\{\s*[!\"#$%&']{1,12}\s*\}"
+    r"|[!\"#$%&']{2,}\s*=\s*[!\"#$%&'\\]"
+    r"|=\s*[!\"#$%&']{3,}"
+    r"|=\s*\\frac\{[!\"#$%&']{1,6}\}"
+    r"|(?:^|[\s|:;])(?:!\"|\"#|#\$|\$%|%&|#!|!#|\"\$|\$#|%\$)[!\"#$%&'()+\-*/]*)"
+)
+
+
+def has_ascii_cipher_math_corruption(text: str) -> bool:
+    """Detect Pearson-style Cambria Math ASCII glyph-index cipher corruption (e.g. `\\frac{!}{#}`, `!!\"=!\"#$`)."""
+    return bool(text and _ASCII_CIPHER_MATH_RE.search(text))
+
+
+def build_visual_math_ocr_supplement(page: Any, fitz_mod: Any, strike_rects: Any, clean_fn: Any) -> str:
+    """Render a PDF page at 2.2x DPI and run local OCR + 2D stacked-fraction reconstruction."""
+    from PIL import Image
+
+    from .ocr_enhance import (
+        apple_vision_available,
+        mask_normalized_rects_white_rgb,
+        reconstruct_layout_from_boxes,
+        run_apple_vision_ocr,
+        run_on_device_ensemble_ocr,
+    )
+
+    pm = page.get_pixmap(matrix=fitz_mod.Matrix(2.2, 2.2), alpha=False)
+    with Image.open(io.BytesIO(pm.tobytes("png"))) as ms_im:
+        ms_rgb = mask_normalized_rects_white_rgb(ms_im.convert("RGB"), strike_rects) if strike_rects else ms_im.convert("RGB")
+        rec_obs = run_on_device_ensemble_ocr(ms_rgb, include_words=False, enable_tiling=False)
+        rec_txt, _, _ = reconstruct_layout_from_boxes(rec_obs)
+        if not rec_txt.strip() and apple_vision_available():
+            rec_txt, _, _ = run_apple_vision_ocr(ms_rgb)
+        if not rec_txt.strip():
+            return ""
+        supp_clean = clean_fn(rec_txt)
+        try:
+            import numpy as _np
+            from .on_device_hybrid_ocr import _stitch_2d_stacked_fractions_from_obs
+
+            stitched_fracs = _stitch_2d_stacked_fractions_from_obs(
+                rec_obs or [],
+                _np.asarray(ms_rgb.convert("L"), dtype=_np.uint8),
+            )
+            if stitched_fracs:
+                supp_clean = f"{supp_clean}\n[2D Fractions]: {', '.join(stitched_fracs)}"
+        except Exception:
+            pass
+        return supp_clean

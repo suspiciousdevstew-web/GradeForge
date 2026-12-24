@@ -354,6 +354,17 @@ def run_targeted_high_dpi_recrop_pass(
                 if rec_ev and not re.fullmatch(r"(?i)(?:blank|empty|no\s+work.*|no\s+answer.*|none|n/a)", rec_tx):
                     ctx_finalize = dict(ctx_prompt)
                     ctx_finalize["studentAnswerEvidence"] = rec_ev
+                    ctx_finalize["answerSource"] = "multimodal_blank_recovery"
+                    old_x = [str(s).strip() for s in (ctx_finalize.get("crossedOutSnippets") or []) if str(s).strip()]
+                    if old_x:
+                        from .precision_context import verify_quote_grounding
+                        from .precision_prose import line_matches_crossed_out
+
+                        ctx_finalize["crossedOutSnippets"] = [
+                            xs
+                            for xs in old_x
+                            if not (verify_quote_grounding(xs, rec_ev) or line_matches_crossed_out(rec_ev, [xs]))
+                        ]
             upd, item_warns = finalize_question_breakdown_item(
                 raw_row=matched_raw,
                 context=ctx_finalize,

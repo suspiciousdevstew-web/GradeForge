@@ -1,7 +1,7 @@
 # GradeForge — AI Paper Marking Workbench
 
 [![CI](https://github.com/suspiciousdevstew-web/GradeForge/actions/workflows/ci.yml/badge.svg)](https://github.com/suspiciousdevstew-web/GradeForge/actions/workflows/ci.yml)
-[![Release v6.2.1](https://img.shields.io/badge/release-v6.2.1-007AFF.svg)](https://github.com/suspiciousdevstew-web/GradeForge/releases/tag/v6.2.1)
+[![Release v6.3.0](https://img.shields.io/badge/release-v6.3.0-007AFF.svg)](https://github.com/suspiciousdevstew-web/GradeForge/releases/tag/v6.3.0)
 [![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/License-PolyForm_Noncommercial_1.0.0-blue.svg)](./LICENSE)
 
 **Mark scanned or typed exam papers in minutes — with official exam-board precision, smart history search, and publication-grade PDF reports.**
@@ -10,14 +10,14 @@ GradeForge is a macOS desktop workbench built for teachers, tutors, and educator
 
 ## Download for macOS
 
-- **Direct installer (`.dmg`, Apple Silicon / arm64)**: [`GradeForge-6.2.1.dmg`](https://github.com/suspiciousdevstew-web/GradeForge/releases/download/v6.2.1/GradeForge-6.2.1.dmg) *(see the release page for the verified SHA-256 checksum)*
+- **Direct installer (`.dmg`, Apple Silicon / arm64)**: [`GradeForge-6.3.0.dmg`](https://github.com/suspiciousdevstew-web/GradeForge/releases/download/v6.3.0/GradeForge-6.3.0.dmg) *(see the release page for the verified SHA-256 checksum)*
 - **All Releases**: [github.com/suspiciousdevstew-web/GradeForge/releases](https://github.com/suspiciousdevstew-web/GradeForge/releases)
-- **Download & Release Notes Issues**: [Release Issues (`v3.2.0` → `v6.2.1`)](https://github.com/suspiciousdevstew-web/GradeForge/issues?q=label%3Arelease)
+- **Download & Release Notes Issues**: [Release Issues (`v3.2.0` → `v6.3.0`)](https://github.com/suspiciousdevstew-web/GradeForge/issues?q=label%3Arelease)
 - **Compatibility**: Apple Silicon Macs (`arm64`, built and smoke-tested on macOS 27.0). Intel Macs are not supported by this DMG. Because this build is ad-hoc signed and not notarized, macOS may show a first-launch confirmation — right-click `GradeForge.app` → **Open** (or allow it in **System Settings → Privacy & Security**).
 
 ## Quick Start (3 Steps)
 
-1. **Install & Open**: Drag `GradeForge.app` from `GradeForge-6.2.1.dmg` into **Applications** and open it.
+1. **Install & Open**: Drag `GradeForge.app` from `GradeForge-6.3.0.dmg` into **Applications** and open it.
 2. **Connect Your AI Engine**: On first launch, the built-in 3-step setup guide helps you choose a provider (DeepSeek, Google Gemini, Moonshot Kimi, OpenAI, Anthropic Claude, ChatGPT via CC Switch, or **Offline Apple Silicon VLM**). Your API keys stay strictly inside your local macOS Keychain.
 3. **Mark, Review & Export**: Upload a Student Paper and an optional Mark Scheme, Blank Question Paper, or Marker Guidelines PDF, click **Start Marking**, inspect highlighted feedback side-by-side, bookmark questions for review, and export an **Annotated PDF**, **Official Transcript PDF**, **DOCX**, or **HTML** report.
 
@@ -43,14 +43,17 @@ GradeForge is a macOS desktop workbench built for teachers, tutors, and educator
 - **Zero Bundled Secrets**: Shareable DMG builds strip all developer configs and `.env*` files. API credentials are stored solely in your local macOS Keychain (`app.gradeforge.workbench.secrets`) and are never logged or committed.
 - **Sealed Desktop Bundle**: Official macOS builds compile first-party code and UI assets into an encrypted native extension (`_gf_vault.so`) with WebKit Inspector and OpenAPI docs disabled.
 
-## What's New in `v6.2.1`
+## What's New in `v6.3.0`
 
-- **Saved Reviews Clear / Delete Fixes**: Added `DELETE /api/reviews` (supports full clear or `?status=open|reviewed|dismissed|closed`), per-item **`×`** delete and **`Clear All`** / **`清空全部`** buttons in the Saved Review queue, immediate removal of dismissed items (no longer resurrecting the last closed entry), and automatic cascade cleanup when deleting or clearing linked History records.
-- **History Cache, Filter & Search Polish**: Cleared stale `historyCache` entries on delete/clear, added direct `/api/history/{id}` fallback when opening saved reviews before History loads, dynamically populated unseen subject options in `#historySubjectFilter`, converted the History list to delegated click handling, and wired WebKit's native search-clear `×` (`search` event) to reset filters immediately.
-- **Clean Export Filenames**: Collapsed repeated underscores in `safe_export_filename()` for titles containing separators like `/` or ` · `.
+- **95.09% 52-Paper Real-World Accuracy (`97.51%` on Unseen Holdout)**: Evaluated across **52 real scanned scripts** (`4,663` total marks, `21` unique mark schemes, `0` runtime errors, `0` max-mark mismatches), reaching **95.09%** combined accuracy (`MAE = 4.40m`, `Official 26: 95.41%`, `Custom HW 26: 94.88%`, `r = 0.8678`) and **97.51%** on the 9-paper unseen evaluation set (`802` marks, `MAE = 2.22m`, `Mark-Point Acc = 92.59%`, `r = 0.9179`).
+- **21 / 21 Exact Mark-Scheme Alignment & Corrupted Math-Font Visual Decoder**: Added automatic on-device `2.2x` Visual Math OCR + 2D stacked-fraction recovery for PDFs with corrupted Cambria Math ASCII-cipher (`ToUnicode`) fonts, Roman-first sub-question hierarchy (`1(i)(a)` → `(i)(b)` → `(ii)`), generalized stacked Edexcel pipe-table expansion (`5 (a);(b);(c)`, `Alt(c)`, nested bullets, multi-row merged Roman headers), and 7-column compiled cover-index parsing.
+- **`CheckmarkNet-v3` & `AuditRouterNet-v2` Embedded Classifiers**: Retrained leak-free stroke classifier (`LOSO ROC-AUC = 0.9016`, `100%` active-ink recall) and 52-paper escalation router (`LOSO ROC-AUC = 0.9359`, `Recall@Top-6 = 71.4%` on major under-scoring errors).
+- **High-DPI Cursive Crops & Post-Gate Precision Fixes**: Proactive High-DPI crops on scanned STEM worksheets (`>= 2m`), un-truncated `1800px` ROI coverage in Senior Moderator sub-batches, chained-inequality (`0 ≤ f < 2/3`) `B1+B1` preservation, same-line partial cross-out OCR rules, and protection of visual/moderator recoveries against stale Stage-0 cross-out snippets.
 
 <details>
-<summary><strong>Previous Release Highlights (<code>v6.0.0</code> → <code>v6.2.0</code>)</strong></summary>
+<summary><strong>Previous Release Highlights (<code>v6.0.0</code> → <code>v6.2.1</code>)</strong></summary>
+
+- **`v6.2.1`**: Saved Reviews Clear/Delete fixes (`DELETE /api/reviews`, per-item `×` delete & `Clear All` controls, immediate dismissal handling, History cascade cleanup), stale cache cleanup, direct `/api/history/{id}` fallback from Saved Reviews, dynamic subject filters, delegated list clicks, native search-clear handling, and single-underscore export filenames.
 
 - **`v6.2.0`**: Smart paper metadata extraction (`paper_metadata.py`), weighted BM25F/fuzzy/synonym algorithmic History search (`history_search.py` & `ui/js/history_search.js`), official Landscape A4 dossier + Portrait A4 **Transcript PDF** reports with `Page X of Y` footers and verification Ref IDs, and user-first `README.md` with open-source attributions.
 
@@ -114,7 +117,7 @@ Shareable builds strip `.env*` / `data/` configs, isolate tester Keychain entrie
 ### Accuracy Benchmarks & Architecture
 
 - **Architecture overview**: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
-- **Full 43-paper accuracy benchmark & neural verification methodology (`v6.1.0`)**: [`docs/V6_ACCURACY_BENCHMARK.md`](docs/V6_ACCURACY_BENCHMARK.md) — **94.64%** paper-level accuracy (`Official 22: 95.36%`, `Custom HW 21: 94.17%`, `24-paper: 74.21% → 92.53% → 95.53%`, `0 / 43` runtime errors).
+- **Full 52-paper accuracy benchmark & neural verification methodology (`v6.1.0` → `v6.3.0`)**: [`docs/V6_ACCURACY_BENCHMARK.md`](docs/V6_ACCURACY_BENCHMARK.md) — **95.09%** paper-level accuracy across **52 papers (`4,663m`)** and **97.51%** on the **9-paper unseen holdout (`802m`)**, `21 / 21` exact mark-scheme alignment, `CheckmarkNet-v3`, and `AuditRouterNet-v2`.
 - **Environment overrides**: see `.env.example`.
 
 ### Repository Layout

@@ -7,11 +7,12 @@ v6.1.0 Risk-Aware Escalation Routing:
 1) `compute_final_answer_discrepancy_signal`: Deterministic SymPy / numeric invariant that flags
    sub-questions where the student's written final value matches the Mark Scheme final target
    (excluding printed `Show that` / prompt numbers) while Pass 1 awarded < 70% of maxMarks.
-2) `predict_audit_risk_probability`: Embedded `AuditRouterNet` (14 -> 16 ReLU -> 1 Sigmoid) trained
-   strictly on generalizable runtime telemetry (ZERO paper/student/question IDs) and validated via
-   Leave-One-Series-Out CV across all 1,278 sub-questions:
-     - Legacy heuristic LOSO ROC-AUC = 0.5197 (Recall@Top6 = 26.6%)
-     - AuditRouterNet   LOSO ROC-AUC = 0.9220 (Recall@Top6 = 63.4%, 85/118 major errors routed!)
+2) `predict_audit_risk_probability`: Embedded `AuditRouterNet-v2` (calibrated L2-regularized Logistic Regression)
+   trained strictly on generalizable runtime telemetry (ZERO paper/student/question IDs) and validated via
+   Leave-One-Series-Out CV across all 52 papers / 1,521 sub-questions (10 series groups):
+     - Legacy heuristic    LOSO ROC-AUC = 0.6112 (Recall@Top6 = 30.1%, 29/80 major errors)
+     - AuditRouterNet-v1   LOSO ROC-AUC = 0.9324 (Recall@Top6 = 67.5%, 62/80 major errors)
+     - AuditRouterNet-v2   LOSO ROC-AUC = 0.9359 (Recall@Top6 = 71.4%, 68/80 major errors)
    NEVER outputs or modifies marks; ONLY ranks which sub-questions receive Pass 2 High-DPI Senior Audit.
 """
 
@@ -34,38 +35,18 @@ _DIAG_RE = re.compile(r"(?i)(?:unverified|diagnostic|ocr|unclear|obscured|clippe
 _NUM_RE = re.compile(r"(?<![A-Za-z_])[-−]?\d+(?:\.\d+)?(?![A-Za-z_])")
 
 _MU: tuple[float, ...] = (
-    0.67501, 0.29898, 0.09077, 0.11268, 0.6486, 0.93214, 0.12911,
-    0.01956, 0.08607, 0.04382, 0.0, 0.02269, 0.74804, 0.17371,
+    0.70103, 0.30355, 0.0881, 0.08613, 0.65056, 0.91652, 0.21039,
+    0.02959, 0.0927, 0.0309, 0.0, 0.10519, 0.7883, 0.16294,
 )
 _SD: tuple[float, ...] = (
-    0.4033, 0.1589, 0.28728, 0.3162, 0.23252, 0.11871, 0.33532,
-    0.13849, 0.28047, 0.20469, 1.0, 0.14892, 0.43414, 0.24215,
+    0.40466, 0.15622, 0.28344, 0.28055, 0.2378, 0.13168, 0.40758,
+    0.16944, 0.29001, 0.17305, 1.0, 0.3068, 0.40852, 0.24606,
 )
-_W1: tuple[tuple[float, ...], ...] = (
-    (0.18752, 0.00098, 0.0, 0.15042, 0.14136, 0.12764, 0.0, 0.02769, -0.08722, -0.19606, -0.00545, 0.22268, -0.12856, 0.21296, -0.07863, 0.19761),
-    (-0.13282, -0.0001, 0.0, -0.1051, -0.09677, -0.08438, 0.0, -0.00298, 0.04829, 0.10495, 0.00062, -0.1612, 0.07001, -0.15171, 0.04246, -0.14233),
-    (-0.09193, -0.00127, 0.0, -0.07394, -0.06982, -0.0638, 0.0, -0.03514, 0.1308, 0.29819, 0.00707, -0.08705, 0.19412, -0.10835, 0.11739, -0.10715),
-    (-0.21846, -0.00117, 0.0, -0.17803, -0.1583, -0.14236, 0.0, -0.03238, 0.1204, 0.26916, 0.00675, -0.22648, 0.17479, -0.24281, 0.10945, -0.22356),
-    (0.06697, -0.00038, 0.0, 0.05697, 0.05354, 0.04674, 0.0, -0.00952, 0.04179, 0.10272, 0.00185, 0.08249, 0.06286, 0.07511, 0.03908, 0.05314),
-    (0.08065, -0.0002, 0.0, 0.06659, 0.06867, 0.05986, 0.0, -0.00545, 0.04243, 0.09968, 0.00107, 0.09392, 0.06137, 0.09298, 0.0381, 0.09144),
-    (-0.06526, -0.00016, 0.0, -0.05296, -0.05523, -0.04694, 0.0, -0.00455, 0.00043, -0.00268, 0.00084, -0.07729, 0.00207, -0.07347, 0.00045, -0.08412),
-    (0.00679, -0.00032, 0.0, 0.00562, 0.00558, 0.0043, 0.0, -0.00914, 0.02764, 0.06296, 0.00148, -0.00327, 0.04091, 0.00763, 0.02493, -0.00317),
-    (0.01491, 0.00062, 0.0, 0.01498, 0.00363, 0.00775, 0.0, 0.01762, -0.07728, -0.18614, -0.00337, 0.04419, -0.11782, 0.01559, -0.07259, 0.02141),
-    (-0.07096, -0.00099, 0.0, -0.06024, -0.05236, -0.04963, 0.0, -0.02823, 0.09965, 0.22753, 0.00575, -0.06477, 0.14811, -0.08284, 0.09008, -0.07576),
-    (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
-    (0.08395, 0.00034, 0.0, 0.06859, 0.06274, 0.05468, 0.0, 0.00847, -0.0258, -0.05883, -0.00168, 0.08417, -0.039, 0.0936, -0.02362, 0.02053),
-    (-0.02754, -0.00018, 0.0, -0.02306, -0.02248, -0.01735, 0.0, -0.00445, 0.00534, 0.01252, 0.00088, -0.03223, 0.00819, -0.0312, 0.00487, -0.02851),
-    (-0.20305, -0.00026, 0.0, -0.16227, -0.15141, -0.13759, 0.0, -0.00702, 0.06124, 0.13723, 0.00143, -0.25195, 0.09065, -0.23031, 0.0551, -0.21832),
+_W: tuple[float, ...] = (
+    -0.29347, 0.16162, 0.30869, 0.29582, 0.0893, 0.02388, 0.07063,
+    0.11941, -0.05422, 0.11723, 0.0, 0.0415, 0.06303, 0.32645,
 )
-_B1: tuple[float, ...] = (
-    0.85185, 0.13427, -0.09546, 0.68912, 0.61983, 0.57967, -0.46384, 0.40939,
-    0.26963, 0.60834, 0.09513, 0.93376, 0.39684, 0.9563, 0.24252, 0.87825,
-)
-_W2: tuple[float, ...] = (
-    -0.42219, -0.0026, 0.0, -0.33915, -0.30899, -0.28462, 0.0, -0.0693,
-    0.25669, 0.58343, 0.01345, -0.47841, 0.38015, -0.47331, 0.23167, -0.43852,
-)
-_B2: float = -0.20033
+_B: float = -0.97355
 
 
 def _sigmoid(z: float) -> float:
@@ -140,7 +121,7 @@ def predict_audit_risk_probability(
     revs = " ".join(str(r) for r in (row.reviewReasons or []))
     blob = f"{reas} {revs}"
     subj = str(ctx.get("subject") or "").lower()
-    is_math = 1.0 if any(k in subj for k in ("math", "mechanics", "further", "pure")) else 0.0
+    is_math = 1.0 if any(k in subj for k in ("math", "mechanics", "further", "pure", "stat")) else 0.0
     x = [
         min(1.0, max(0.0, m / mx)),
         min(1.0, mx / 10.0),
@@ -158,6 +139,5 @@ def predict_audit_risk_probability(
         min(1.0, max(0.0, mx - m) / 6.0),
     ]
     xn = [(xv - mu) / sd for xv, mu, sd in zip(x, _MU, _SD)]
-    h = [max(0.0, _B1[j] + sum(xn[i] * _W1[i][j] for i in range(14))) for j in range(16)]
-    logit = _B2 + sum(h[j] * _W2[j] for j in range(16))
+    logit = _B + sum(xv * wv for xv, wv in zip(xn, _W))
     return round(_sigmoid(logit), 4)

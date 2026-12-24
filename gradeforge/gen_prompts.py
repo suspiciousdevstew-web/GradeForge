@@ -726,19 +726,65 @@ def _run_senior_moderator_pass(
                     ev = f"{ev}\n[Verified Multimodal Page Transcription from Pass 1]: {extra}".strip()
         return ev
 
+    if len(candidates) > 5:
+        upd_all = list(breakdown)
+        adj_all: list[str] = []
+        warns_all: list[str] = []
+        usage_all: dict[str, int] = {}
+        for i_c in range(0, len(candidates), 5):
+            sub_c = candidates[i_c : i_c + 5]
+            upd_all, sub_meta, sub_warns = _run_senior_moderator_pass(
+                breakdown=upd_all,
+                candidates=sub_c,
+                subject=subject,
+                report_language=report_language,
+                precision=precision,
+                full_student_text=full_student_text,
+                verifier_result=verifier_result,
+                api_caller=api_caller,
+                pages_meta=pages_meta,
+                routed_pages_by_q=routed_pages_by_q,
+                zone_crops_by_q=zone_crops_by_q,
+            )
+            adj_all.extend(sub_meta.get("adjustedQuestions") or [])
+            warns_all.extend(sub_warns)
+            u_sub = sub_meta.get("usage") or {}
+            for uk in ("inputTokens", "outputTokens", "reasoningTokens", "totalTokens"):
+                usage_all[uk] = int(usage_all.get(uk, 0)) + int(u_sub.get(uk, 0) or 0)
+        return upd_all, {"usage": usage_all, "adjustedQuestions": list(dict.fromkeys(adj_all))}, warns_all
+
     mod_images: list[bytes] = []
     if pages_meta:
-        cand_ctxs = [c["context"] for c in candidates]
-        sel_imgs, _ = _select_images_for_batch(
-            batch=cand_ctxs,
-            raw_student_text=full_student_text,
-            pages_meta=pages_meta,
-            call_index=1,
-            total_batches=1,
-            routed_pages_by_q=routed_pages_by_q,
-            zone_crops_by_q=zone_crops_by_q,
-        )
-        mod_images = [_compress_image_for_gemini(im, high_detail=True) for im in sel_imgs[:6]]
+        from .gen_postpass import _locate_high_res_roi_for_question
+
+        seen_img_digests: set[int] = set()
+        for c in candidates:
+            roi_im = _locate_high_res_roi_for_question(
+                c["context"],
+                pages_meta=pages_meta,
+                routed_pages_by_q=routed_pages_by_q,
+                zone_crops_by_q=zone_crops_by_q,
+                min_source_side=900,
+            )
+            if roi_im:
+                dig = hash(roi_im[:512] + roi_im[-512:] + str(len(roi_im)).encode())
+                if dig not in seen_img_digests:
+                    seen_img_digests.add(dig)
+                    mod_images.append(roi_im)
+        if not mod_images:
+            cand_ctxs = [c["context"] for c in candidates]
+            sel_imgs, _ = _select_images_for_batch(
+                batch=cand_ctxs,
+                raw_student_text=full_student_text,
+                pages_meta=pages_meta,
+                call_index=1,
+                total_batches=1,
+                routed_pages_by_q=routed_pages_by_q,
+                zone_crops_by_q=zone_crops_by_q,
+                enable_high_dpi_roi=True,
+            )
+            max_mod_imgs = max(6, len(candidates))
+            mod_images = [_compress_image_for_gemini(im, high_detail=True) for im in sel_imgs[:max_mod_imgs]]
 
     mod_input = [
         {
@@ -866,9 +912,44 @@ Return JSON ONLY with this exact schema:
             continue
 
         old_marks = row.marks
+        ctx_mod = ctx
+        try:
+            mod_prop_m = float(mod_entry.get("marks")) if mod_entry.get("marks") is not None else old_marks
+        except (TypeError, ValueError):
+            mod_prop_m = old_marks
+        mod_note_blob = f"{mod_entry.get('moderatorNote') or ''} {mod_entry.get('reasoning') or ''}"
+        is_visual_recovery = bool(
+            mod_prop_m > old_marks + 1e-6
+            and (
+                re.search(r"(?i)\b(?:uncrossed|checkmark|tick|sweeping|visual|direct\s+page|not\s+crossed|re-?read)\b", mod_note_blob)
+                or (old_marks <= 1e-6 and "blank_after_filter_needs_visual_check" in (row.reviewReasons or []))
+            )
+        )
+        if is_visual_recovery:
+            active_quotes = [
+                str(p.get("verbatimQuote") or "").strip()
+                for p in (mod_entry.get("pointLedger") or [])
+                if isinstance(p, dict) and float(p.get("awardedMarks") or 0.0) > 0 and str(p.get("verbatimQuote") or "").strip()
+            ]
+            if active_quotes:
+                ctx_mod = dict(ctx)
+                prev_ev = str(ctx_mod.get("studentAnswerEvidence") or "").strip()
+                joined_aq = " ; ".join(active_quotes)
+                ctx_mod["studentAnswerEvidence"] = f"{prev_ev}\n{joined_aq}".strip() if prev_ev else joined_aq
+                ctx_mod["answerSource"] = "multimodal_moderator"
+                old_xm = [str(s).strip() for s in (ctx_mod.get("crossedOutSnippets") or []) if str(s).strip()]
+                if old_xm:
+                    from .precision_context import verify_quote_grounding
+                    from .precision_prose import line_matches_crossed_out
+
+                    ctx_mod["crossedOutSnippets"] = [
+                        xs
+                        for xs in old_xm
+                        if not any(verify_quote_grounding(xs, aq) or line_matches_crossed_out(aq, [xs]) for aq in active_quotes)
+                    ]
         finalized, item_warns = finalize_question_breakdown_item(
             raw_row=mod_entry,
-            context=ctx,
+            context=ctx_mod,
             full_student_text=full_student_text,
             precision=precision,
             verifier_item=verifier_row(row.questionNumber, verifier_result),

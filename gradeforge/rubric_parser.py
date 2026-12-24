@@ -81,6 +81,10 @@ def _match_rubric_question(line: str, *, allow_named_criterion: bool = False) ->
         return None
     if _CN_SECTION_BANNER_RE.match(line):
         return None
+    # Continuation Roman + Alpha label: `(i)(b) | ...` -> `('(I)(B)', ...)`
+    m_cont_ra = re.match(r"^\s*\(\s*([ivx]{1,4})\s*\)\s*\(\s*([a-h])\s*\)\s*(?:\|\s*)?(.*)$", line, re.IGNORECASE)
+    if m_cont_ra:
+        return f"({m_cont_ra.group(1).upper()})({m_cont_ra.group(2).upper()})", m_cont_ra.group(3)
     comb_m = _COMBINED_ROMAN_SUB_RE.match(line)
     if comb_m:
         base_q = comb_m.group(1).strip().replace(" ", "")
@@ -220,6 +224,18 @@ def _resolve_hierarchical_question(
     num_sub = re.fullmatch(r"\(([1-9])\)", q)
     if num_sub and active_main:
         return f"{active_main}({num_sub.group(1)})", active_main, num_sub.group(1)
+    flat_alpha_sub = re.fullmatch(r"([1-9][0-9]?)([A-H])", q)
+    if flat_alpha_sub:
+        return f"{flat_alpha_sub.group(1)}({flat_alpha_sub.group(2)})", flat_alpha_sub.group(1), flat_alpha_sub.group(2)
+    # Roman-first compound hierarchy: e.g. `1(i)(a)` or `3.(i)(a)` -> `1(I)(A)`, active_sub='ROM:I'
+    main_rom_alpha = re.fullmatch(r"([1-9][0-9]?)\.?\s*\(([IVX]{1,4})\)\s*\(([A-H])\)", q)
+    if main_rom_alpha:
+        mn, rm, lt = main_rom_alpha.group(1), main_rom_alpha.group(2), main_rom_alpha.group(3)
+        return f"{mn}({rm})({lt})", mn, f"ROM:{rm}"
+    main_rom = re.fullmatch(r"([1-9][0-9]?)\.?\s*\(([IVX]{1,4})\)", q)
+    if main_rom:
+        mn, rm = main_rom.group(1), main_rom.group(2)
+        return f"{mn}({rm})", mn, f"ROM:{rm}"
     main_match = re.match(r"^([1-9][0-9]?)(.*)$", q)
     if main_match:
         main_num = main_match.group(1)
@@ -228,17 +244,26 @@ def _resolve_hierarchical_question(
         new_sub = sub_match.group(1) if sub_match else ""
         return q, main_num, new_sub
 
+    # Continuation Roman + Alpha: e.g. `(ii)(a)` -> `3(II)(A)`
+    cont_rom_alpha = re.fullmatch(r"\(([IVX]{1,4})\)\s*\(([A-H])\)", q)
+    if cont_rom_alpha and active_main:
+        rm, lt = cont_rom_alpha.group(1), cont_rom_alpha.group(2)
+        return f"{active_main}({rm})({lt})", active_main, f"ROM:{rm}"
+
     comp_sub = re.fullmatch(r"\(([A-H])\)\(([IVX]{1,4})\)", q)
     if comp_sub and active_main:
         ltr, rom = comp_sub.group(1), comp_sub.group(2)
         return f"{active_main}({ltr})({rom})", active_main, ltr
 
     if re.fullmatch(r"(?:I|II|III|IV|V|VI|VII|VIII|IX|X)", q) and active_main:
-        if active_sub:
+        if active_sub and not active_sub.startswith("ROM:"):
             return f"{active_main}({active_sub})({q})", active_main, active_sub
-        return f"{active_main}({q})", active_main, active_sub
+        return f"{active_main}({q})", active_main, f"ROM:{q}"
 
     if re.fullmatch(r"[A-H]", q) and active_main:
+        if active_sub.startswith("ROM:"):
+            rm = active_sub[4:]
+            return f"{active_main}({rm})({q})", active_main, active_sub
         return f"{active_main}({q})", active_main, q
 
     return q, active_main, active_sub
@@ -248,6 +273,7 @@ from .rubric_compiled import (
     _extract_compiled_index_entries as _extract_compiled_index_entries,
     _parse_compiled_item_ordered_rubric as _parse_compiled_item_ordered_rubric,
     _split_text_by_pdf_pages as _split_text_by_pdf_pages,
+    attach_visual_math_ocr_supplements as attach_visual_math_ocr_supplements,
 )
 
 
@@ -260,15 +286,21 @@ def _parse_rubric_core(mark_scheme_text: str, max_marks: float, *, allow_compile
         declared_max = extract_declared_paper_max_marks(mark_scheme_text or "")
         if declared_max is not None and 5.0 <= declared_max <= 500.0:
             max_marks = declared_max
+    raw_ms_in = mark_scheme_text or ""
+    if allow_compiled_split:
+        compiled_items = _parse_compiled_item_ordered_rubric(raw_ms_in, max_marks, _parse_rubric_core)
+        if compiled_items:
+            return compiled_items
+    non_compiled_supps = [
+        m.group(1).strip()
+        for m in re.finditer(r"\[Visual Math OCR Supplement\]:\s*([\s\S]*?)(?=\n---\s*PDF\s+PAGE\s+\d+|\Z)", raw_ms_in)
+        if m.group(1).strip()
+    ]
     cleaned_ms_text = re.sub(
         r"\n?\[Visual Math OCR Supplement\]:[\s\S]*?(?=\n---\s*PDF\s+PAGE\s+\d+|\Z)",
         "",
-        mark_scheme_text or "",
+        raw_ms_in,
     )
-    if allow_compiled_split:
-        compiled_items = _parse_compiled_item_ordered_rubric(cleaned_ms_text, max_marks, _parse_rubric_core)
-        if compiled_items:
-            return compiled_items
     text = _expand_inline_mcq_key_lines(cleaned_ms_text.strip())
     if not text:
         return [RubricItem(questionNumber="Overall", maxQuestionMarks=max_marks, criteria="No readable mark scheme text.")]
@@ -304,6 +336,26 @@ def _parse_rubric_core(mark_scheme_text: str, max_marks: float, *, allow_compile
         return None
 
     for raw_line in text.splitlines():
+        cand_tot_ln = _clean_markdown_rubric_line(raw_line)
+        if (
+            cand_tot_ln
+            and _MAIN_QUESTION_TOTAL_LINE_RE.match(cand_tot_ln)
+            and not re.search(r"\bpaper\b", cand_tot_ln, re.IGNORECASE)
+            and (
+                active_sub
+                or (current and "(" in str(current.get("questionNumber") or ""))
+                or any("(" in str(it.get("questionNumber") or "") for it in items)
+            )
+        ):
+            if current is not None:
+                items.append(current)
+                current = None
+            in_notes_section = True
+            in_alt_block = False
+            alt_target = None
+            in_embedded_table = False
+            notes_target = items[-1] if items else None
+            continue
         if _is_extraction_heading(raw_line) or _is_boilerplate_line(raw_line):
             in_embedded_table = False
             continue
@@ -415,11 +467,19 @@ def _parse_rubric_core(mark_scheme_text: str, max_marks: float, *, allow_compile
         pipe_total_marks: Optional[float] = None
         effective_raw_line = raw_line
 
+        was_in_notes = in_notes_section
         if "|" in raw_s and not in_embedded_table:
-            if seen_rubric_table_header and in_notes_section:
+            p_cells_peek = _split_pipe_table_cells(raw_line, table_uses_outer_pipes)
+            c0_peek = re.sub(r"[*_`#]+", "", p_cells_peek[0]).strip() if p_cells_peek else ""
+            c1_peek = p_cells_peek[1].strip() if len(p_cells_peek) > 1 else ""
+            is_alt_or_notes_pipe = bool(
+                (c0_peek and _ALT_IN_Q_CELL_RE.match(c0_peek))
+                or (not c0_peek and c1_peek and (_ALT_SCHEME_LINE_RE.match(c1_peek) or _NOTES_HEADER_RE.match(c1_peek)))
+            )
+            if seen_rubric_table_header and in_notes_section and not is_alt_or_notes_pipe:
                 in_notes_section = False
                 notes_target = None
-            p_cells = _split_pipe_table_cells(raw_line, table_uses_outer_pipes)
+            p_cells = p_cells_peek
             if len(p_cells) >= 2:
                 is_structured_pipe_row = len(p_cells) >= 3
                 col0_raw = re.sub(r"[*_`#]+", "", p_cells[0]).strip()
@@ -501,10 +561,40 @@ def _parse_rubric_core(mark_scheme_text: str, max_marks: float, *, allow_compile
                     if not non_empty_rest:
                         continue
                     if len(non_empty_rest) <= 2 and _MAIN_QUESTION_TOTAL_LINE_RE.match(" ".join(non_empty_rest)):
-                        if current is not None and "(" not in str(current.get("questionNumber") or "") and current.get("maxQuestionMarks") is None and pipe_total_marks is not None and pipe_total_marks <= 35.0:
-                            current["maxQuestionMarks"] = pipe_total_marks
+                        if current is not None:
+                            if "(" not in str(current.get("questionNumber") or "") and current.get("maxQuestionMarks") is None and pipe_total_marks is not None and pipe_total_marks <= 35.0:
+                                current["maxQuestionMarks"] = pipe_total_marks
+                            items.append(current)
+                            current = None
+                        in_notes_section = True
+                        in_alt_block = False
+                        alt_target = None
+                        notes_target = items[-1] if items else None
+                        continue
+                    if _NOTES_HEADER_RE.match(non_empty_rest[0]):
+                        if current:
+                            items.append(current)
+                            current = None
+                        in_notes_section = True
+                        in_alt_block = False
+                        alt_target = None
+                        in_diagram_label_block = False
+                        notes_target = items[-1] if items else None
                         continue
                     if _ALT_SCHEME_LINE_RE.match(col1_raw):
+                        alt_sub_m = pipe_subpart_marks
+                        if alt_sub_m is None:
+                            m_alt_tail = _PIPE_SUBPART_MARKS_TAIL_RE.search(" ".join(non_empty_rest[-2:]))
+                            if m_alt_tail:
+                                alt_sub_m = float(m_alt_tail.group(1))
+                        if (
+                            current is not None
+                            and not in_alt_block
+                            and not current.get("explicitSubpartMarks")
+                            and alt_sub_m is not None
+                        ):
+                            current["maxQuestionMarks"] = alt_sub_m
+                            current["explicitSubpartMarks"] = True
                         in_alt_block = True
                         target_it = alt_target or (current if current is not None else (items[-1] if items else None))
                         alt_target = target_it
@@ -512,7 +602,7 @@ def _parse_rubric_core(mark_scheme_text: str, max_marks: float, *, allow_compile
                         if target_it is not None and alt_body:
                             target_it["criteria"].append(f"Alternative method: {alt_body}")  # type: ignore[index, union-attr]
                         continue
-                    if re.match(r"^\([a-hivx1-9]{1,4}\)(?:\s*\([ivx]{1,4}\))?(?:\s|$)", col1_raw, re.IGNORECASE):
+                    if re.match(r"^(?:\([a-hivx1-9]{1,4}\)(?:\s*\([ivx]{1,4}\))?|[1-9][0-9]?\s*\([a-h]\))(?:\s|$)", col1_raw, re.IGNORECASE):
                         effective_raw_line = " | ".join(p_cells[1:])
                         pipe_col0_has_question = True
                     else:
@@ -582,6 +672,11 @@ def _parse_rubric_core(mark_scheme_text: str, max_marks: float, *, allow_compile
                     # Handle '4(ii) ; Alt Sim. equations', '(b) ; Alt 1', 'Alt(b)', '8(a) ; Alt', 'Way 2' inside Column 0
                     alt_q_m = _ALT_IN_Q_CELL_RE.match(col0_raw) if col0_raw else None
                     if alt_q_m and (current is not None or items):
+                        alt_sub_m = pipe_subpart_marks
+                        if alt_sub_m is None:
+                            m_alt_tail = _PIPE_SUBPART_MARKS_TAIL_RE.search(" ".join(p_cells[-2:]))
+                            if m_alt_tail:
+                                alt_sub_m = float(m_alt_tail.group(1))
                         in_alt_block = True
                         q_pref = (alt_q_m.group(1) or "").strip()
                         alt_label = (alt_q_m.group(2) or "").strip()
@@ -600,9 +695,18 @@ def _parse_rubric_core(mark_scheme_text: str, max_marks: float, *, allow_compile
                         if target_it is None and items:
                             target_it = items[-1]
                         alt_target = target_it
+                        if (
+                            target_it is not None
+                            and not target_it.get("explicitSubpartMarks")
+                            and alt_sub_m is not None
+                        ):
+                            target_it["maxQuestionMarks"] = alt_sub_m
+                            target_it["explicitSubpartMarks"] = True
                         rest_body = _strip_mark_notation(" | ".join([alt_label, *p_cells[1:]]))
                         if target_it is not None and rest_body:
                             target_it["criteria"].append(f"Alternative method: {rest_body}")  # type: ignore[index, union-attr]
+                        if was_in_notes:
+                            in_notes_section = True
                         continue
 
                     # Handle sub-part + method caption merged into Column 0 (e.g. '(a) ; Subs. both ; x and y ; into ; y2 =8x')
@@ -620,7 +724,7 @@ def _parse_rubric_core(mark_scheme_text: str, max_marks: float, *, allow_compile
                             pipe_col0_has_question = True
 
                     if col0_raw and re.fullmatch(
-                        r"(?:(?:q(?:uestion)?|problem|prob|exercise|ex|task|item|row|criterion)\.?\s*)?(?:[1-9][0-9]?\*?(?:\.[1-9][0-9]?|\.?\s*\([a-z0-9ivx]+\))*|(?:\([a-hivx1-9]{1,4}\)\s*)+|[A-H])",
+                        r"(?:(?:q(?:uestion)?|problem|prob|exercise|ex|task|item|row|criterion)\.?\s*)?(?:[1-9][0-9]?\*?(?:[a-h](?![a-z])|\.[1-9][0-9]?|\.?\s*\([a-z0-9ivx]+\))*|(?:\([a-hivx1-9]{1,4}\)\s*)+|[A-H])",
                         col0_raw,
                         re.IGNORECASE,
                     ):
@@ -760,6 +864,14 @@ def _parse_rubric_core(mark_scheme_text: str, max_marks: float, *, allow_compile
                             active_main = _cand_main
                             active_sub = cand_sub
                         matched_it = _find_item_by_q(resolved_q)
+                        if matched_it is None:
+                            matched_it = next(
+                                (it for it in items if str(it.get("questionNumber") or "").upper().startswith(f"{resolved_q.upper()}(")),
+                                None,
+                            )
+                        if matched_it is None and active_main and re.fullmatch(r"[A-H]", pq_note[0].strip(), re.I):
+                            # Bare note header `(b)` after `(ii)` in Roman-first question targets existing `3(I)(B)`
+                            matched_it = _find_item_by_q(f"{active_main}(I)({pq_note[0].strip().upper()})")
                         if matched_it is not None:
                             notes_target = matched_it
                     rem_note = _strip_mark_notation(pq_note[1]).strip()
@@ -1105,11 +1217,13 @@ def _parse_rubric_core(mark_scheme_text: str, max_marks: float, *, allow_compile
         items = _split_long_scheme(text, max_marks)
 
     parsed = _allocate_missing_marks(items, max_marks)
-    if parsed:
+    if parsed and allow_compiled_split:
         parsed = reconcile_roman_subpart_mark_hierarchy(
             parsed,
             declared_paper_max=extract_declared_paper_max_marks(mark_scheme_text or ""),
         )
+        if non_compiled_supps:
+            parsed = attach_visual_math_ocr_supplements(parsed, "\n\n".join(non_compiled_supps))
     return parsed or [RubricItem(questionNumber="Overall", maxQuestionMarks=max_marks, criteria=text, keywords=keywords(text))]
 
 

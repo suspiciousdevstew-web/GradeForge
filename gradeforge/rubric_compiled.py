@@ -16,6 +16,219 @@ _PDF_PAGE_SPLIT_RE = re.compile(r"(?m)^---\s*PDF\s+PAGE\s+(\d+)(?:\s+TEXT)?\s*--
 _COMPILED_ITEM_MARKER_RE = re.compile(r"^Item\s*0?([1-9][0-9]?)$", re.IGNORECASE)
 _COMPILED_PAGE_RANGE_RE = re.compile(r"\bpp?\.?\s*(\d{1,3})(?:\s*[–\-]\s*(\d{1,3}))?", re.IGNORECASE)
 _COMPILED_ORIG_Q_RE = re.compile(r"^Q\s*([1-9][0-9]?)$", re.IGNORECASE)
+_VISUAL_SUPP_RE = re.compile(r"\n?\[Visual Math OCR Supplement\]:\s*([\s\S]*?)(?=\n---\s*PDF\s+PAGE\s+\d+|\Z)")
+_ASCII_CIPHER_CRIT_RE = re.compile(
+    r"(?:\\frac\{\s*[!\"#$%&'()*+,\-\s]{1,12}\}"
+    r"|\\frac\{[^}]*\}\{\s*[!\"#$%&']{1,12}\s*\}"
+    r"|[!\"#$%&']{2,}\s*=\s*[!\"#$%&'\\]"
+    r"|=\s*[!\"#$%&']{3,}"
+    r"|=\s*\\frac\{[!\"#$%&']{1,6}\}"
+    r"|(?:^|[\s|:;])(?:!\"|\"#|#\$|\$%|%&|#!|!#|\"\$|\$#|%\$)[!\"#$%&'()+\-*/]*)"
+)
+
+
+def _has_ascii_cipher_noise(text: str) -> bool:
+    return bool(text and _ASCII_CIPHER_CRIT_RE.search(text))
+
+
+def sum_compiled_index_declared_marks(mark_scheme_text: str) -> Optional[float]:
+    """Sum declared marks from a compiled item-ordered mark-scheme cover table when all items specify marks."""
+    if not mark_scheme_text or "mark" not in mark_scheme_text[:1500].lower():
+        return None
+    p1 = _split_text_by_pdf_pages(mark_scheme_text).get(1, "")
+    ents = _extract_compiled_index_entries(p1) if p1 else []
+    if len(ents) >= 2 and all(e.get("declaredMarks") for e in ents):
+        tot = round(sum(float(e["declaredMarks"]) for e in ents), 2)
+        if 5.0 <= tot <= 300.0:
+            return tot
+    return None
+
+
+def _slice_supplement_for_question(supplement_text: str, q_label: str, orig_q: str = "") -> str:
+    """Slice the matching sub-part block (e.g. `(b)`, `(c)`, `(a)(i)`) from a Visual OCR supplement."""
+    s = (supplement_text or "").strip()
+    if not s:
+        return ""
+    m_parts = re.findall(r"\(([A-Za-z0-9]+)\)", str(q_label or ""))
+    # Candidate sub-part anchor patterns ordered from most specific to simplest
+    anchors: list[str] = []
+    if len(m_parts) >= 2:
+        p1, p2 = re.escape(m_parts[0]), re.escape(m_parts[1])
+        anchors.append(rf"(?im)^\s*(?:\|{0,1}\s*)?(?:{re.escape(orig_q)}\s*)?\(\s*{p1}\s*\)\s*\(\s*{p2}\s*\)")
+    if m_parts:
+        last_p = re.escape(m_parts[-1])
+        anchors.append(rf"(?im)^\s*(?:\|{0,1}\s*)?(?:{re.escape(orig_q)}\s*)?\(\s*{last_p}\s*\)(?=\s|\||:|$)")
+        if last_p.lower() == "i":
+            anchors.append(rf"(?im)^\s*(?:\|{0,1}\s*)?\(\s*[1il|]\s*\)(?=\s|\||:|$)")
+    next_hdr_re = re.compile(r"(?im)^\s*(?:\|\s*)?(?:\([a-h]\)|\([ivx]{1,3}\)|Notes\b|Alternative\b)")
+    for pat in anchors:
+        m_st = re.search(pat, s)
+        if m_st:
+            tail = s[m_st.start() :]
+            m_end = next_hdr_re.search(tail[max(3, m_st.end() - m_st.start()) :])
+            if m_end and m_end.start() >= 20:
+                sliced = tail[: max(3, m_st.end() - m_st.start()) + m_end.start()].strip()
+            else:
+                sliced = tail[:780].strip()
+            # Keep [2D Fractions] line if present in supplement
+            m_2d = re.search(r"(?m)^\[2D Fractions\]:.*$", s)
+            if m_2d and m_2d.group(0) not in sliced:
+                sliced = f"{sliced}\n{m_2d.group(0)}"
+            return sliced[:950]
+    return s[:950]
+
+
+def attach_visual_math_ocr_supplements(
+    items: list[RubricItem],
+    supplement_text: str,
+    *,
+    orig_q: str = "",
+) -> list[RubricItem]:
+    """Attach decoded Visual OCR equations ONLY to RubricItems whose criteria contain corrupted math glyphs."""
+    supp = (supplement_text or "").strip()
+    if not supp or not items:
+        return items
+    out: list[RubricItem] = []
+    for it in items:
+        crit = str(it.criteria or "")
+        if _has_ascii_cipher_noise(crit) and "[Decoded Mark Scheme Equations" not in crit:
+            dec = _slice_supplement_for_question(supp, str(it.questionNumber or ""), orig_q=orig_q)
+            if dec:
+                it = it.model_copy(
+                    update={"criteria": f"{crit}\n[Decoded Mark Scheme Equations (Visual OCR)]:\n{dec}"}
+                )
+        out.append(it)
+    return out
+
+
+def _strip_duplicate_collapsed_table_summary(chunk_text: str) -> str:
+    """Drop 1-line collapsed 'Question Scheme Marks ; \\frac{Number}{...}' summary dumps when a real pipe table follows."""
+    if not chunk_text or "Question Scheme Marks" not in chunk_text:
+        return chunk_text
+    lines = chunk_text.splitlines()
+    has_real_pipe_table = any(
+        ln.strip().startswith("|") and ln.count("|") >= 3 and re.search(r"(?i)scheme|marks|question|\(\s*[a-h]\s*\)", ln)
+        for ln in lines
+    )
+    if not has_real_pipe_table:
+        return chunk_text
+    kept = [
+        ln for ln in lines
+        if not re.match(r"^\s*Question\s+(?:Number\s+)?Scheme\s+Marks\s*;", ln, re.IGNORECASE)
+    ]
+    return "\n".join(kept)
+
+
+def _preprocess_stacked_edexcel_rows(chunk_text: str, orig_q: str, decl_m: Optional[float]) -> str:
+    """
+    Expand PyMuPDF-merged multi-part Edexcel pipe-table cells BEFORE `parse_core`:
+    - Case B: Single-row 1-mark-per-code sub-parts like `5(a) ; (i) ; (ii) | 7 ; \\frac{9}{k} | B1 ; B1`
+    - Case C: Multi-row merged Roman headers like `4 (a)(i)(ii) ; (ii) ; (iii) ; (iv) | | a = 1/2 | ... | B1`
+    - Single compound semicolon cell: `8(a) ; (i) | ...` -> `8(a)(i) | ...`
+    """
+    if not chunk_text or "|" not in chunk_text:
+        return chunk_text
+    lines = chunk_text.splitlines()
+    out: list[str] = []
+    i = 0
+    while i < len(lines):
+        ln = lines[i]
+        s = ln.strip()
+        if "|" not in s:
+            out.append(ln)
+            i += 1
+            continue
+        cells = [c.strip() for c in s.strip("|").split("|")]
+        ne = [c for c in cells if c]
+        if not ne:
+            out.append(ln)
+            i += 1
+            continue
+        col0 = cells[0].strip()
+
+        # Single compound cell: `8(a) ; (i)` -> `8(a)(i)` (strictly ONE roman/alpha child)
+        m_one_sub = re.fullmatch(
+            r"([1-9][0-9]?\.?\s*\([a-h]\))\s*;\s*(\([ivx]{1,4}\))",
+            col0,
+            re.IGNORECASE,
+        )
+        if m_one_sub:
+            parent_clean = re.sub(r"\s+", "", m_one_sub.group(1))
+            cells[0] = f"{parent_clean}{m_one_sub.group(2).lower()}"
+            out.append(" | ".join(cells))
+            i += 1
+            continue
+
+        # Case B: `5(a) ; (i) ; (ii) | 7 ; \frac{9}{k} | B1 ; B1` (same # of codes & scheme clauses)
+        m_case_b = re.fullmatch(
+            r"([1-9][0-9]?\.?\s*\([a-h]\))\s*;\s*(\([ivx]{1,3}\)(?:\s*;\s*\([ivx]{1,3}\))+)",
+            col0,
+            re.IGNORECASE,
+        )
+        if m_case_b and len(cells) >= 3:
+            parent_q = re.sub(r"\s+", "", m_case_b.group(1))
+            rom_toks = re.findall(r"\([ivx]{1,3}\)", m_case_b.group(2), re.IGNORECASE)
+            rest_ne = [c for c in cells[1:] if c]
+            if len(rest_ne) == 2:
+                scheme_parts = [p.strip() for p in rest_ne[0].split(";") if p.strip()]
+                mark_parts = [p.strip() for p in rest_ne[1].split(";") if p.strip()]
+                if len(rom_toks) == len(mark_parts) == len(scheme_parts) and all(
+                    re.fullmatch(r"(?:d{0,2}M|A|B|SC)[1-9]\*?", mp, re.IGNORECASE) for mp in mark_parts
+                ):
+                    for rt, sp_p, mp_p in zip(rom_toks, scheme_parts, mark_parts):
+                        val_m = int(re.search(r"[1-9]", mp_p).group(0))
+                        out.append(f"{parent_q}{rt.lower()} | {sp_p} | {mp_p} ({val_m})")
+                    i += 1
+                    continue
+
+        # Case C: Multi-row merged Roman header like `4 (a)(i)(ii) ; (ii) ; (iii) ; (iv) | | a = 1/2 | ... | B1`
+        m_case_c = re.match(
+            r"^([1-9][0-9]?\.?\s*\([a-h]\))\s*\([ivx]{1,3}\)\s*(?:\([ivx]{1,3}\))?\s*;\s*((?:\([ivx]{1,3}\)\s*;\s*)*\([ivx]{1,3}\))$",
+            col0,
+            re.IGNORECASE,
+        )
+        if m_case_c:
+            parent_q = re.sub(r"\s+", "", m_case_c.group(1))
+            tail_roms = re.findall(r"\([ivx]{1,3}\)", m_case_c.group(2), re.IGNORECASE)
+            # Detect `(a)(i)(ii) ; (ii) ; (iii) ; (iv)` where the first `(ii)` is a PyMuPDF wrap duplicate of item 2
+            rom_labels = ["(i)", *tail_roms]
+            block_rows: list[list[str]] = [cells]
+            j = i + 1
+            while j < len(lines) and len(block_rows) < len(rom_labels):
+                nxt_s = lines[j].strip()
+                if not nxt_s or "|" not in nxt_s:
+                    break
+                nxt_cells = [c.strip() for c in nxt_s.strip("|").split("|")]
+                if nxt_cells[0].strip():
+                    break
+                nxt_ne = [c for c in nxt_cells[1:] if c]
+                if not nxt_ne:
+                    break
+                # Stop at total row like `(6)`
+                if len(nxt_ne) == 1 and re.fullmatch(r"\(\s*\d+\s*\)", nxt_ne[0]):
+                    break
+                block_rows.append(nxt_cells)
+                j += 1
+            if len(block_rows) == len(rom_labels):
+                for rl, br in zip(rom_labels, block_rows):
+                    br_ne = [c for c in br[1:] if c]
+                    if len(br_ne) >= 2:
+                        marks_c = br_ne[-1]
+                        scheme_c = " ; ".join(br_ne[:-1])
+                        codes_in = re.findall(r"(?:d{0,2}M|A|B|SC)[1-9]\*?", marks_c, re.IGNORECASE)
+                        row_pts = sum(int(re.search(r"[1-9]", cc).group(0)) for cc in codes_in)
+                        if row_pts > 0:
+                            out.append(f"{parent_q}{rl} | {scheme_c} | {marks_c} ({row_pts})")
+                        else:
+                            out.append(f"{parent_q}{rl} | {scheme_c} | {marks_c}")
+                    else:
+                        out.append(f"{parent_q}{rl} | {' | '.join(br[1:])}")
+                i = j
+                continue
+
+        out.append(ln)
+        i += 1
+    return "\n".join(out)
 
 
 def _split_text_by_pdf_pages(text: str) -> dict[int, str]:
@@ -87,6 +300,40 @@ def _extract_compiled_index_entries(page1_text: str) -> list[dict[str, Any]]:
         i += 1
     # Require >= 2 unique sequential items with non-overlapping page ranges
     if len(entries) < 2:
+        # Fallback: 7-column 'ITEM / SHEET / SOURCE PAPER / Q / MARKS / SOURCE PP. / PDF PP.' cover index
+        start_idx = next((idx + 1 for idx, ln in enumerate(lines) if re.fullmatch(r"PDF\s+PP\.?", ln, re.I)), 0)
+        if start_idx:
+            range_re = re.compile(r"^(\d{1,3})(?:\s*[–\-]\s*(\d{1,3}))?$")
+            j = start_idx
+            while j + 6 < len(lines):
+                if re.match(r"^Reading\s+the\s+table\b", lines[j], re.I):
+                    break
+                if not re.fullmatch(r"0?[1-9][0-9]?", lines[j]):
+                    j += 1
+                    continue
+                item_num = int(lines[j])
+                _sheet_s, series_s, q_s, marks_s, _src_pp_s, pdf_pp_s = lines[j + 1 : j + 7]
+                m_q = re.fullmatch(r"Q?\s*([1-9][0-9]?)", q_s, re.I)
+                m_mk = re.fullmatch(r"([1-9][0-9]?(?:\.[05])?)", marks_s)
+                m_pp = range_re.match(pdf_pp_s)
+                if m_q and m_mk and m_pp:
+                    p_st = int(m_pp.group(1))
+                    p_en = int(m_pp.group(2) or m_pp.group(1))
+                    if p_st >= 2 and p_en >= p_st:
+                        entries.append(
+                            {
+                                "itemNum": item_num,
+                                "origQ": m_q.group(1),
+                                "series": series_s,
+                                "declaredMarks": float(m_mk.group(1)),
+                                "pageStart": p_st,
+                                "pageEnd": p_en,
+                            }
+                        )
+                    j += 7
+                else:
+                    j += 1
+    if len(entries) < 2:
         return []
     seen_nums = {e["itemNum"] for e in entries}
     if len(seen_nums) != len(entries):
@@ -108,62 +355,187 @@ def _renumber_item_question_label(q_label: str, item_num: int) -> str:
     return f"{item_num}({q_s})" if re.fullmatch(r"[A-Za-z]+", q_s) else f"{item_num}"
 
 
+def _resolve_stacked_subpart_labels(orig_q: str, tokens: list[str]) -> list[str]:
+    """Resolve stacked header tokens like `['(i)', '(ii) (a)', '(b)']` into canonical labels `['3(I)', '3(II)(A)', '3(II)(B)']`."""
+    out: list[str] = []
+    cur_rom = ""
+    cur_alpha = ""
+    for raw_tok in tokens:
+        t = raw_tok.strip()
+        # Strip leading `orig_q` + optional `.`
+        t = re.sub(rf"^{re.escape(orig_q)}\.?\s*", "", t, flags=re.IGNORECASE).strip()
+        # Flat `5a`
+        m_flat = re.fullmatch(r"([a-h])", t, re.IGNORECASE)
+        if m_flat:
+            ltr = m_flat.group(1).upper()
+            if cur_rom and not cur_alpha:
+                out.append(f"{orig_q}({cur_rom})({ltr})")
+            else:
+                cur_alpha = ltr
+                cur_rom = ""
+                out.append(f"{orig_q}({ltr})")
+            continue
+        m_ra = re.fullmatch(r"\(\s*([ivx]{1,4})\s*\)\s*\(\s*([a-h])\s*\)", t, re.IGNORECASE)
+        if m_ra:
+            cur_rom = m_ra.group(1).upper()
+            cur_alpha = ""
+            out.append(f"{orig_q}({cur_rom})({m_ra.group(2).upper()})")
+            continue
+        m_ar = re.fullmatch(r"\(\s*([a-h])\s*\)\s*\(\s*([ivx]{1,4})\s*\)", t, re.IGNORECASE)
+        if m_ar:
+            cur_alpha = m_ar.group(1).upper()
+            cur_rom = ""
+            out.append(f"{orig_q}({cur_alpha})({m_ar.group(2).upper()})")
+            continue
+        m_p_alpha = re.fullmatch(r"\(\s*([a-h])\s*\)", t, re.IGNORECASE)
+        if m_p_alpha:
+            ltr = m_p_alpha.group(1).upper()
+            if cur_rom and not cur_alpha:
+                out.append(f"{orig_q}({cur_rom})({ltr})")
+            else:
+                cur_alpha = ltr
+                cur_rom = ""
+                out.append(f"{orig_q}({ltr})")
+            continue
+        m_p_rom = re.fullmatch(r"\(\s*([ivx]{1,4})\s*\)", t, re.IGNORECASE)
+        if m_p_rom:
+            rm = m_p_rom.group(1).upper()
+            if cur_alpha and not cur_rom:
+                out.append(f"{orig_q}({cur_alpha})({rm})")
+            else:
+                cur_rom = rm
+                cur_alpha = ""
+                out.append(f"{orig_q}({rm})")
+            continue
+        out.append(f"{orig_q}({t.strip('()').upper()})")
+    return out
+
+
 def _split_stacked_subparts_row(chunk_text: str, orig_q: str, decl_m: Optional[float]) -> Optional[list[RubricItem]]:
-    """Split stacked Edexcel pipe-table rows like '5a ; 5b ; 5c | scheme... | M1 ; A1 (2) ; ... ; [10]'."""
-    if not orig_q or decl_m is None:
+    """
+    Split stacked Edexcel pipe-table rows across ANY number of pipe columns, supporting:
+    - Unparenthesized `5a ; 5b ; 5c | scheme | M1 ; A1 (2) ; ... ; [10]`
+    - Parenthesized / Roman `5 (a) ; (b) ; (c)`, `4.(a) ; (b)`, `3 (i) ; (ii) (a) ; (b)`, `3 (i) ; (ii)`
+    - Trailing `Alt(c)` alternatives (`1.(a) ; (b) ; (c) ; Alt(c)` with `(1);(2);(3);(3)` and `decl_m=6`)
+    - Nested sub-bullets (`4 (a) ; (i) ; (ii) ; (b)` with `(4);(5)` and `decl_m=9`)
+    """
+    if not orig_q or decl_m is None or "|" not in (chunk_text or ""):
         return None
-    row_re = re.compile(
-        rf"(?m)^\s*({re.escape(orig_q)}[a-h](?:\s*;\s*{re.escape(orig_q)}[a-h])+)\s*\|(.*?)\|([^|\n]*)$",
+    cand_row_re = re.compile(
+        rf"(?m)^\|?\s*({re.escape(orig_q)}\.?\s*(?:[a-h]|\([a-hivx]{{1,4}}\))(?:\s*\([a-hivx]{{1,4}}\))?\s*(?:;\s*(?:Alt\s*\([^)]+\)|(?:{re.escape(orig_q)}\.?\s*)?(?:[a-h]|\([a-hivx]{{1,4}}\)(?:\s*\([a-hivx]{{1,4}}\))?))\s*)+)\s*\|(.*)\|\s*$",
         re.IGNORECASE,
     )
-    m_row = row_re.search(chunk_text or "")
+    m_row = cand_row_re.search(chunk_text or "")
+    if not m_row:
+        # Try without trailing pipe
+        cand_row_re2 = re.compile(
+            rf"(?m)^\|?\s*({re.escape(orig_q)}\.?\s*(?:[a-h]|\([a-hivx]{{1,4}}\))(?:\s*\([a-hivx]{{1,4}}\))?\s*(?:;\s*(?:Alt\s*\([^)]+\)|(?:{re.escape(orig_q)}\.?\s*)?(?:[a-h]|\([a-hivx]{{1,4}}\)(?:\s*\([a-hivx]{{1,4}}\))?))\s*)+)\s*\|(.+)$",
+            re.IGNORECASE,
+        )
+        m_row = cand_row_re2.search(chunk_text or "")
     if not m_row:
         return None
-    part_letters = re.findall(rf"{re.escape(orig_q)}([a-h])", m_row.group(1), re.IGNORECASE)
-    if len(part_letters) < 2:
+    header_raw = m_row.group(1).strip()
+    rest_cols = [c.strip() for c in m_row.group(2).split("|") if c.strip()]
+    if len(rest_cols) < 2:
         return None
-    scheme_col = m_row.group(2).strip()
-    marks_col = m_row.group(3).strip()
-    # Split marks column into per-subpart code groups ending at each parenthesized total '(N)'
-    marks_clean = re.sub(r";\s*\[\s*\d+\s*\]\s*$", "", marks_col).strip()
+    marks_col = rest_cols[-1]
+    scheme_col = " ; ".join(rest_cols[:-1]).strip()
+
+    raw_tokens = [t.strip() for t in header_raw.split(";") if t.strip()]
+    if len(raw_tokens) < 2:
+        return None
+
+    # Strip trailing total marker (`; [10]`, `; (10 marks)`, `; 8 marks`)
+    marks_clean = re.sub(r";?\s*(?:\[\s*\d+\s*\]|\(\s*\d+\s*marks?\s*\)|\b\d+\s*marks?)\s*$", "", marks_col, flags=re.IGNORECASE).strip(" ;")
     part_blocks = re.findall(r"(.*?)\(\s*([1-9][0-9]?)\s*\)", marks_clean)
-    if len(part_blocks) != len(part_letters):
+    if len(part_blocks) < 2:
         return None
-    part_totals = [float(tot_s) for _codes, tot_s in part_blocks]
+
+    # Handle trailing `Alt(x)` token paired with an extra trailing `(N)` mark block
+    alt_note_by_token: dict[str, str] = {}
+    has_alt_tokens = [i for i, tok in enumerate(raw_tokens) if re.match(r"^Alt\b", tok, re.IGNORECASE)]
+    active_tokens = list(raw_tokens)
+    active_blocks = list(part_blocks)
+    if has_alt_tokens and len(active_blocks) == len(active_tokens):
+        keep_toks: list[str] = []
+        keep_blks: list[tuple[str, str]] = []
+        for _idx_t, (tok, blk) in enumerate(zip(active_tokens, active_blocks)):
+            if re.match(r"^Alt\b", tok, re.IGNORECASE):
+                alt_note_by_token[tok.lower()] = f"Alternative marks: {blk[0].strip(' ;')} ({blk[1]})"
+            else:
+                keep_toks.append(tok)
+                keep_blks.append(blk)
+        if abs(sum(float(b[1]) for b in keep_blks) - float(decl_m)) <= 0.01:
+            active_tokens = keep_toks
+            active_blocks = keep_blks
+
+    # Handle nested Roman sub-bullets inside alpha headers (`4 (a) ; (i) ; (ii) ; (b)` vs 2 totals `(4); (5)`)
+    if len(active_tokens) > len(active_blocks):
+        alpha_only = [
+            tok for tok in active_tokens
+            if re.search(r"(?:[a-h]$|\(\s*[a-h]\s*\))", tok, re.IGNORECASE)
+            and not re.match(r"^Alt\b", tok, re.IGNORECASE)
+        ]
+        if len(alpha_only) == len(active_blocks):
+            active_tokens = alpha_only
+
+    if len(active_tokens) != len(active_blocks) or len(active_tokens) < 2:
+        return None
+    part_totals = [float(tot_s) for _codes, tot_s in active_blocks]
     if abs(sum(part_totals) - float(decl_m)) > 0.01:
         return None
-    # Count mark codes per subpart to partition semicolon-delimited scheme clauses proportionally
+
+    labels = _resolve_stacked_subpart_labels(orig_q, active_tokens)
     scheme_clauses = [c.strip() for c in scheme_col.split(";") if c.strip() and c.strip().lower() != "notes"]
-    code_groups = [re.findall(r"(?:d{0,2}M|A|B|SC)[1-9]\*?", codes_s, re.IGNORECASE) for codes_s, _ in part_blocks]
+    code_groups = [re.findall(r"(?:d{0,2}M|A|B|SC)[1-9](?:ft|cso|cao|\*)?", codes_s, re.IGNORECASE) for codes_s, _ in active_blocks]
     weights = [max(1, len(cg)) for cg in code_groups]
     tot_w = sum(weights)
-    # Optional notes section following the row
     after_row = chunk_text[m_row.end() :].strip()
-    notes_by_part: dict[str, str] = {}
-    for ch in part_letters:
-        m_n = re.search(rf"(?i)\b{re.escape(orig_q)}{re.escape(ch)}\b([^\n]*(?:\n(?![1-9][0-9]?[a-h]\b)[^\n]*)*)", after_row)
-        if m_n:
-            notes_by_part[ch.lower()] = m_n.group(0).strip()[:600]
+
     items_out: list[RubricItem] = []
     cursor = 0
-    for idx, (ch, p_tot, cg, w) in enumerate(zip(part_letters, part_totals, code_groups, weights)):
-        if idx == len(part_letters) - 1:
+    for idx, (lbl, p_tot, cg, w) in enumerate(zip(labels, part_totals, code_groups, weights)):
+        if idx == len(labels) - 1:
             part_clauses = scheme_clauses[cursor:]
         else:
             take = max(1, round(len(scheme_clauses) * w / tot_w))
             part_clauses = scheme_clauses[cursor : cursor + take]
             cursor += take
+        # Extract matching notes subsection for this sub-part from `after_row`
+        m_sub_parts = re.findall(r"\(([A-Za-z0-9]+)\)", lbl)
+        note_hit = ""
+        if after_row and m_sub_parts:
+            tail_sub = m_sub_parts[-1]
+            # First try exact full suffix e.g. `(ii)(a)`
+            if len(m_sub_parts) >= 2:
+                m_n2 = re.search(
+                    rf"(?im)^\s*\(\s*{re.escape(m_sub_parts[-2])}\s*\)\s*\(\s*{re.escape(tail_sub)}\s*\)\b([\s\S]{{0,700}}?)(?=^\s*(?:\([a-h]\)|\([ivx]{{1,3}}\)|Alternative\b|Note:)|\Z)",
+                    after_row,
+                )
+                if m_n2:
+                    note_hit = m_n2.group(0).strip()[:650]
+            if not note_hit:
+                m_n1 = re.search(
+                    rf"(?im)(?:^\s*(?:{re.escape(orig_q)})?\s*\(\s*{re.escape(tail_sub)}\s*\)\b|^\s*{re.escape(orig_q)}{re.escape(tail_sub)}\b|;\s*\(\s*{re.escape(tail_sub)}\s*\)\s*;)([\s\S]{{0,700}}?)(?=^\s*(?:\([a-h]\)|\([ivx]{{1,3}}\)|Alternative\b)|\Z)",
+                    after_row,
+                )
+                if m_n1:
+                    note_hit = m_n1.group(0).strip()[:650]
+
         codes_str = " ; ".join(cg)
         crit_lines = [f"{codes_str} ({p_tot:g})" if codes_str else f"({p_tot:g})"]
         if part_clauses:
             crit_lines.append(" ; ".join(part_clauses))
-        if ch.lower() in notes_by_part:
-            crit_lines.append(f"Notes: {notes_by_part[ch.lower()]}")
-        elif after_row:
+        if idx == len(labels) - 1 and alt_note_by_token:
+            crit_lines.extend(alt_note_by_token.values())
+        if note_hit:
+            crit_lines.append(f"Notes: {note_hit}")
+        elif after_row and len(labels) <= 3:
             crit_lines.append(f"Shared context: {after_row[:360]}")
         items_out.append(
             RubricItem(
-                questionNumber=f"{orig_q}({ch.upper()})",
+                questionNumber=lbl,
                 maxQuestionMarks=p_tot,
                 criteria="\n".join(crit_lines),
             )
@@ -181,12 +553,24 @@ def _parse_compiled_item_ordered_rubric(
     Detects either an explicit Page-1 'PAIRED OFFICIAL MARK SCHEME (ITEM-ORDERED)' index table
     or multiple separate 'Question Number / Scheme / Marks' tables with overlapping Q# labels.
     """
-    pages = _split_text_by_pdf_pages(cleaned_ms_text)
-    if len(pages) < 3:
+    pages_raw = _split_text_by_pdf_pages(cleaned_ms_text)
+    if len(pages_raw) < 3:
         return None
+    # Preserve per-page Visual Math OCR Supplements before stripping them for structural table parsing
+    supps_by_page: dict[int, str] = {}
+    pages: dict[int, str] = {}
+    for pno_r, ptxt_r in pages_raw.items():
+        supps_found = [m.group(1).strip() for m in _VISUAL_SUPP_RE.finditer(ptxt_r) if m.group(1).strip()]
+        if supps_found:
+            supps_by_page[pno_r] = "\n".join(supps_found)
+        pages[pno_r] = _VISUAL_SUPP_RE.sub("", ptxt_r).strip()
     page1 = pages.get(1, "")
     has_compiled_banner = bool(
-        re.search(r"PAIRED\s+OFFICIAL\s+MARK\s+SCHEME|ITEM[\s\-]+ORDERED|Compiled\s*&\s*Source\s*Pages", page1, re.IGNORECASE)
+        re.search(
+            r"PAIRED\s+OFFICIAL\s+MARK\s+SCHEME|ITEM[\s\-]+ORDERED|Compiled\s*&\s*Source\s*Pages|GRADEFORGE\s*/\s*MARK\s+SCHEMES",
+            page1,
+            re.IGNORECASE,
+        )
     )
     entries = _extract_compiled_index_entries(page1) if has_compiled_banner else []
     if not entries:
@@ -201,8 +585,12 @@ def _parse_compiled_item_ordered_rubric(
         decl_m = ent["declaredMarks"]
         chunk_parts = [pages[p] for p in range(p_start, p_end + 1) if p in pages]
         chunk_text = "\n\n".join(chunk_parts).strip()
+        chunk_supp = "\n\n".join(supps_by_page[p] for p in range(p_start, p_end + 1) if p in supps_by_page).strip()
         if not chunk_text:
             continue
+        # Strip duplicate 1-line collapsed table summaries & expand merged Edexcel rows
+        chunk_text = _strip_duplicate_collapsed_table_summary(chunk_text)
+        chunk_text = _preprocess_stacked_edexcel_rows(chunk_text, orig_q, decl_m)
         # Normalize split pipe-table subpart prefixes like '4 ; (a)' -> '4(a)' and '4 ; (b)' -> '4(b)'
         chunk_text = re.sub(r"(?m)^(\s*[1-9][0-9]?)\s*;\s*(\([a-h]\))", r"\1\2", chunk_text)
         # Ensure chunk starts with original Q# header if the compiled PDF clipped it onto a prior line (e.g. Functions Item 01 starts directly with '(a)')
@@ -223,14 +611,17 @@ def _parse_compiled_item_ordered_rubric(
         elif decl_m is None:
             chunk_total = max(1.0, round(max_marks / max(1, len(entries)), 1))
 
-        # First parse using the chunk's own declared/official total
-        sub_items = parse_core(chunk_text, float(chunk_total or 10.0), allow_compiled_split=False)
-        # Drop stray 'Overall' or header noise if real subparts exist
-        if len(sub_items) >= 2:
-            sub_items = [it for it in sub_items if str(it.questionNumber).lower() not in {"overall", "item", ""}]
-        if len(sub_items) == 1 and decl_m is not None:
-            stacked_split = _split_stacked_subparts_row(chunk_text, orig_q, decl_m)
-            if stacked_split:
+        # First try stacked-row splitting when a single chunk row contains all subparts (`5 (a) ; (b) ; (c)`, `4.(a) ; (b)`, etc.)
+        stacked_split = _split_stacked_subparts_row(chunk_text, orig_q, decl_m) if decl_m is not None else None
+        if stacked_split and abs(sum(float(x.maxQuestionMarks) for x in stacked_split) - float(decl_m)) <= 0.01:
+            sub_items = stacked_split
+        else:
+            # Parse using the chunk's own declared/official total
+            sub_items = parse_core(chunk_text, float(chunk_total or 10.0), allow_compiled_split=False)
+            # Drop stray 'Overall' or header noise if real subparts exist
+            if len(sub_items) >= 2:
+                sub_items = [it for it in sub_items if str(it.questionNumber).lower() not in {"overall", "item", ""}]
+            if stacked_split and len(stacked_split) > len(sub_items):
                 sub_items = stacked_split
         # Filter strictly to `orig_q` to eliminate neighboring-question bleed on shared Edexcel MS PDF pages
         # (e.g. compiled PDF p.4 containing tail of Q5 + start of Q6, or p.11 containing Q7 + Q8).
@@ -384,6 +775,8 @@ def _parse_compiled_item_ordered_rubric(
         # Ensure every emitted sub-item belongs strictly to sequential HW `item_num`
         if not sub_items:
             continue
+        if chunk_supp:
+            sub_items = attach_visual_math_ocr_supplements(sub_items, chunk_supp, orig_q=orig_q)
         used_keys: dict[str, int] = {}
         discrepancy = None
         if decl_m is not None and abs(sub_sum - decl_m) > 0.01:

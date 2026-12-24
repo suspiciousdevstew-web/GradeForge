@@ -197,8 +197,8 @@ def _enforce_anti_implication_and_double_counting(
                 smaller = min(len(set_i), len(set_j))
                 overlap_ratio = len(set_i & set_j) / max(1, smaller)
                 combined_q = pt_i.verbatimQuote if len(pt_i.verbatimQuote) >= len(pt_j.verbatimQuote) else pt_j.verbatimQuote
-                has_two_clauses = bool(re.search(r"\b(?:and|also|while|whereas|but)\b|[,;.]\s*\S|\([^()]+,[^()]+\)|=.*=", combined_q, re.IGNORECASE))
-                if overlap_ratio >= 0.85 and not has_two_clauses and len(re.findall(r"[=+\-−*/^∫√²³]", combined_q)) < 3:
+                has_two_clauses = bool(re.search(r"\b(?:and|also|while|whereas|but)\b|[,;.]\s*\S|\([^()]+,[^()]+\)|=.*=|[<>≤≥][^<>≤≥\n]{1,24}[<>≤≥]|±", combined_q, re.IGNORECASE))
+                if overlap_ratio >= 0.85 and not has_two_clauses and len(re.findall(r"[=+\-−*/^∫√²³<>≤≥≠±]", combined_q)) < 3:
                     # v6.0.0 multi-peak / multi-fact guard: never revoke distinct chemistry peaks (e.g. IR O-H vs C=O) quoted concisely on one line
                     _wavenum_ranges = re.findall(r"\b\d{3,4}\s*[-–—]\s*\d{3,4}\b", combined_q)
                     _func_groups = re.findall(r"(?i)\b(?:o\s*[-–]\s*h|c\s*=\s*o|c\s*[-–]\s*o|n\s*[-–]\s*h|c\s*=\s*c|c\s*≡\s*n|ester|hydroxyl?|alcohol|carbonyl|carboxylic|amine|amide|ketone|aldehyde)\b", combined_q)

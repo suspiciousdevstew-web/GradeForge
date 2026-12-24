@@ -95,7 +95,11 @@ def _subject_ocr_guidance(subject: str, scheme_text: str) -> str:
             "in clear LaTeX/ASCII math without fixing student slips. CRITICAL FOR COMPOUND ('FRACTION-OVER-FRACTION') EXPRESSIONS: "
             "Whenever a tall parenthesized fraction has a fraction in its numerator and/or denominator (3 stacked horizontal fraction bars, e.g. `(58/13)` over `(4/13)`), "
             "ALWAYS transcribe full nested braces `\\frac{\\frac{a}{b}}{\\frac{c}{d}}` (or `((a/b)/(c/d))`) — NEVER drop inner numerators/denominators or collapse to `(- |`! "
-            "Transcribe inverse trig superscripts `tan^-1(...)`, `sin^-1(...)`, `cos^-1(...)` accurately (never as `tan'`)."
+            "Transcribe inverse trig superscripts `tan^-1(...)`, `sin^-1(...)`, `cos^-1(...)` accurately (never as `tan'`). "
+            "SAME-LINE PARTIAL CROSS-OUTS: When a line has a crossed-out rough start on the left AND clean uncrossed writing to its right "
+            "(e.g. `<s>g(1/2)=...</s> g(1/2) = 15/4`), or an inline scratched-out digit/symbol inside an active equation "
+            "(e.g. `([blot] 200 + 1/7 * 750 * 9.8 [blot]) V = 20000`), omit ONLY the struck-through blot and preserve the uncrossed equation, "
+            "parentheses `(`, `)`, and adjacent variables (`V`, `x`, `t`) verbatim."
         )
     if any(k in blob for k in ("physic", "circuit", "force", "velocity", "momentum", "ohm", "volt", "wavelength")):
         rules.append(

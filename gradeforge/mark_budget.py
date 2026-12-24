@@ -20,7 +20,8 @@ _DECLARED_PAPER_MAX_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"(?i)\b(?:the\s+)?(?:total|maximum)\s+(?:number\s+of\s+)?marks?\s+for\s+(?:this|the)\s+paper\s+is\s*[:=]?\s*([1-9][0-9]{1,2}(?:\.[05])?)\b"),
     re.compile(r"(?im)^\s*paper\s+total\s*[:=]\s*([1-9][0-9]{1,2}(?:\.[05])?)\b"),
     re.compile(r"(?i)\btotal\s+for\s+paper\s*(?:[:=|]|\bis\b)\s*([1-9][0-9]{1,2}(?:\.[05])?)\s*(?:marks?)?\b"),
-    re.compile(r"(?im)^\s*(?:total\s+marks?|满分|总分)\s*[：:=]\s*([1-9][0-9]{1,2}(?:\.[05])?)\s*(?:marks?|pts?|points?|分)?\s*$"),
+    re.compile(r"(?i)(?:^|\|\s*)(?:total\s+marks?|满分|总分)\s*[：:=]\s*([1-9][0-9]{1,2}(?:\.[05])?)\b"),
+    re.compile(r"(?i)\b[1-9][0-9]?\s+items?\s*[•·|]\s*([1-9][0-9]{1,2}(?:\.[05])?)\s*marks?\b"),
 )
 
 _MAIN_TOTAL_FOOTER_PATTERNS: tuple[re.Pattern[str], ...] = (
@@ -359,6 +360,11 @@ def extract_declared_paper_max_marks(
                 if 5.0 <= val <= 300.0:
                     return val
 
+    from .rubric_compiled import sum_compiled_index_declared_marks
+
+    comp_tot = sum_compiled_index_declared_marks(mark_scheme_text)
+    if comp_tot is not None:
+        return comp_tot
     # Fallback: check if Question Paper or Student Booklet has a complete set of '(Total for Question k is N marks)'
     for src in (question_paper_text or "", student_text or ""):
         if not src:
@@ -379,9 +385,14 @@ def extract_prose_mark_cap(criteria_text: str) -> Optional[float]:
     """Detect explicit mark caps stated in mark-scheme prose ('1 mark each to max 3', 'All three for two marks')."""
     if not criteria_text:
         return None
+    skip_re = re.compile(r"^\s*(?:examiner\s+note:|notes?\s*[:;]|remember\s+to\s+look|\(?(?:d{1,2}M|M|A|B|R|E|C|SC)[1-9][^\n:]{0,6}\)?\s*[:\-])", re.I)
+    scan_text = "\n".join(ln for ln in criteria_text.splitlines() if ln.strip() and not skip_re.match(ln))
+    if not scan_text:
+        return None
     for pat in _PROSE_EXPLICIT_CAP_PATTERNS:
-        m = pat.search(criteria_text)
-        if m:
+        for m in pat.finditer(scan_text):
+            if re.search(r"(?i)\bof\s+the\s+following\b", m.group(0)) and re.search(r"(?i)\bapplied\b", scan_text[m.end() : m.end() + 30]):
+                continue
             n_val = _word_or_int(m.group(1))
             if n_val is not None and 1 <= n_val <= 20:
                 return float(n_val)
@@ -490,16 +501,9 @@ def compute_criteria_mark_code_budget(criteria_lines_or_text: Sequence[object] |
         if not s:
             continue
         low = s.lower()
-        if low.startswith(
-            (
-                "alternative method:",
-                "examiner note:",
-                "[shared preamble:",
-                "scoring notes",
-                "general guidance",
-                "example answer",
-            )
-        ):
+        if low.startswith(("notes:", "notes ;", "note:", "remember to look for answers")):
+            break
+        if low.startswith(("alternative method:", "examiner note:", "[shared preamble:", "scoring notes", "general guidance", "example answer")):
             continue
         s_clean = _ZERO_SCORE_PATTERN_RE.sub(" ", s)
         s_clean = _BACKREF_CODE_CONTEXT_RE.sub(" ", s_clean)
@@ -922,6 +926,8 @@ def compile_budget_aligned_atomic_points(
         if not s:
             continue
         low = s.lower()
+        if low.startswith(("notes:", "notes ;", "note:", "remember to look for answers")):
+            break
         if low.startswith("alternative method:"):
             alt_body = re.sub(r"(?i)^alternative\s+method\s*:\s*", "", s).strip()
             if alt_body:

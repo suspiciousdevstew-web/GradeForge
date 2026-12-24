@@ -399,7 +399,7 @@ def _is_targeted_high_dpi_roi_jpeg(img_bytes: bytes) -> bool:
 
 
 def needs_proactive_high_dpi_crop(ctx: dict[str, Any]) -> bool:
-    """Detect dense 2D math/matrix/margin-digit items where 960px whole-page compression risks 1-digit slips."""
+    """Detect dense 2D math/matrix/cursive-handwriting items where 960px compression risks digit or root slips."""
     signals = ctx.get("deterministicSignals") or {}
     if signals.get("answerIsBlank") or signals.get("vectorZeroStudentInk"):
         return False
@@ -409,6 +409,13 @@ def needs_proactive_high_dpi_crop(ctx: dict[str, Any]) -> bool:
     if re.search(
         r"(?i)\b(?:matrix|matrices|det\s*\(?[A-Z]|adjugate|adjoint|inverse\s+of\s+[A-Z])\b|\[\[|\\begin\{[pbv]?matrix\}",
         blob,
+    ):
+        return True
+    # Cursive scanned/raster STEM worksheets >= 2 marks benefit from crisp 1650px High-DPI crops in Pass 1
+    if (
+        ctx.get("hasMultimodalPageImage")
+        and not signals.get("vectorInkAuthoritative")
+        and float(ctx.get("maxQuestionMarks") or 0.0) >= 2.0
     ):
         return True
     q_low = str(ctx.get("questionNumber") or "").lower()

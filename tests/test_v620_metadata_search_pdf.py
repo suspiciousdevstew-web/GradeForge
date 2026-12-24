@@ -50,7 +50,7 @@ def _make_cover_png(label: str) -> bytes:
 
 class TestV620MetadataSearchAndOfficialPdf(unittest.TestCase):
     def test_version_and_user_first_readme_attributions(self) -> None:
-        self.assertEqual(gradeforge.__version__, "6.2.1")
+        self.assertEqual(gradeforge.__version__, "6.3.0")
         readme = (ROOT_DIR / "README.md").read_text(encoding="utf-8")
         idx_dl = readme.find("## Download for macOS")
         idx_qs = readme.find("## Quick Start")
