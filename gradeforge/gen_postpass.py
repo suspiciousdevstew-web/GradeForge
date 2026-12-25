@@ -102,18 +102,107 @@ def _locate_high_res_roi_for_question(
     return None
 
 
-def _is_blank_or_misrouted_recovery_candidate(row: BreakdownItem, ctx: dict[str, Any]) -> bool:
+def annotate_contexts_with_checkmark_signals(
+    question_contexts: list[dict[str, Any]],
+    *,
+    pages_meta: Optional[list[dict[str, Any]]],
+    routed_pages_by_q: Optional[dict[str, list[int]]] = None,
+    zone_crops_by_q: Optional[dict[str, dict[str, Any]]] = None,
+) -> int:
+    """Propagate CheckmarkNet-v3 detected monochrome teacher checkmarks (✓) into deterministicSignals."""
+    if not pages_meta:
+        return 0
+    by_num: dict[int, dict[str, Any]] = {
+        int(m.get("globalIndex") or m.get("pageNumber") or (i + 1)): m for i, m in enumerate(pages_meta)
+    }
+    routed_norm = {normalize_question_key(k): list(v or []) for k, v in (routed_pages_by_q or {}).items()}
+    annotated = 0
+    for ctx in question_contexts:
+        q_key = normalize_question_key(ctx.get("questionNumber"))
+        zc = (zone_crops_by_q or {}).get(q_key)
+        cand_pages: list[int] = []
+        y_band: Optional[tuple[float, float]] = None
+        if zc:
+            p_no = int(zc.get("page") or 0)
+            if p_no > 0:
+                cand_pages.append(p_no)
+            if zc.get("y_start") is not None and zc.get("y_end") is not None:
+                y_band = (max(0.0, float(zc["y_start"]) - 0.04), min(1.0, float(zc["y_end"]) + 0.04))
+            for cp in zc.get("continuationPageNumbers") or []:
+                if int(cp) > 0 and int(cp) not in cand_pages:
+                    cand_pages.append(int(cp))
+        for rp in routed_norm.get(q_key) or []:
+            if int(rp) > 0 and int(rp) not in cand_pages:
+                cand_pages.append(int(rp))
+        if not cand_pages:
+            main_grp = str(ctx.get("mainQuestionGroup") or "").strip()
+            for p_id, pm in by_num.items():
+                p_lock = str(pm.get("continuedQuestion") or pm.get("explicitMainQuestion") or pm.get("inferredMainQuestion") or "")
+                if main_grp and p_lock == main_grp:
+                    cand_pages.append(p_id)
+
+        hit = False
+        for p_id in cand_pages:
+            pm = by_num.get(p_id)
+            if not pm:
+                continue
+            boxes = pm.get("teacherCheckmarkBoxes") or []
+            if not boxes:
+                continue
+            if y_band is None or (zc is not None and p_id != int(zc.get("page") or 0)):
+                hit = True
+                break
+            for b in boxes:
+                if isinstance(b, (list, tuple)) and len(b) >= 4:
+                    by0, by1 = float(b[1]), float(b[3])
+                    if by1 >= y_band[0] and by0 <= y_band[1]:
+                        hit = True
+                        break
+            if hit:
+                break
+        if hit:
+            sigs = ctx.setdefault("deterministicSignals", {})
+            sigs["teacherCheckmarksDetected"] = (
+                "Sweeping diagonal stroke(s) in this zone were verified by CheckmarkNet-v3 as teacher grading "
+                "checkmarks (✓) or diagram lines — NOT student cross-outs. Credit underlying uncrossed equations normally."
+            )
+            annotated += 1
+    return annotated
+
+
+_BLANK_OR_MISROUTED_RE = re.compile(
+    r"\bno\s+(?:readable\s+)?(?:student\s+)?(?:work(?:ing)?|answer|response|calculation|method|attempt)\b"
+    r"|\bno\s+q?\d+[a-z()]*\s+work(?:ing)?\b"
+    r"|\bnot\s+seen\s+in\s+the\s+script\b"
+    r"|\bsupplied\s+(?:lines?|working)\s+(?:belong|is\s+labelled|is\s+labeled)\b"
+    r"|\brouted\s+working\s+contains\s+only\b"
+    r"|\b(?:belongs?\s+to|answers?\s+(?:part\s+|q)?\d|label(?:led|ed)\s+(?:as|for)?\s*[\"'“]?\(?[0-9a-h])\b"
+    r"|\b(?:all\s+(?:visible|energy|substantial)\b.*|work(?:ing)?\s+(?:was|is)\s+|apparent\s+.*is\s+)(?:crossed[\s-]out|struck[\s-]through|scribbled[\s-]out)\b",
+    re.IGNORECASE,
+)
+_CROSSOUT_PARTIAL_RE = re.compile(r"\b(?:crossed[\s-]out|struck[\s-]through|scribbled[\s-]out)\b", re.IGNORECASE)
+
+
+def _is_blank_or_misrouted_recovery_candidate(
+    row: BreakdownItem,
+    ctx: dict[str, Any],
+    *,
+    has_multipage_candidates: bool = False,
+) -> bool:
     sigs = ctx.get("deterministicSignals") or {}
     if bool(sigs.get("vectorZeroStudentInk")):
         return False
     reas_low = str(row.reasoning or "").lower()
     if row.marks <= 1e-6 and (
         "blank_after_filter_needs_visual_check" in (row.reviewReasons or [])
-        or "no readable student response remained" in reas_low
-        or "no work visible" in reas_low
-        or "no work answering" in reas_low
-        or "supplied lines belong to" in reas_low
-        or "routed working contains only" in reas_low
+        or bool(_BLANK_OR_MISROUTED_RE.search(reas_low))
+    ):
+        return True
+    if (
+        0.0 < row.marks <= 1.0
+        and row.maxQuestionMarks >= 3.0
+        and has_multipage_candidates
+        and bool(_CROSSOUT_PARTIAL_RE.search(reas_low))
     ):
         return True
     return False
@@ -146,40 +235,73 @@ def _collect_recovery_pages_for_question(
     *,
     pages_meta: list[dict[str, Any]],
     routed_pages_by_q: Optional[dict[str, list[int]]] = None,
+    zone_crops_by_q: Optional[dict[str, dict[str, Any]]] = None,
     question_contexts: Optional[list[dict[str, Any]]] = None,
     max_pages: int = 3,
 ) -> list[bytes]:
-    """Collect up to 3 crisp full-page images (including sibling-routed & unheaded continuation sheets) for blank-drop recovery."""
+    """Collect up to 3 crisp full-page images (owning page, sibling-routed, compiled Item headers & overflow sheets)."""
     active_pages = [pm for pm in pages_meta if not pm.get("isBlankContinuation") and not pm.get("isCoverPage")]
     if not active_pages:
         return []
     main_grp = str(ctx.get("mainQuestionGroup") or "").strip()
+    q_key = normalize_question_key(ctx.get("questionNumber"))
+    page_num_to_idx = {
+        int(pm.get("globalIndex") or pm.get("pageNumber") or (i + 1)): i for i, pm in enumerate(active_pages)
+    }
     matched_idx: list[int] = []
+
+    # 1. Prioritize the full un-cropped owning page (and continuation pages) from zone_crops_by_q
+    zc = (zone_crops_by_q or {}).get(q_key)
+    if zc:
+        p_no = int(zc.get("page") or 0)
+        if p_no in page_num_to_idx:
+            matched_idx.append(page_num_to_idx[p_no])
+        for cp in zc.get("continuationPageNumbers") or []:
+            if int(cp) in page_num_to_idx:
+                matched_idx.append(page_num_to_idx[int(cp)])
+
+    # 2. Match explicit / continued / inferred question locks & compiled-homework Item/第N题 or restart headers
+    hdr_item_re = re.compile(rf"(?i)(?:\bitem\s*0?{re.escape(main_grp)}\b|第\s*0?{re.escape(main_grp)}\s*题)") if main_grp else None
+    hdr_restart_re = (
+        re.compile(rf"(?m)^\s*(?:q(?:uestion)?\s*)?{re.escape(main_grp)}\s*(?:[):.]|\([a-d]\))", re.IGNORECASE)
+        if main_grp and main_grp.isdigit()
+        else None
+    )
     for idx_pm, pm in enumerate(active_pages):
-        p_lock = str(pm.get("continuedQuestion") or pm.get("explicitMainQuestion") or pm.get("inferredMainQuestion") or pm.get("inferredContinuationQuestion") or "")
+        p_lock = str(
+            pm.get("continuedQuestion")
+            or pm.get("explicitMainQuestion")
+            or pm.get("inferredMainQuestion")
+            or pm.get("inferredContinuationQuestion")
+            or ""
+        )
         if main_grp and p_lock == main_grp:
             matched_idx.append(idx_pm)
+            continue
+        p_txt = str(pm.get("pageText") or "")
+        if p_txt and ((hdr_item_re and hdr_item_re.search(p_txt)) or (hdr_restart_re and hdr_restart_re.search(p_txt))):
+            matched_idx.append(idx_pm)
+
     routed_norm = {normalize_question_key(k): v for k, v in (routed_pages_by_q or {}).items()}
-    if not matched_idx and routed_norm:
-        qk = normalize_question_key(ctx.get("questionNumber"))
-        r_nums = set(routed_norm.get(qk) or [])
+    if routed_norm:
+        r_nums = set(routed_norm.get(q_key) or [])
         if not r_nums and main_grp and question_contexts:
             # Sibling fallback: reuse pages routed to ANY sub-part sharing the same mainQuestionGroup!
             for sib in question_contexts:
                 if str(sib.get("mainQuestionGroup") or "").strip() == main_grp:
                     r_nums.update(routed_norm.get(normalize_question_key(sib.get("questionNumber"))) or [])
-        if r_nums:
-            for idx_pm, pm in enumerate(active_pages):
-                if int(pm.get("globalIndex") or pm.get("pageNumber") or (idx_pm + 1)) in r_nums:
-                    matched_idx.append(idx_pm)
+        for r_no in sorted(r_nums):
+            if r_no in page_num_to_idx:
+                matched_idx.append(page_num_to_idx[r_no])
+
     # Include the immediately following page if unheaded continuation or overflow
+    matched_idx = list(dict.fromkeys(matched_idx))
     if matched_idx:
         last_i = matched_idx[-1]
         if last_i + 1 < len(active_pages) and (last_i + 1) not in matched_idx:
             nxt = active_pages[last_i + 1]
             if (nxt.get("explicitMainQuestion") is None and nxt.get("inferredMainQuestion") is None) or len(matched_idx) == 1:
                 matched_idx.append(last_i + 1)
-    # Deduplicate preserving order
     matched_idx = list(dict.fromkeys(matched_idx))
     out: list[bytes] = []
     for idx_pm in matched_idx[:max_pages]:
@@ -224,10 +346,23 @@ def run_targeted_high_dpi_recrop_pass(
         ctx = ctx_by_q.get(normalize_question_key(row.questionNumber))
         if not ctx:
             continue
-        prio = _recrop_priority(row, ctx)
+        rec_pages_probe: list[bytes] = []
+        is_blank_recovery = _is_blank_or_misrouted_recovery_candidate(row, ctx, has_multipage_candidates=False)
+        if not is_blank_recovery and 0.0 < row.marks <= 1.0 and row.maxQuestionMarks >= 3.0 and _CROSSOUT_PARTIAL_RE.search(str(row.reasoning or "")):
+            rec_pages_probe = _collect_recovery_pages_for_question(
+                ctx,
+                pages_meta=pages_meta,
+                routed_pages_by_q=routed_pages_by_q,
+                zone_crops_by_q=zone_crops_by_q,
+                question_contexts=question_contexts,
+                max_pages=3,
+            )
+            is_blank_recovery = _is_blank_or_misrouted_recovery_candidate(
+                row, ctx, has_multipage_candidates=(len(rec_pages_probe) >= 2)
+            )
+        prio = 6.5 if is_blank_recovery else _recrop_priority(row, ctx)
         if prio < 2.5:
             continue
-        is_blank_recovery = _is_blank_or_misrouted_recovery_candidate(row, ctx)
         roi_jpeg = None
         if not is_blank_recovery:
             roi_jpeg = _locate_high_res_roi_for_question(
@@ -237,10 +372,11 @@ def run_targeted_high_dpi_recrop_pass(
                 zone_crops_by_q=zone_crops_by_q,
             )
         else:
-            rec_pages = _collect_recovery_pages_for_question(
+            rec_pages = rec_pages_probe or _collect_recovery_pages_for_question(
                 ctx,
                 pages_meta=pages_meta,
                 routed_pages_by_q=routed_pages_by_q,
+                zone_crops_by_q=zone_crops_by_q,
                 question_contexts=question_contexts,
                 max_pages=3,
             )
@@ -256,9 +392,9 @@ def run_targeted_high_dpi_recrop_pass(
         return breakdown, summary, [], [], 0.0, 0
 
     ranked.sort(key=lambda t: (-t[0], -t[2].maxQuestionMarks, t[1]))
-    # Separate blank/misrouted recovery slots (up to 6) from ROI re-crop slots (up to max_recrops)
+    # Separate blank/misrouted recovery slots (up to 8) from ROI re-crop slots (up to max_recrops)
     # so blank recoveries never starve each other or crowd out digit near-miss re-crops!
-    blank_items = [t for t in ranked if t[3].get("_isBlankRecovery")][:6]
+    blank_items = [t for t in ranked if t[3].get("_isBlankRecovery")][:8]
     roi_items = [t for t in ranked if not t[3].get("_isBlankRecovery")][:max_recrops]
     chosen = [*blank_items, *roi_items]
     out_breakdown = list(breakdown)
@@ -308,11 +444,13 @@ def run_targeted_high_dpi_recrop_pass(
                     compact_mode=compact_mode,
                 )
             sys_prompt = (
-                f"You are GradeForge's Chief Examiner performing VISUAL BLANK RECOVERY for Q{q_num}. "
-                "Ignore prior blank OCR routing! Carefully inspect ALL columns (left and right), bottom margins, "
-                "and continuation pages. A crossed-out attempt on the left NEVER invalidates uncrossed work on the right or below. "
-                "Transcribe verbatim any uncrossed student work for Q" + q_num + " in studentTranscription (preserving student errors) "
-                "and grade strictly against the mark scheme. Return JSON only."
+                f"You are GradeForge's Chief Examiner performing FULL-PAGE VISUAL RECOVERY for Q{q_num}. "
+                "Ignore prior blank/misrouted OCR routing! Carefully inspect ALL attached full pages across all columns "
+                "(left and right), top/bottom margins, and continuation/replacement sheets. A sweeping monochrome teacher "
+                "checkmark (✓) drawn diagonally across equations is a grading mark, NOT a student cross-out — credit the "
+                "underlying equations normally. A crossed-out attempt on one page/column NEVER invalidates clean uncrossed "
+                "replacement working elsewhere. Transcribe verbatim any uncrossed student work for Q" + q_num + " in "
+                "studentTranscription (preserving student errors) and grade strictly against the mark scheme. Return JSON only."
                 if is_blank_rec
                 else (
                     f"You are GradeForge's Chief Examiner reading an 1800px High-DPI close-up crop of Q{q_num}. "
@@ -375,9 +513,9 @@ def run_targeted_high_dpi_recrop_pass(
             )
             has_cross = bool((ctx.get("deterministicSignals") or {}).get("crossPartMathConsistency"))
             accept_upd = (
-                (is_blank_rec and bool(str(upd.scannedAnswer or "").strip()))
-                or (upd.confidence >= old_row.confidence + 0.02)
-                or (has_cross and upd.confidence >= old_row.confidence - 1e-6 and (upd.sympyVerified or upd.marks > old_row.marks))
+                (is_blank_rec and bool(str(upd.scannedAnswer or "").strip()) and upd.marks >= old_row.marks - 1e-6)
+                or (upd.confidence >= old_row.confidence + 0.02 and not is_blank_rec)
+                or (not is_blank_rec and has_cross and upd.confidence >= old_row.confidence - 1e-6 and (upd.sympyVerified or upd.marks > old_row.marks))
             )
             if accept_upd:
                 if abs(upd.marks - old_row.marks) > 1e-6:

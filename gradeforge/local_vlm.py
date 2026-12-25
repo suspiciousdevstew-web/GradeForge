@@ -764,6 +764,7 @@ class LocalVLMRuntimeManager:
         try:
             proc = subprocess.Popen(
                 cmd,
+                cwd=str(binary.parent),
                 stdout=log_fh,
                 stderr=subprocess.STDOUT,
                 env=env,
@@ -896,6 +897,7 @@ class LocalVLMRuntimeManager:
             for use_amx in modes_to_try:
                 res = subprocess.run(
                     _build_cli_cmd(use_amx),
+                    cwd=str(cli_bin.parent),
                     capture_output=True,
                     text=True,
                     timeout=max(45, int(timeout_seconds)),

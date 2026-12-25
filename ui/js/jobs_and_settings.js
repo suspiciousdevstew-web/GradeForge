@@ -1,4 +1,4 @@
-// GradeForge v6.3.0 — Classic Jobs, Polling, API Settings, Batch, Rules & Native Export
+// GradeForge v7.0.0 — Classic Jobs, Polling, API Settings, Batch, Rules & Native Export
 
     function collectPrecisionOptions({ forBatch = false } = {}) {
       const activeFmt = (forBatch && $("#batchWorkFormatSelect") && $("#batchWorkFormatSelect").value)
@@ -781,14 +781,26 @@
       const diag = $("#diagnosticsGrid");
       if (diag) {
         const counts = status.counts || {};
-        const diagSig = `${state.language}|${status.version || "6.3.0"}|${cfg.provider || "deepseek"}:${cfg.model || "deepseek-flash"}|${Number(counts.history || 0)}|${Number(counts.heuristics || 0)}`;
+        const rr = status.runtimeReadiness || {};
+        const ocr = status.ocr || {};
+        const ocrEngines = [
+          (rr.appleVision && rr.appleVision.available) || ocr.appleVisionAvailable ? "Vision" : "",
+          rr.rapidOcrOnnx && rr.rapidOcrOnnx.available ? "RapidOCR" : "",
+          (rr.tesseractOcr && rr.tesseractOcr.available) || ocr.tesseractAvailable ? "Tesseract" : ""
+        ].filter(Boolean).join(" · ") || "Unavailable";
+        const mathReady = Boolean(rr.pdfAndMathEngines && rr.pdfAndMathEngines.sympyAvailable && rr.pdfAndMathEngines.pymupdfAvailable);
+        const sysHealthy = Boolean(rr.sslCaBundle && rr.sslCaBundle.ok && rr.databaseHealth && rr.databaseHealth.ok);
+        const diagSig = `${state.language}|${status.version || "7.0.0"}|${cfg.provider || "deepseek"}:${cfg.model || "deepseek-flash"}|${Number(counts.history || 0)}|${Number(counts.heuristics || 0)}|${ocrEngines}|${mathReady}|${sysHealthy}`;
         if (state._lastDiagSig !== diagSig || diag.childElementCount === 0) {
           state._lastDiagSig = diagSig;
           diag.innerHTML = `
-            <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagVersion"))}</div><div class="kpi-val">${escapeHtml(status.version || "6.3.0")}</div></div>
+            <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagVersion"))}</div><div class="kpi-val">${escapeHtml(status.version || "7.0.0")}</div></div>
             <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagActiveEngine"))}</div><div class="strong" style="margin-top:4px;">${escapeHtml(`${cfg.provider || "deepseek"}:${cfg.model || "deepseek-flash"}`)}</div></div>
             <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagSavedHistory"))}</div><div class="kpi-val">${Number(counts.history || 0)}</div></div>
             <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagStoredRules"))}</div><div class="kpi-val">${Number(counts.heuristics || 0)}</div></div>
+            <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagOcrEngines"))}</div><div class="strong" style="margin-top:4px;font-size:12.5px;">${escapeHtml(ocrEngines)}</div></div>
+            <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagMathPdf"))}</div><div class="strong" style="margin-top:4px;color:${mathReady ? "var(--green)" : "var(--amber)"};font-size:12.5px;">${escapeHtml(mathReady ? t("diagReady") : t("diagCheck"))}</div></div>
+            <div class="kpi-card"><div class="micro-label">${escapeHtml(t("diagTlsDb"))}</div><div class="strong" style="margin-top:4px;color:${sysHealthy ? "var(--green)" : "var(--amber)"};font-size:12.5px;">${escapeHtml(sysHealthy ? t("diagHealthy") : t("diagCheck"))}</div></div>
           `;
         }
       }

@@ -714,10 +714,18 @@ final class GradeForgeAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
         if python.path.hasPrefix(bundledPython.path) {
             environment["PYTHONHOME"] = bundledPython.path
             environment["PYTHONNOUSERSITE"] = "1"
-            let bundledCertifi = bundledPython.appendingPathComponent("lib/python3.12/site-packages/certifi/cacert.pem")
-            if environment["SSL_CERT_FILE"] == nil && FileManager.default.fileExists(atPath: bundledCertifi.path) {
-                environment["SSL_CERT_FILE"] = bundledCertifi.path
-                environment["REQUESTS_CA_BUNDLE"] = bundledCertifi.path
+            if environment["SSL_CERT_FILE"] == nil {
+                let libDir = bundledPython.appendingPathComponent("lib")
+                if let entries = try? FileManager.default.contentsOfDirectory(atPath: libDir.path) {
+                    for entry in entries.sorted() where entry.hasPrefix("python") {
+                        let caFile = libDir.appendingPathComponent("\(entry)/site-packages/certifi/cacert.pem")
+                        if FileManager.default.fileExists(atPath: caFile.path) {
+                            environment["SSL_CERT_FILE"] = caFile.path
+                            environment["REQUESTS_CA_BUNDLE"] = caFile.path
+                            break
+                        }
+                    }
+                }
             }
         }
         let ocrRoot = resources.appendingPathComponent("ocr")

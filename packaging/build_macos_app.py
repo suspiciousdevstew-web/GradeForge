@@ -332,9 +332,19 @@ def copy_ocr_runtime() -> None:
     bundled_tesseract.chmod(0o755)
     shutil.copy2(tessdata_source, tessdata_dir / "eng.traineddata")
     for extra_lang in ("osd.traineddata", "chi_sim.traineddata"):
-        extra_src = tessdata_source.parent / extra_lang
-        if extra_src.exists():
+        candidates = (
+            tessdata_source.parent / extra_lang,
+            ROOT / "assets" / extra_lang,
+        )
+        extra_src = next((p for p in candidates if p.exists()), None)
+        if extra_src is not None:
             shutil.copy2(extra_src, tessdata_dir / extra_lang)
+    missing_langs = [
+        lang for lang in ("eng.traineddata", "osd.traineddata", "chi_sim.traineddata")
+        if not (tessdata_dir / lang).is_file()
+    ]
+    if missing_langs:
+        raise RuntimeError(f"Missing required bundled Tesseract language data: {missing_langs}")
 
     copied_libraries = copy_dylib_closure([bundled_tesseract], lib_dir)
     relink_binary(bundled_tesseract, executable_relative=True)
@@ -1007,15 +1017,34 @@ def verify_shareable_sealed_bundle() -> None:
     bundled_py = RESOURCES_DIR / "python" / "bin" / "python3"
     with tempfile.TemporaryDirectory(prefix="gf-share-verify-") as td:
         env = {k: v for k, v in os.environ.items() if "KEY" not in k and "PROXY" not in k}
+        env["PATH"] = ":".join(
+            [
+                str(LLM_TARGET_DIR / "bin"),
+                str(OCR_TARGET_DIR / "bin"),
+                str(RESOURCES_DIR / "python" / "bin"),
+                "/usr/bin",
+                "/bin",
+                "/usr/sbin",
+                "/sbin",
+            ]
+        )
+        env["HOME"] = td
         env["PYTHONHOME"] = str(RESOURCES_DIR / "python")
         env["PYTHONNOUSERSITE"] = "1"
         env["PYTHONPATH"] = str(PAYLOAD_DIR)
+        env["TESSDATA_PREFIX"] = str(OCR_TARGET_DIR / "tessdata")
+        env["GRADEFORGE_TESSERACT_BINARY"] = str(OCR_TARGET_DIR / "bin" / "tesseract")
+        env["GRADEFORGE_TESSDATA_DIR"] = str(OCR_TARGET_DIR / "tessdata")
+        env["GRADEFORGE_LLAMA_SERVER_BINARY"] = str(LLM_TARGET_DIR / "bin" / "llama-server")
         env["GRADEFORGE_SHAREABLE_BUILD"] = "1"
         env["GRADEFORGE_IGNORE_BUNDLED_KEYS"] = "1"
         env["GRADEFORGE_DISABLE_CODEX_AUTH"] = "1"
         env["GRADEFORGE_KEYCHAIN_BACKEND"] = "memory"
         env["GRADEFORGE_DATA_DIR"] = str(Path(td) / "data")
         subprocess.run([str(bundled_py), "-B", "-c", verify_bundled_python_runtime_imports], cwd=PAYLOAD_DIR, env=env, check=True)
+        llama_bin = LLM_TARGET_DIR / "bin" / "llama-server"
+        if llama_bin.is_file():
+            subprocess.run([str(llama_bin), "--version"], cwd=llama_bin.parent, env=env, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
             s.bind(("127.0.0.1", 0))
@@ -1065,6 +1094,17 @@ def verify_shareable_sealed_bundle() -> None:
                 cfg_data = json.loads(r_cfg.read().decode("utf-8"))
                 assert cfg_data.get("apiKeySet") is False, f"Expected apiKeySet False, got {cfg_data}"
                 assert not cfg_data.get("providerKeysMasked"), f"Expected empty providerKeysMasked, got {cfg_data}"
+            with opener.open(urllib.request.Request(f"http://127.0.0.1:{port}/api/diagnostics/self-test", headers={"X-GradeForge-Seal": seal}), timeout=20.0) as r_diag:
+                diag_data = json.loads(r_diag.read().decode("utf-8"))
+                assert diag_data.get("readyOutOfTheBox") is True, f"Bundle not ready out-of-the-box: {diag_data}"
+                assert diag_data.get("rapidOcrOnnx", {}).get("probeOk") is True, f"RapidOCR offline probe failed: {diag_data.get('rapidOcrOnnx')}"
+                tess_info = diag_data.get("tesseractOcr", {})
+                assert tess_info.get("probeOk") is True, f"Tesseract offline probe failed: {tess_info}"
+                for req_lang in ("eng", "osd", "chi_sim"):
+                    assert req_lang in (tess_info.get("languages") or []), f"Missing tessdata lang {req_lang}: {tess_info}"
+                assert diag_data.get("pdfAndMathEngines", {}).get("sympyProbeOk") is True, f"SymPy probe failed: {diag_data.get('pdfAndMathEngines')}"
+                assert diag_data.get("sslCaBundle", {}).get("ok") is True, f"SSL CA bundle check failed: {diag_data.get('sslCaBundle')}"
+                assert diag_data.get("databaseHealth", {}).get("ok") is True, f"DB check failed: {diag_data.get('databaseHealth')}"
             print("SEALED_BUNDLE_LIVE_HTTP_OK")
         finally:
             proc.terminate()

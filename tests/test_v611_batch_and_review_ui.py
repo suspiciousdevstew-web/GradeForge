@@ -211,7 +211,7 @@ class TestV611BatchAndReviewUI(unittest.TestCase):
         self.assertEqual(summary.questionStats[0].averagePercentage, 77.5)
 
     def test_v611_ui_invariants_and_review_toggle_api(self) -> None:
-        self.assertEqual(gradeforge.__version__, "6.3.0")
+        self.assertEqual(gradeforge.__version__, "7.0.0")
         index_html = (ROOT / "ui" / "index.html").read_text(encoding="utf-8")
         jobs_js = (ROOT / "ui" / "js" / "jobs_and_settings.js").read_text(encoding="utf-8")
         wb_js = (ROOT / "ui" / "js" / "workbench_renderer.js").read_text(encoding="utf-8")

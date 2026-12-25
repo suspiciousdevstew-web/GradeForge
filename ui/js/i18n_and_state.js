@@ -10,7 +10,7 @@
     document.documentElement.setAttribute("data-theme", "light");
   }
 })();
-// GradeForge v6.3.0 — Classic Workbench State, Bilingual i18n, Theme & Dropzone Bindings
+// GradeForge v7.0.0 — Classic Workbench State, Bilingual i18n, Theme & Dropzone Bindings
     const state = {
       result: null,
       currentSession: null,
@@ -208,6 +208,7 @@
         showLiveMarkingBtn: "Show Live Marking →", savedPapersKpi: "Saved Papers", averageScoreKpi: "Average Score",
         recentlyMarked: "Recently marked", markedPaperFallback: "Marked Paper", ruleBadge: "Rule", feedbackBadge: "Feedback",
         diagVersion: "Version", diagActiveEngine: "Active Engine", diagSavedHistory: "Saved History", diagStoredRules: "Stored Rules",
+        diagOcrEngines: "Bundled OCR", diagMathPdf: "SymPy + PyMuPDF", diagTlsDb: "TLS + SQLite WAL", diagReady: "Ready Offline", diagHealthy: "Healthy", diagCheck: "Check",
         notReqOfflineVlm: "Not required for Offline VLM", onDeviceReady: "On-Device Ready", downloadNeeded: "Download Needed",
         apiKeyReqBadge: "API Key Required", localActive: "Active", localReady: "Ready", localNotInstalled: "Not Installed",
         localDownloadingPct: "Downloading", useEngineBtn: "Use Engine", downloadShort: "Download",
@@ -350,6 +351,7 @@
         showLiveMarkingBtn: "查看实时进度 →", savedPapersKpi: "已批改试卷", averageScoreKpi: "平均得分率",
         recentlyMarked: "最近批改", markedPaperFallback: "已批改试卷", ruleBadge: "规则", feedbackBadge: "反馈",
         diagVersion: "软件版本", diagActiveEngine: "当前引擎", diagSavedHistory: "历史记录数", diagStoredRules: "规则条数",
+        diagOcrEngines: "内置 OCR 引擎", diagMathPdf: "SymPy + PyMuPDF", diagTlsDb: "TLS 证书与数据库", diagReady: "离线已就绪", diagHealthy: "正常", diagCheck: "待检查",
         notReqOfflineVlm: "本地离线模型无需填写密钥", onDeviceReady: "本地已就绪", downloadNeeded: "需先下载",
         apiKeyReqBadge: "需配置 API 密钥", localActive: "运行中", localReady: "已就绪", localNotInstalled: "未安装",
         localDownloadingPct: "正在下载", useEngineBtn: "使用此引擎", downloadShort: "下载",

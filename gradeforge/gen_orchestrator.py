@@ -88,6 +88,7 @@ from .gen_prompts import (
     build_precision_grading_prompt,
 )
 from .gen_postpass import (
+    annotate_contexts_with_checkmark_signals,
     apply_sibling_symbolic_ft_reconciliation,
     run_deepseek_text_escalation_pass,
     run_postpass_senior_moderation,
@@ -918,6 +919,7 @@ def grade_with_gpt_precision(
                 prior_entry["algebraicBindingsForECF"] = {"student": alg_student, "scheme": alg_scheme}
             prior_subparts_ledger.append(prior_entry)
 
+    annotate_contexts_with_checkmark_signals(question_contexts, pages_meta=active_pages_meta, routed_pages_by_q=routed_pages_by_q, zone_crops_by_q=zone_crops_by_q)
     emitted_failover_sources: set[str] = set()
     emitted_failover_pairs: set[tuple[str, str]] = set()
     for call_index, batch in enumerate(batches, start=1):

@@ -95,30 +95,67 @@ def _create_schema(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE collection_items ADD COLUMN summary_json TEXT")
 
 
+def _quarantine_corrupt_db(resolved: Path) -> Optional[Path]:
+    """Move an unreadable/corrupt SQLite database (and WAL/SHM sidecars) aside safely for recovery."""
+    if not resolved.exists():
+        return None
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    backup = resolved.with_name(f"{resolved.name}.corrupt.{stamp}")
+    try:
+        resolved.replace(backup)
+    except OSError:
+        return None
+    for suffix in ("-wal", "-shm"):
+        side = Path(str(resolved) + suffix)
+        if side.exists():
+            try:
+                side.replace(Path(str(backup) + suffix))
+            except OSError:
+                pass
+    with _GLOBAL_LOCK:
+        _INITIALIZED_DBS.discard(resolved)
+    return backup
+
+
 def connect_db(db_path: Optional[Path] = None) -> sqlite3.Connection:
     resolved = resolve_db_path(db_path)
     # Check before connecting: sqlite3.connect() creates the file, so checking afterwards could never detect a DB
     # that was deleted while the server was running (the schema would then never be recreated).
     existed_before_connect = resolved.exists()
-    conn = sqlite3.connect(str(resolved), timeout=15.0, check_same_thread=False)
-    try:
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA synchronous=NORMAL;")
-        conn.execute("PRAGMA busy_timeout=5000;")
-        conn.execute("PRAGMA foreign_keys=ON;")
-        with _GLOBAL_LOCK:
-            needs_init = resolved not in _INITIALIZED_DBS or not existed_before_connect
-        if needs_init:
-            with get_db_lock(resolved):
-                conn.execute("PRAGMA journal_mode=WAL;")
-                _create_schema(conn)
-                conn.commit()
-                with _GLOBAL_LOCK:
-                    _INITIALIZED_DBS.add(resolved)
-        return conn
-    except Exception:
-        conn.close()
-        raise
+    for attempt in range(2):
+        conn = sqlite3.connect(str(resolved), timeout=15.0, check_same_thread=False)
+        try:
+            conn.row_factory = sqlite3.Row
+            conn.execute("PRAGMA synchronous=NORMAL;")
+            conn.execute("PRAGMA busy_timeout=5000;")
+            conn.execute("PRAGMA foreign_keys=ON;")
+            with _GLOBAL_LOCK:
+                needs_init = resolved not in _INITIALIZED_DBS or not existed_before_connect or attempt > 0
+            if needs_init:
+                with get_db_lock(resolved):
+                    conn.execute("PRAGMA journal_mode=WAL;")
+                    _create_schema(conn)
+                    conn.commit()
+                    with _GLOBAL_LOCK:
+                        _INITIALIZED_DBS.add(resolved)
+            return conn
+        except sqlite3.DatabaseError as exc:
+            conn.close()
+            err_low = str(exc).lower()
+            is_corrupt = any(
+                tok in err_low
+                for tok in ("not a database", "malformed", "file is encrypted", "corrupt")
+            )
+            if attempt == 0 and is_corrupt:
+                with get_db_lock(resolved):
+                    _quarantine_corrupt_db(resolved)
+                existed_before_connect = False
+                continue
+            raise
+        except Exception:
+            conn.close()
+            raise
+    raise RuntimeError(f"Could not open SQLite database at {resolved}")
 
 
 def ensure_database(db_path: Optional[Path] = None) -> Path:

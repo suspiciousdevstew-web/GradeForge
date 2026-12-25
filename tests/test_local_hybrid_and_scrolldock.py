@@ -51,7 +51,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class GradeForgeV40HybridAndScrollDockTests(unittest.TestCase):
     def test_version_is_4_0_0(self) -> None:
-        self.assertTrue(__version__.startswith(("4.", "5.", "6.")))
+        self.assertTrue(__version__.startswith(("4.", "5.", "6.", "7.")))
 
     def test_graph_cv_crossing_bipartite_edges_scores_three_of_four(self) -> None:
         img = np.full((320, 420, 3), 255, dtype=np.uint8)

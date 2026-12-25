@@ -78,6 +78,7 @@ from .local_vlm import (
 from .logging_utils import log, read_log_tail, rotate_logs_if_needed
 from .precision import coerce_precision_options, evaluate_marking_confidence_and_revision
 from .reports import build_docx_report, build_pdf_report, build_report_html, safe_export_filename
+from .runtime_diagnostics import collect_runtime_diagnostics
 from .samples import build_sample_zip, ensure_sample_files_on_disk, get_sample_uploads, list_samples
 from .schemas import PrecisionOptions
 from .storage import (
@@ -306,6 +307,7 @@ def status() -> dict[str, Any]:
             "tessdataPath": tesseract_tessdata_path(),
             "pymupdfAvailable": pymupdf_available(),
         },
+        "runtimeReadiness": collect_runtime_diagnostics(run_ocr_probe=False),
         "ai": ai_state,
         "counts": {
             "history": history_store.count(),
@@ -314,6 +316,11 @@ def status() -> dict[str, Any]:
             "reviews": review_store.count(),
         },
     }
+
+
+@app.get("/api/diagnostics/self-test")
+def diagnostics_self_test() -> dict[str, Any]:
+    return collect_runtime_diagnostics(run_ocr_probe=True)
 
 
 @app.get("/api/models")

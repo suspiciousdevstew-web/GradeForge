@@ -1,4 +1,4 @@
-// GradeForge v6.3.0 — Client-Side Algorithmic History Search Engine (BM25F + Fuzzy + Synonyms)
+// GradeForge v7.0.0 — Client-Side Algorithmic History Search Engine (BM25F + Fuzzy + Synonyms)
 
 const GF_HISTORY_FIELD_WEIGHTS = {
   paperCode: 4.2,

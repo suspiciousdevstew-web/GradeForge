@@ -251,7 +251,7 @@ class V34ConfidenceCantonAndTableLayoutTests(unittest.TestCase):
         self.assertIn("The marking explanations:", ui_text)
         self.assertNotIn("welcomeOverlay", ui_text)
         self.assertNotIn("blackHoleCanvas", ui_text)
-        self.assertRegex(ui_text, r"GradeForge v(?:3\.(?:[4-9]|[1-9]\d+)|[456]\.\d+)")
+        self.assertRegex(ui_text, r"GradeForge v(?:3\.(?:[4-9]|[1-9]\d+)|[4567]\.\d+)")
 
 
 if __name__ == "__main__":

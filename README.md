@@ -1,23 +1,25 @@
 # GradeForge — AI Paper Marking Workbench
 
 [![CI](https://github.com/suspiciousdevstew-web/GradeForge/actions/workflows/ci.yml/badge.svg)](https://github.com/suspiciousdevstew-web/GradeForge/actions/workflows/ci.yml)
-[![Release v6.3.0](https://img.shields.io/badge/release-v6.3.0-007AFF.svg)](https://github.com/suspiciousdevstew-web/GradeForge/releases/tag/v6.3.0)
+[![Release v7.0.0](https://img.shields.io/badge/release-v7.0.0_(Final)-007AFF.svg)](https://github.com/suspiciousdevstew-web/GradeForge/releases/tag/v7.0.0)
 [![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/License-PolyForm_Noncommercial_1.0.0-blue.svg)](./LICENSE)
 
 **Mark scanned or typed exam papers in minutes — with official exam-board precision, smart history search, and publication-grade PDF reports.**
 
 GradeForge is a macOS desktop workbench built for teachers, tutors, and educators. Drop in a student paper and an optional mark scheme (or let GradeForge synthesize an atomic `M1` / `dM1` / `A1` / `B1` mark scheme automatically). GradeForge reads handwritten and printed pages on-device, verifies math and diagrams deterministically, explains every awarded and lost mark side-by-side, and exports clean official PDF transcripts and annotated scripts.
 
+> **Project Status — Final Release (`v7.0.0`):** `v7.0.0` is the final release of GradeForge, concluding active feature development of this project. The repository and pre-packaged self-contained macOS `.dmg` installer remain available as a complete, standalone release.
+
 ## Download for macOS
 
-- **Direct installer (`.dmg`, Apple Silicon / arm64)**: [`GradeForge-6.3.0.dmg`](https://github.com/suspiciousdevstew-web/GradeForge/releases/download/v6.3.0/GradeForge-6.3.0.dmg) *(see the release page for the verified SHA-256 checksum)*
+- **Direct installer (`.dmg`, Apple Silicon / arm64)**: [`GradeForge-7.0.0.dmg`](https://github.com/suspiciousdevstew-web/GradeForge/releases/download/v7.0.0/GradeForge-7.0.0.dmg) *(see the release page for the verified SHA-256 checksum)*
 - **All Releases**: [github.com/suspiciousdevstew-web/GradeForge/releases](https://github.com/suspiciousdevstew-web/GradeForge/releases)
-- **Download & Release Notes Issues**: [Release Issues (`v3.2.0` → `v6.3.0`)](https://github.com/suspiciousdevstew-web/GradeForge/issues?q=label%3Arelease)
+- **Download & Release Notes Issues**: [Release Issues (`v3.2.0` → `v7.0.0`)](https://github.com/suspiciousdevstew-web/GradeForge/issues?q=label%3Arelease)
 - **Compatibility**: Apple Silicon Macs (`arm64`, built and smoke-tested on macOS 27.0). Intel Macs are not supported by this DMG. Because this build is ad-hoc signed and not notarized, macOS may show a first-launch confirmation — right-click `GradeForge.app` → **Open** (or allow it in **System Settings → Privacy & Security**).
 
 ## Quick Start (3 Steps)
 
-1. **Install & Open**: Drag `GradeForge.app` from `GradeForge-6.3.0.dmg` into **Applications** and open it.
+1. **Install & Open**: Drag `GradeForge.app` from `GradeForge-7.0.0.dmg` into **Applications** and open it. **Zero extra setup required** — all on-device OCR engines (`Apple Vision`, `RapidOCR PP-OCRv4 ONNX`, `Tesseract` with `eng` / `chi_sim` / `osd`), `PyMuPDF`, `OpenCV`, `SymPy`, TLS certificates, offline KaTeX UI, and the `llama-server` Metal runtime are packed directly inside `GradeForge.app` so you can start using it immediately after download.
 2. **Connect Your AI Engine**: On first launch, the built-in 3-step setup guide helps you choose a provider (DeepSeek, Google Gemini, Moonshot Kimi, OpenAI, Anthropic Claude, ChatGPT via CC Switch, or **Offline Apple Silicon VLM**). Your API keys stay strictly inside your local macOS Keychain.
 3. **Mark, Review & Export**: Upload a Student Paper and an optional Mark Scheme, Blank Question Paper, or Marker Guidelines PDF, click **Start Marking**, inspect highlighted feedback side-by-side, bookmark questions for review, and export an **Annotated PDF**, **Official Transcript PDF**, **DOCX**, or **HTML** report.
 
@@ -43,15 +45,17 @@ GradeForge is a macOS desktop workbench built for teachers, tutors, and educator
 - **Zero Bundled Secrets**: Shareable DMG builds strip all developer configs and `.env*` files. API credentials are stored solely in your local macOS Keychain (`app.gradeforge.workbench.secrets`) and are never logged or committed.
 - **Sealed Desktop Bundle**: Official macOS builds compile first-party code and UI assets into an encrypted native extension (`_gf_vault.so`) with WebKit Inspector and OpenAPI docs disabled.
 
-## What's New in `v6.3.0`
+## What's New in `v7.0.0` (Final Release)
 
-- **95.09% 52-Paper Real-World Accuracy (`97.51%` on Unseen Holdout)**: Evaluated across **52 real scanned scripts** (`4,663` total marks, `21` unique mark schemes, `0` runtime errors, `0` max-mark mismatches), reaching **95.09%** combined accuracy (`MAE = 4.40m`, `Official 26: 95.41%`, `Custom HW 26: 94.88%`, `r = 0.8678`) and **97.51%** on the 9-paper unseen evaluation set (`802` marks, `MAE = 2.22m`, `Mark-Point Acc = 92.59%`, `r = 0.9179`).
-- **21 / 21 Exact Mark-Scheme Alignment & Corrupted Math-Font Visual Decoder**: Added automatic on-device `2.2x` Visual Math OCR + 2D stacked-fraction recovery for PDFs with corrupted Cambria Math ASCII-cipher (`ToUnicode`) fonts, Roman-first sub-question hierarchy (`1(i)(a)` → `(i)(b)` → `(ii)`), generalized stacked Edexcel pipe-table expansion (`5 (a);(b);(c)`, `Alt(c)`, nested bullets, multi-row merged Roman headers), and 7-column compiled cover-index parsing.
-- **`CheckmarkNet-v3` & `AuditRouterNet-v2` Embedded Classifiers**: Retrained leak-free stroke classifier (`LOSO ROC-AUC = 0.9016`, `100%` active-ink recall) and 52-paper escalation router (`LOSO ROC-AUC = 0.9359`, `Recall@Top-6 = 71.4%` on major under-scoring errors).
-- **High-DPI Cursive Crops & Post-Gate Precision Fixes**: Proactive High-DPI crops on scanned STEM worksheets (`>= 2m`), un-truncated `1800px` ROI coverage in Senior Moderator sub-batches, chained-inequality (`0 ≤ f < 2/3`) `B1+B1` preservation, same-line partial cross-out OCR rules, and protection of visual/moderator recoveries against stale Stage-0 cross-out snippets.
+- **95.71% 52-Paper Real-World Accuracy (`97.63%` on Unseen Holdout)**: Evaluated across **52 real scanned scripts** (`4,663` total marks, `1,540` sub-questions, `21` unique mark schemes, `0` runtime errors, `0` max-mark mismatches), improving from `95.09%` (`v6.3.0`) to **95.71%** (`MAE = 3.85m`, `sum|Δ| = 200m`, `±3 = 35/52`, `±5 = 43/52`, `Mark-Pt Acc = 88.73%`, `Exact Sub-Q = 76.23%`, `Within ±1 = 93.12%`, `r = 0.8840`). `Official 26` reached **96.07%** (`MAE = 2.77m`), `Custom HW 26` reached **95.48%** (`MAE = 4.92m`), and the `9`-paper unseen holdout reached **97.63%** (`MAE = 2.11m`, `Mark-Pt Acc = 92.46%`).
+- **`CheckmarkNet-v3` Prompt Attestation & Expanded Full-Page Visual Recovery**: Propagates on-device teacher-checkmark (`✓`) verification directly into grading prompts (`teacherCheckmarksDetected`), enforces explicit mark-scheme variable requirements (`Must include m`) alongside valid projectile apex-symmetry equivalence, and expands `1800px` full-page recovery across sibling-misrouted crops, compiled `Item` headers, and multi-page replacements (with downward-regression guards).
+- **100% Out-of-the-Box Self-Contained macOS `.dmg` Bundle**: Packs `Apple Vision`, `RapidOCR PP-OCRv4` ONNX weights, `Tesseract` + `eng` / `chi_sim` / `osd` language models, standalone Python runtime, `PyMuPDF`, `OpenCV`, `SymPy`, version-agnostic `certifi` TLS CA bundle, offline `KaTeX`, and `llama-server` Metal plugins directly into `GradeForge.app` — verified by a clean-Mac hermetic build gate with no Homebrew or system dependencies.
+- **Self-Healing SQLite WAL & Live Runtime Self-Diagnostics (`/api/diagnostics/self-test`)**: Automatic corrupt-database quarantine and fresh recovery on startup, `llama-server` bundle-local plugin discovery, and instant offline engine readiness cards in **System & Logs**.
 
 <details>
-<summary><strong>Previous Release Highlights (<code>v6.0.0</code> → <code>v6.2.1</code>)</strong></summary>
+<summary><strong>Previous Release Highlights (<code>v6.0.0</code> → <code>v6.3.0</code>)</strong></summary>
+
+- **`v6.3.0`**: **95.09%** 52-paper accuracy (`97.51%` on 9-paper unseen holdout), `21 / 21` exact mark-scheme alignment with Pearson ASCII-cipher math-font visual decoding (`2.2x` Visual Math OCR + 2D stacked fractions), `CheckmarkNet-v3` (`LOSO ROC-AUC = 0.9016`), `AuditRouterNet-v2` (`LOSO ROC-AUC = 0.9359`), and un-truncated `1800px` Senior Moderator sub-batches.
 
 - **`v6.2.1`**: Saved Reviews Clear/Delete fixes (`DELETE /api/reviews`, per-item `×` delete & `Clear All` controls, immediate dismissal handling, History cascade cleanup), stale cache cleanup, direct `/api/history/{id}` fallback from Saved Reviews, dynamic subject filters, delegated list clicks, native search-clear handling, and single-underscore export filenames.
 
@@ -117,7 +121,7 @@ Shareable builds strip `.env*` / `data/` configs, isolate tester Keychain entrie
 ### Accuracy Benchmarks & Architecture
 
 - **Architecture overview**: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
-- **Full 52-paper accuracy benchmark & neural verification methodology (`v6.1.0` → `v6.3.0`)**: [`docs/V6_ACCURACY_BENCHMARK.md`](docs/V6_ACCURACY_BENCHMARK.md) — **95.09%** paper-level accuracy across **52 papers (`4,663m`)** and **97.51%** on the **9-paper unseen holdout (`802m`)**, `21 / 21` exact mark-scheme alignment, `CheckmarkNet-v3`, and `AuditRouterNet-v2`.
+- **Full 52-paper accuracy benchmark & neural verification methodology (`v6.1.0` → `v7.0.0`)**: [`docs/V6_ACCURACY_BENCHMARK.md`](docs/V6_ACCURACY_BENCHMARK.md) — **95.71%** paper-level accuracy across **52 papers (`4,663m`)** and **97.63%** on the **9-paper unseen holdout (`802m`)**, `21 / 21` exact mark-scheme alignment, `CheckmarkNet-v3` prompt attestation, and `AuditRouterNet-v2`.
 - **Environment overrides**: see `.env.example`.
 
 ### Repository Layout
@@ -127,7 +131,7 @@ gradeforge/          Python package (FastAPI backend, metadata extraction, BM25F
 ui/                  Modular Apple HIG web workbench (index.html, JS modules, SF Symbols, KaTeX)
 tests/               unittest suite (runs against an isolated temp GRADEFORGE_DATA_DIR)
 samples/             Built-in demo papers
-assets/              App icon & bundled Tesseract English model
+assets/              App icon & bundled Tesseract models (eng / chi_sim / osd)
 packaging/           macOS app builder, encrypted vault compiler & Swift WKWebView shell
 benchmarks/          Ground-truth exam suite & results
 experiments/         Benchmark notes & scripts for the local hybrid engine

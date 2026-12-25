@@ -406,7 +406,7 @@ def build_precision_grading_prompt(
             keep_det_keys = {
                 "answerIsBlank", "vectorZeroStudentInk", "openCvGraphAnalysis",
                 "onDeviceVisualScan", "vectorStructureTopology", "officialMarkSchemeDiagramAttached",
-                "potentialRejectedTermsPresent", "crossPartMathConsistency", "missingRequiredUnits",
+                "potentialRejectedTermsPresent", "crossPartMathConsistency", "missingRequiredUnits", "teacherCheckmarksDetected",
             }
             lean_det = {k: v for k, v in det_raw.items() if k in keep_det_keys and v not in (False, None, "", [], {})}
             if lean_det:
@@ -521,7 +521,9 @@ def build_precision_grading_prompt(
             f"- Score EVERY pointId in atomicMarkPoints inside pointLedger; marks = capped sum(awardedMarks) in [0, maxQuestionMarks].\n"
             f"- OR / `/` / acceptedEquivalents = ANY ONE valid branch earns full point; uppercase AND / `both X and Y` / requiredConjunctsAND = ALL clauses required; OPT pools / maxSelectablePoints = award 1 per distinct matched option capped at maxQuestionMarks.\n"
             f"- MULTI-LINE COMBINED ANSWERS (CRITICAL): Always evaluate ALL lines of a student's response for a question together as ONE combined answer! If a mark point requires multiple values/items (e.g. 'both 1 and 2', '1, 2', or two roots) and the student writes '1' on one line and '2' on the next line without 'and' or commas, combine them ({{1, 2}}) and award FULL marks—NEVER treat each line separately as half-correct (0 marks) and NEVER penalize distinct required values on separate lines as a contradiction!\n"
-            f"- Ignore printed question prompts/'Show that' targets and crossed-out work; on `[Shared ...]` or `[Reorganized ...]` transcripts score ONLY work belonging to that sub-question (if unattempted, award 0).\n"
+            f"- Ignore printed question prompts/'Show that' targets and genuinely crossed-out work; on `[Shared ...]` or `[Reorganized ...]` transcripts score ONLY work belonging to that sub-question (if unattempted, award 0).\n"
+            f"- TEACHER CHECKMARKS (✓) VS CROSS-OUTS: On B&W/grayscale scans, large sweeping diagonal V/tick strokes (✓) drawn over equations are teacher grading checkmarks, NEVER student cancellations — credit the underlying equations unless densely scribbled out or horizontally struck through line-by-line.\n"
+            f"- PROJECTILE SYMMETRY & EXPLICIT MS VARIABLE MANDATES: Credit valid alternative physics/mechanics methods including apex-time doubling by symmetry (t_apex = u_y/g => T_flight = 2u_y/g) on symmetric projectile landings; HOWEVER, when examinerNote/atomicMarkPoints explicitly mandates keeping a variable/term (e.g. 'Must include m' in a work-energy equation or 'all terms required' including friction work), withhold M1 and dependent A-marks if that required variable/term is omitted.\n"
             f"- CROSS-SUBPART OCR LABEL SWAP RESCUE: Within a single main question (e.g. `2(A), 2(B), 2(C)` on the same page), if pre-OCR placed `(b)`'s working under `2(C)` and `(c)`'s working under `2(B)`, verify directly from the attached page image and credit each solution under the sub-question it genuinely solves (NEVER score both 0 solely because of an OCR label swap!).{extra_line}\n\n"
             f"Input:\n{serialized_payload}\n\n"
             f"Return valid JSON ONLY:\n"

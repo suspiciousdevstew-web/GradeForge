@@ -46,6 +46,25 @@ def load_local_env() -> None:
 
 load_local_env()
 
+
+def _ensure_bundled_ssl_ca_env() -> None:
+    """Ensure urllib/requests always find a valid CA bundle on clean macOS standalone Python runtimes."""
+    try:
+        import certifi
+
+        ca_path = certifi.where()
+    except Exception:
+        return
+    if not ca_path or not Path(ca_path).is_file():
+        return
+    for key in ("SSL_CERT_FILE", "REQUESTS_CA_BUNDLE"):
+        cur = os.environ.get(key, "").strip()
+        if not cur or not Path(cur).is_file():
+            os.environ[key] = ca_path
+
+
+_ensure_bundled_ssl_ca_env()
+
 DATA_DIR = Path(os.environ.get("GRADEFORGE_DATA_DIR", ROOT_DIR / "data"))
 DB_FILE = Path(os.environ.get("GRADEFORGE_DB_FILE", DATA_DIR / "gradeforge.db"))
 LOG_FILE = DATA_DIR / "gradeforge.log"
